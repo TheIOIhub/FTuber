@@ -13,8 +13,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Audiotrack
+import androidx.compose.material.icons.filled.HighQuality
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.RadioButton
@@ -84,9 +85,73 @@ fun AudioTrackSelector(
     }
 }
 
+/** One quality entry. `maxHeight == null` is «Авто» — no cap at all. */
+internal data class QualityOption(
+    val label: String,
+    val maxHeight: Int?,
+)
+
+/** The exact nine quality labels, shared by the player sheet and Step 3's settings sheet. */
+internal val qualityOptions: List<QualityOption> =
+    listOf(
+        QualityOption("Авто", null),
+        QualityOption("144p", 144),
+        QualityOption("240p", 240),
+        QualityOption("360p", 360),
+        QualityOption("480p", 480),
+        QualityOption("720p", 720),
+        QualityOption("1080p", 1080),
+        QualityOption("1440p", 1440),
+        QualityOption("2160p", 2160),
+    )
+
 /**
- * Custom Step 1 controls: top (back, PiP unavailable, gear), center (±10 s and
- * play/pause), bottom (time, slider, fullscreen). No standard player chrome.
+ * Standalone quality picker. Step 3's settings sheet reuses this exact
+ * composable and [qualityOptions], so there is no second copy of the ladder.
+ */
+@Composable
+@Suppress("FunctionName")
+fun QualitySelector(
+    selectedMaxHeight: Int?,
+    onSelect: (Int?) -> Unit,
+) {
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)) {
+        Text(
+            text = "Якість",
+            color = Color.White,
+            fontSize = 18.sp,
+            modifier = Modifier.padding(bottom = 8.dp),
+        )
+        qualityOptions.forEach { option ->
+            val selected = option.maxHeight == selectedMaxHeight
+            Row(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable { onSelect(option.maxHeight) }
+                        .padding(vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                RadioButton(
+                    selected = selected,
+                    onClick = { onSelect(option.maxHeight) },
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = option.label,
+                    color = if (selected) AccentGreen else Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Custom Step 1 controls: top (back, PiP unavailable, audio-track and quality
+ * icons), center (±10 s and play/pause), bottom (time, slider, fullscreen).
+ * No standard player chrome.
  */
 @Composable
 @Suppress("FunctionName")
@@ -102,6 +167,7 @@ fun PlayerControls(
     onSeekTo: (Long) -> Unit,
     onToggleFullscreen: () -> Unit,
     onOpenAudioTracks: () -> Unit,
+    onOpenQuality: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
@@ -123,7 +189,18 @@ fun PlayerControls(
                 modifier = Modifier.weight(1f),
             )
             IconButton(onClick = onOpenAudioTracks) {
-                Icon(Icons.Filled.Settings, contentDescription = "Аудіодоріжка", tint = Color.White)
+                Icon(
+                    Icons.Default.Audiotrack,
+                    contentDescription = "Аудіодоріжка",
+                    tint = Color.White,
+                )
+            }
+            IconButton(onClick = onOpenQuality) {
+                Icon(
+                    Icons.Default.HighQuality,
+                    contentDescription = "Якість відео",
+                    tint = Color.White,
+                )
             }
         }
 

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -134,7 +135,10 @@ private fun applyBrightness(
  * Step 1 Media3 host. A real [PlayerView] renders video with `useController =
  * false`; all controls are Compose, auto-hiding after 3 seconds. Selecting an
  * audio track rebuilds the Merged source with that track's url, restores the
- * previous position and resumes. The choice is local to this source/video.
+ * previous position and resumes. A quality choice is reported upward through
+ * [onQualitySelected] because this module depends only on `:domain`; the host
+ * re-fetches the source with that max-height cap. Both choices are local to
+ * this source/video.
  */
 @Composable
 @Suppress("FunctionName")
@@ -144,6 +148,7 @@ fun VideoPlayer(
     onPosition: (Long) -> Unit,
     onFullscreenChange: (Boolean) -> Unit,
     onMinimize: () -> Unit,
+    onQualitySelected: (Int?) -> Unit,
     maxHeight: Int? = null,
 ) {
     val context = LocalContext.current
@@ -163,6 +168,7 @@ fun VideoPlayer(
     var selectedTrackIndex by remember(source) { mutableIntStateOf(0) }
     var resumeAtMs by remember(source) { mutableLongStateOf(startPositionMs) }
     var showTrackSelector by remember(source) { mutableStateOf(false) }
+    var showQualitySelector by remember(source) { mutableStateOf(false) }
     var isFullscreen by remember(source) { mutableStateOf(false) }
     var controlsVisible by remember { mutableStateOf(true) }
     var interactionTick by remember { mutableIntStateOf(0) }
@@ -284,6 +290,10 @@ fun VideoPlayer(
                     showTrackSelector = true
                     interactionTick += 1
                 },
+                onOpenQuality = {
+                    showQualitySelector = true
+                    interactionTick += 1
+                },
             )
         }
 
@@ -298,6 +308,22 @@ fun VideoPlayer(
                             selectedTrackIndex = index
                         }
                         showTrackSelector = false
+                    },
+                )
+            }
+        }
+
+        if (showQualitySelector) {
+            // Open fully expanded: all nine ladder entries stay reachable.
+            ModalBottomSheet(
+                onDismissRequest = { showQualitySelector = false },
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            ) {
+                QualitySelector(
+                    selectedMaxHeight = maxHeight,
+                    onSelect = { cap ->
+                        showQualitySelector = false
+                        onQualitySelected(cap)
                     },
                 )
             }

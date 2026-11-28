@@ -63,6 +63,34 @@ class WatchViewModel
                 }
         }
 
+        /**
+         * Re-fetches the current video with a new max-height cap (null = «Авто»).
+         * The stored playback position — kept fresh by [savePosition] — becomes
+         * the new start position, so switching streams resumes instead of restarting.
+         */
+        fun setQuality(maxHeight: Int?) {
+            val id = videoId ?: return
+            this.maxHeight = maxHeight
+            loadJob?.cancel()
+            _state.value = UiState.Loading
+            loadJob =
+                viewModelScope.launch {
+                    val storedPosition =
+                        try {
+                            positions.get(id)
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            _startPositionMs.value ?: 0L
+                        }
+                    _startPositionMs.value = storedPosition
+                    repo.videoDetails(id, maxHeight).fold(
+                        onSuccess = { details -> _state.value = UiState.Success(details) },
+                        onFailure = { error -> _state.value = UiState.Error(error) },
+                    )
+                }
+        }
+
         fun retry() {
             val id = videoId ?: return
             load(id, maxHeight)

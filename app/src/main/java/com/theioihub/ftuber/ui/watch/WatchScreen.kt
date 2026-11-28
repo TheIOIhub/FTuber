@@ -172,6 +172,10 @@ internal fun WatchScreen(
                         onPosition = { positionMs -> viewModel.savePosition(positionMs) },
                         onFullscreenChange = { fullscreen -> isFullscreen = fullscreen },
                         onMinimize = onBack,
+                        onQualitySelected = { cap ->
+                            maxHeight = cap
+                            viewModel.setQuality(cap)
+                        },
                         maxHeight = maxHeight,
                     )
                 } else {

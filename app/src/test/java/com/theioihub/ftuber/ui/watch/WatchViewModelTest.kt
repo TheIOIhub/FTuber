@@ -110,6 +110,32 @@ class WatchViewModelTest {
             viewModel.viewModelScope.cancel()
         }
 
+    @Test
+    fun setQuality_reloadsDetailsWithChosenCap() =
+        runTest(mainDispatcher.dispatcher) {
+            val details = details()
+            val positions = FakePositions(initial = mapOf("vid-1" to 42_000L))
+            val repo = FakeVideoRepository(responses = mutableListOf({ _, _ -> Result.success(details) }))
+            val viewModel = WatchViewModel(repo, positions)
+
+            viewModel.load("vid-1")
+            advanceUntilIdle()
+
+            viewModel.setQuality(720)
+            advanceUntilIdle()
+
+            assertEquals(listOf("vid-1" to null, "vid-1" to 720), repo.calls)
+            assertEquals(details, (viewModel.state.value as UiState.Success).data)
+            assertEquals("Stored position must survive the source change", 42_000L, viewModel.startPositionMs.value)
+
+            viewModel.setQuality(null)
+            advanceUntilIdle()
+
+            assertEquals(listOf("vid-1" to null, "vid-1" to 720, "vid-1" to null), repo.calls)
+            assertEquals(42_000L, viewModel.startPositionMs.value)
+            viewModel.viewModelScope.cancel()
+        }
+
     private fun details() =
         VideoDetails(
             video =
