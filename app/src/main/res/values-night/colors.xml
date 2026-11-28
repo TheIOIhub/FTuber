@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ftuber_window_background">#FF0F0F0F</color>
+    <color name="ftuber_status_bar">#FF0F0F0F</color>
+    <color name="ftuber_navigation_bar">#FF0F0F0F</color>
+</resources>

@@ -1,4 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">FTuber</string>
+
+    <string name="tab_home">Головна</string>
+    <string name="tab_shorts">Короткі</string>
+    <string name="tab_music">Музика</string>
+    <string name="tab_subscriptions">Підписки</string>
+    <string name="tab_profile">Профіль</string>
+
+    <string name="category_for_you">Головна</string>
+    <string name="category_music">Музика</string>
+    <string name="category_gaming">Ігри</string>
+    <string name="category_movies">Фільми</string>
+    <string name="category_sports">Спорт</string>
+    <string name="category_news">Новини</string>
+    <string name="category_technology">Технології</string>
+
+    <string name="notifications">Сповіщення</string>
+    <string name="search">Пошук</string>
+    <string name="unavailable">Недоступно</string>
+    <string name="watch_title">Перегляд відео</string>
+
+    <string name="badge_live">НАЖИВО</string>
+    <string name="shorts_shelf">Короткі відео</string>
+    <string name="load_more">Завантажити ще</string>
+    <string name="retry">Повторити</string>
+
+    <string name="error_load">Не вдалося завантажити стрічку</string>
+    <string name="error_load_more">Не вдалося завантажити ще відео</string>
 </resources>

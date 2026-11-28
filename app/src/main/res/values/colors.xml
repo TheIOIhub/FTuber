@@ -3,4 +3,8 @@
     <color name="ftuber_green">#FF35D07F</color>
     <color name="ftuber_background">#FF0F0F0F</color>
     <color name="ftuber_on_background">#FFFFFFFF</color>
+
+    <color name="ftuber_window_background">#FFFFFFFF</color>
+    <color name="ftuber_status_bar">#FFDDDDDD</color>
+    <color name="ftuber_navigation_bar">#FFFFFFFF</color>
 </resources>

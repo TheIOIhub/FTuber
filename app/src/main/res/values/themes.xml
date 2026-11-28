@@ -2,11 +2,11 @@
 <resources>
 
     <style name="Theme.FTuber" parent="@android:style/Theme.Material.NoActionBar">
-        <item name="android:windowBackground">@color/ftuber_background</item>
+        <item name="android:windowBackground">@color/ftuber_window_background</item>
         <item name="android:colorAccent">@color/ftuber_green</item>
         <item name="android:textColorPrimary">@color/ftuber_on_background</item>
-        <item name="android:statusBarColor">@color/ftuber_background</item>
-        <item name="android:navigationBarColor">@color/ftuber_background</item>
+        <item name="android:statusBarColor">@color/ftuber_status_bar</item>
+        <item name="android:navigationBarColor">@color/ftuber_navigation_bar</item>
     </style>
 
 </resources>

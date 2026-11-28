@@ -1,0 +1,268 @@
+package com.theioihub.ftuber.ui.home
+
+import androidx.lifecycle.viewModelScope
+import com.theioihub.ftuber.data.db.dao.FeedCacheDao
+import com.theioihub.ftuber.data.db.dao.VideoDao
+import com.theioihub.ftuber.data.db.entity.FeedCacheEntity
+import com.theioihub.ftuber.data.db.entity.VideoEntity
+import com.theioihub.ftuber.domain.model.FeedPage
+import com.theioihub.ftuber.domain.model.HomeCategory
+import com.theioihub.ftuber.domain.model.ShortsPage
+import com.theioihub.ftuber.domain.model.Video
+import com.theioihub.ftuber.domain.model.VideoDetails
+import com.theioihub.ftuber.domain.repository.VideoRepository
+import com.theioihub.ftuber.ui.common.UiState
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TestWatcher
+import org.junit.runner.Description
+import java.io.IOException
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class HomeViewModelTest {
+    @get:Rule
+    val mainDispatcher = MainDispatcherRule()
+
+    @Test
+    fun initialLoad_emitsSuccessWithHomeVideos() =
+        runTest(mainDispatcher.dispatcher) {
+            val videos = listOf(video("one"), video("two"))
+            val repo = FakeVideoRepository(responses = { _, _ -> Result.success(FeedPage(videos, "NEXT")) })
+            val viewModel = HomeViewModel(repo, FakeVideoDao(), FakeFeedCacheDao())
+
+            advanceUntilIdle()
+
+            val state = viewModel.state.value
+            assertTrue(state is UiState.Success)
+            assertEquals(videos, (state as UiState.Success).data.items)
+            assertEquals("NEXT", state.data.continuation)
+            assertEquals(listOf(HomeCategory.FOR_YOU to null), repo.calls)
+            viewModel.viewModelScope.cancel()
+        }
+
+    @Test
+    fun selectCategory_reloadswithChosenCategory() =
+        runTest(mainDispatcher.dispatcher) {
+            val music = listOf(video("music"))
+            val repo =
+                FakeVideoRepository(
+                    responses = { category, continuation ->
+                        Result.success(FeedPage(listOf(video(category.name.lowercase())), continuation))
+                    },
+                )
+            val viewModel = HomeViewModel(repo, FakeVideoDao(), FakeFeedCacheDao())
+            advanceUntilIdle()
+
+            viewModel.select(HomeCategory.MUSIC)
+            advanceUntilIdle()
+
+            assertEquals(
+                listOf(HomeCategory.FOR_YOU to null, HomeCategory.MUSIC to null),
+                repo.calls,
+            )
+            val state = viewModel.state.value as UiState.Success
+            assertEquals(music, state.data.items)
+            viewModel.viewModelScope.cancel()
+        }
+
+    @Test
+    fun refresh_setsIsRefreshingThenClears() =
+        runTest(mainDispatcher.dispatcher) {
+            val repo = FakeVideoRepository(responses = { _, _ -> Result.success(FeedPage(listOf(video("one")), null)) })
+            val viewModel = HomeViewModel(repo, FakeVideoDao(), FakeFeedCacheDao())
+            advanceUntilIdle()
+
+            val gate = CompletableDeferred<Unit>()
+            repo.gate = gate
+            val states = mutableListOf<UiState<FeedPage>>()
+            val collector =
+                viewModel.state
+                    .onEach { states += it }
+                    .launchIn(this)
+
+            viewModel.refresh()
+            advanceUntilIdle()
+            assertTrue(states.last() is UiState.Success)
+            assertTrue((states.last() as UiState.Success).isRefreshing)
+
+            gate.complete(Unit)
+            advanceUntilIdle()
+            val final = states.last() as UiState.Success
+            assertFalse(final.isRefreshing)
+            assertEquals(listOf(video("one")), final.data.items)
+            collector.cancel()
+            viewModel.viewModelScope.cancel()
+        }
+
+    @Test
+    fun errorMapsToUiStateError() =
+        runTest(mainDispatcher.dispatcher) {
+            val repo = FakeVideoRepository(responses = { _, _ -> Result.failure(IOException("boom")) })
+            val viewModel = HomeViewModel(repo, FakeVideoDao(), FakeFeedCacheDao())
+
+            advanceUntilIdle()
+
+            val state = viewModel.state.value
+            assertTrue(state is UiState.Error)
+            assertEquals("boom", (state as UiState.Error).error.message)
+            viewModel.viewModelScope.cancel()
+        }
+
+    @Test
+    fun cacheFirst_emitsCachedVideosBeforeNetworkReturns() =
+        runTest(mainDispatcher.dispatcher) {
+            val cached = video("cached")
+            val fresh = video("fresh")
+            val cacheDao = FakeFeedCacheDao()
+            val videoDao = FakeVideoDao(cacheDao)
+            videoDao.upsertEntities(listOf(VideoEntity.from(cached)))
+            cacheDao.upsert(FeedCacheEntity("home:FOR_YOU", listOf(cached.id), 0L))
+            val gate = CompletableDeferred<Unit>()
+            val repo =
+                FakeVideoRepository(responses = { _, _ -> Result.success(FeedPage(listOf(fresh), null)) }, gate = gate)
+            val viewModel = HomeViewModel(repo, videoDao, cacheDao)
+
+            advanceUntilIdle()
+
+            val cachedState = viewModel.state.value as UiState.Success
+            assertEquals(listOf(cached), cachedState.data.items)
+            assertTrue(cachedState.isRefreshing)
+            assertEquals(1, repo.calls.size)
+
+            gate.complete(Unit)
+            advanceUntilIdle()
+            val freshState = viewModel.state.value as UiState.Success
+            assertEquals(listOf(fresh), freshState.data.items)
+            assertFalse(freshState.isRefreshing)
+            assertEquals(listOf(fresh.id), cacheDao.entries.value["home:FOR_YOU"]?.ids)
+            viewModel.viewModelScope.cancel()
+        }
+
+    @Test
+    fun loadMore_appendsAndClearsRefreshing() =
+        runTest(mainDispatcher.dispatcher) {
+            val repo =
+                FakeVideoRepository(
+                    responses = { _, continuation ->
+                        if (continuation == null) {
+                            Result.success(FeedPage(listOf(video("first")), "NEXT"))
+                        } else {
+                            Result.success(FeedPage(listOf(video("second")), null))
+                        }
+                    },
+                )
+            val viewModel = HomeViewModel(repo, FakeVideoDao(), FakeFeedCacheDao())
+            advanceUntilIdle()
+
+            viewModel.loadMore()
+            advanceUntilIdle()
+
+            assertEquals(
+                listOf(HomeCategory.FOR_YOU to null, HomeCategory.FOR_YOU to "NEXT"),
+                repo.calls,
+            )
+            val state = viewModel.state.value as UiState.Success
+            assertEquals(listOf(video("first"), video("second")), state.data.items)
+            assertFalse(state.isRefreshing)
+            viewModel.viewModelScope.cancel()
+        }
+
+    private fun video(id: String) =
+        Video(
+            id = id,
+            title = "Назва $id",
+            channelId = "channel_$id",
+            channelName = "Канал $id",
+            channelAvatarUrl = "https://example.test/$id/avatar.jpg",
+            durationMillis = 65_000L,
+            viewCountText = "1,0 тисячі",
+            publishedText = "2 р. тому",
+            isLive = false,
+            thumbnailUrl = "https://example.test/$id/thumb.jpg",
+        )
+
+    private class FakeVideoRepository(
+        var responses: (HomeCategory, String?) -> Result<FeedPage> = { _, _ -> Result.success(FeedPage(emptyList(), null)) },
+        var gate: CompletableDeferred<Unit>? = null,
+    ) : VideoRepository {
+        val calls = mutableListOf<Pair<HomeCategory, String?>>()
+
+        override suspend fun home(
+            category: HomeCategory,
+            continuation: String?,
+        ): Result<FeedPage> {
+            calls += category to continuation
+            gate?.await()
+            return responses(category, continuation)
+        }
+
+        override suspend fun shorts(continuation: String?): Result<ShortsPage> = Result.success(ShortsPage(emptyList(), null))
+
+        override suspend fun videoDetails(
+            videoId: String,
+            maxHeight: Int?,
+        ): Result<VideoDetails> = Result.failure(UnsupportedOperationException())
+    }
+
+    private class FakeVideoDao(
+        private val cacheDao: FakeFeedCacheDao? = null,
+    ) : VideoDao {
+        val videos = MutableStateFlow<List<Video>>(emptyList())
+
+        override suspend fun upsertEntities(entities: List<VideoEntity>) {
+            val byId = videos.value.associateBy { it.id }.toMutableMap()
+            entities.forEach { byId[it.id] = it.toDomain() }
+            videos.value = byId.values.toList()
+        }
+
+        override fun observeAll(): Flow<List<VideoEntity>> = videos.map { list -> list.map(VideoEntity::from) }
+
+        override fun observeFeedCache(key: String): Flow<FeedCacheEntity?> =
+            if (cacheDao == null) {
+                MutableStateFlow(null)
+            } else {
+                cacheDao.entries.map { it[key] }
+            }
+    }
+
+    private class FakeFeedCacheDao : FeedCacheDao {
+        val entries = MutableStateFlow<Map<String, FeedCacheEntity>>(emptyMap())
+
+        override suspend fun getEntity(key: String): FeedCacheEntity? = entries.value[key]
+
+        override suspend fun upsert(entry: FeedCacheEntity) {
+            entries.value = entries.value + (entry.key to entry)
+        }
+    }
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class MainDispatcherRule(
+    val dispatcher: TestDispatcher = StandardTestDispatcher(),
+) : TestWatcher() {
+    override fun starting(description: Description) {
+        Dispatchers.setMain(dispatcher)
+    }
+
+    override fun finished(description: Description) {
+        Dispatchers.resetMain()
+    }
+}

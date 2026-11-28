@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">FTuber</string>
+
+    <string name="tab_home">Home</string>
+    <string name="tab_shorts">Shorts</string>
+    <string name="tab_music">Music</string>
+    <string name="tab_subscriptions">Subscriptions</string>
+    <string name="tab_profile">Profile</string>
+
+    <string name="category_for_you">Home</string>
+    <string name="category_music">Music</string>
+    <string name="category_gaming">Gaming</string>
+    <string name="category_movies">Movies</string>
+    <string name="category_sports">Sports</string>
+    <string name="category_news">News</string>
+    <string name="category_technology">Technology</string>
+
+    <string name="notifications">Notifications</string>
+    <string name="search">Search</string>
+    <string name="unavailable">Unavailable</string>
+    <string name="watch_title">Watch video</string>
+
+    <string name="badge_live">LIVE</string>
+    <string name="shorts_shelf">Short videos</string>
+    <string name="load_more">Load more</string>
+    <string name="retry">Retry</string>
+
+    <string name="error_load">Could not load the feed</string>
+    <string name="error_load_more">Could not load more videos</string>
+</resources>
