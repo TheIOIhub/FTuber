@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Media3 stream requests use the same direct youtubei/v1 transport as :data. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+</manifest>

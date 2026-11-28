@@ -26,10 +26,15 @@ dependencies {
     implementation(project(":domain"))
 
     implementation(platform(libs.compose.bom))
+    implementation(libs.material3)
     implementation(libs.activity.compose)
     implementation(libs.lifecycle.runtime.ktx)
+    implementation(libs.coroutines.android)
 
     implementation(libs.media3.exoplayer)
+    implementation(libs.media3.ui)
+    implementation(libs.media3.datasource.okhttp)
+    implementation(libs.media3.exoplayer.hls)
     implementation(libs.okhttp)
 
     testImplementation(libs.junit)

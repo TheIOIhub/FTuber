@@ -1,0 +1,76 @@
+package com.theioihub.ftuber.player
+
+/**
+ * Pure, Android-free gesture math for the player. The caller converts dp to the
+ * coordinate space of the touched view before passing [edgeDp]; the default 48f
+ * therefore describes a 48 dp edge on a 1x density screen.
+ */
+object PlayerGestures {
+    private const val MIN_BRIGHTNESS = 0.05f
+    private const val MAX_BRIGHTNESS = 1f
+    private const val DEFAULT_EDGE = 48f
+
+    /** True when the gesture began in a system edge, which must stay unconsumed. */
+    fun isEdgeStart(
+        x: Float,
+        y: Float,
+        width: Float,
+        height: Float,
+        edgeDp: Float = DEFAULT_EDGE,
+    ): Boolean {
+        if (width <= 0f || height <= 0f) return false
+        val edge = edgeDp.coerceAtLeast(0f)
+        return x <= edge || x >= width - edge || y <= edge || y >= height - edge
+    }
+
+    /**
+     * Minimizing is allowed only for a normal (non-fullscreen) gesture that did
+     * not start in a system edge. Fullscreen never minimizes, for any edge value.
+     */
+    fun shouldMinimize(
+        fullscreen: Boolean,
+        edge: Boolean,
+    ): Boolean = !fullscreen && !edge
+
+    /** Double-tap seek: left third rewinds, right third advances, middle is a no-op. */
+    fun seekTarget(
+        tapX: Float,
+        width: Float,
+        currentMs: Long,
+        durationMs: Long,
+        stepMs: Long = 10_000L,
+    ): Long {
+        if (width <= 0f) return currentMs.coerceAtLeast(0L)
+        val target =
+            when {
+                tapX < width / 3f -> currentMs - stepMs
+                tapX > width * 2f / 3f -> currentMs + stepMs
+                else -> currentMs
+            }
+        val upperBound = if (durationMs > 0L) durationMs else Long.MAX_VALUE
+        return target.coerceIn(0L, upperBound)
+    }
+
+    /** Drag up brightens, drag down dims; the result is always within 0.05–1. */
+    fun brightnessValue(
+        current: Float,
+        deltaY: Float,
+        height: Float,
+    ): Float {
+        if (height <= 0f) return current.coerceIn(MIN_BRIGHTNESS, MAX_BRIGHTNESS)
+        return (current - deltaY / height).coerceIn(MIN_BRIGHTNESS, MAX_BRIGHTNESS)
+    }
+
+    /**
+     * Drag up returns a positive volume change (down negative), never larger in
+     * magnitude than [max]. The caller adds it to the current volume.
+     */
+    fun volumeDelta(
+        deltaY: Float,
+        height: Float,
+        max: Float,
+    ): Float {
+        if (height <= 0f || max <= 0f) return 0f
+        return (-deltaY / height * max).coerceIn(-max, max)
+    }
+}
