@@ -1,0 +1,79 @@
+package com.theioihub.ftuber.ui.watch
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.theioihub.ftuber.domain.model.VideoDetails
+import com.theioihub.ftuber.domain.repository.PlaybackPositionRepository
+import com.theioihub.ftuber.domain.repository.VideoRepository
+import com.theioihub.ftuber.ui.common.UiState
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import javax.inject.Inject
+
+/** Loads one video's details and owns its resumable playback position. */
+@HiltViewModel
+class WatchViewModel
+    @Inject
+    constructor(
+        private val repo: VideoRepository,
+        private val positions: PlaybackPositionRepository,
+    ) : ViewModel() {
+        private val _state = MutableStateFlow<UiState<VideoDetails>>(UiState.Loading)
+        val state: StateFlow<UiState<VideoDetails>> = _state.asStateFlow()
+
+        /** `null` until the stored position has been read for the current video. */
+        private val _startPositionMs = MutableStateFlow<Long?>(null)
+        val startPositionMs: StateFlow<Long?> = _startPositionMs.asStateFlow()
+
+        private var videoId: String? = null
+        private var maxHeight: Int? = null
+        private var loadJob: Job? = null
+
+        fun load(
+            videoId: String,
+            maxHeight: Int? = null,
+        ) {
+            this.videoId = videoId
+            this.maxHeight = maxHeight
+            loadJob?.cancel()
+            _state.value = UiState.Loading
+            _startPositionMs.value = null
+            loadJob =
+                viewModelScope.launch {
+                    val savedPosition =
+                        try {
+                            positions.get(videoId)
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            0L
+                        }
+                    _startPositionMs.value = savedPosition
+                    repo.videoDetails(videoId, maxHeight).fold(
+                        onSuccess = { details -> _state.value = UiState.Success(details) },
+                        onFailure = { error -> _state.value = UiState.Error(error) },
+                    )
+                }
+        }
+
+        fun retry() {
+            val id = videoId ?: return
+            load(id, maxHeight)
+        }
+
+        fun savePosition(positionMs: Long) {
+            val id = videoId ?: return
+            // The player already throttles to 1 s; the final save on disposal must
+            // survive the ViewModel being cleared during back navigation.
+            viewModelScope.launch {
+                withContext(NonCancellable) { positions.save(id, positionMs) }
+            }
+        }
+    }

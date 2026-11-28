@@ -346,11 +346,14 @@ object RendererParser {
             val url = format.optString("url")
             if (url.isBlank()) continue
             val metadata = format.optJSONObject("audioTrack")
+            // Live player payloads identify the language in `audioTrack.id`
+            // (e.g. "en-US.10", "ru.4") instead of `languageCode`.
             val languageCode =
                 metadata
                     ?.optString("languageCode")
                     .orEmpty()
                     .ifBlank { format.optString("languageCode") }
+                    .ifBlank { metadata?.optString("id").orEmpty().substringBefore('.').substringBefore('-') }
                     .ifBlank { null }
             val label =
                 metadata

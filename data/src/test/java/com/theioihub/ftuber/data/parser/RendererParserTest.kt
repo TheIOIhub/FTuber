@@ -189,6 +189,28 @@ class RendererParserTest {
     }
 
     @Test
+    fun extractStreams_liveAudioTrackIdsMapToUkrainianLanguageNames() {
+        val json =
+            JSONObject(
+                """
+                {"streamingData":{"adaptiveFormats":[
+                  {"mimeType":"video/mp4","url":"https://googlevideo.test/video-240","height":240,"qualityLabel":"240p"},
+                  {"mimeType":"audio/mp4","url":"https://googlevideo.test/audio-en","audioTrack":{"id":"en-US.10","displayName":"English (US)"}},
+                  {"mimeType":"audio/mp4","url":"https://googlevideo.test/audio-ru","audioTrack":{"id":"ru.4","displayName":"Russian"}}
+                ]}}
+                """.trimIndent(),
+            )
+
+        val merged = RendererParser.extractStreams(json, null).singleOrNull() as PlaybackSource.Merged
+
+        assertEquals(listOf("en", "ru"), merged.audioTracks.map { it.languageCode })
+        assertEquals(
+            listOf("Англійська", "Російська"),
+            merged.audioTracks.map { Formatters.audioTrackLabel(it) },
+        )
+    }
+
+    @Test
     fun malformedPayloads_returnEmptyPagesAndLists() {
         val malformed = JSONObject("{\"contents\": 42, \"streamingData\": \"broken\"}")
 

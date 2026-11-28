@@ -2,7 +2,6 @@ package com.theioihub.ftuber.player
 
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.awaitTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,7 +17,7 @@ import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.input.pointer.positionChangeIgnoreConsumed
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 
@@ -135,32 +134,34 @@ fun PlayerGestureOverlay(
                                 startedInEdge = startedInEdge,
                             )
 
-                        var overSlop = Offset.Zero
-                        val slopChange =
-                            awaitTouchSlopOrCancellation(down.id) { change, slop ->
-                                overSlop = slop
-                                if (mayConsume(change)) change.consume()
-                            }
-                        if (slopChange == null) {
-                            // Lifted before slop: a tap. Nothing was consumed, so the
-                            // sibling tap detector can still claim it (and double-tap).
-                            onInteract()
-                            return@awaitEachGesture
-                        }
-                        applyDrag(overSlop)
-
+                        // Track slop ourselves: the sibling tap detector may mark
+                        // the down as consumed, which makes awaitTouchSlopOrCancellation
+                        // cancel before any drag is delivered. Raw deltas keep drags
+                        // alive while taps still reach the sibling detector.
+                        val touchSlop = with(density) { 8.dp.toPx() }
+                        var accumulated = Offset.Zero
+                        var passedSlop = false
                         while (true) {
                             val change =
-                                awaitPointerEvent().changes.firstOrNull { it.id == slopChange.id }
+                                awaitPointerEvent(PointerEventPass.Initial)
+                                    .changes
+                                    .firstOrNull { it.id == down.id }
                                     ?: break
                             if (change.changedToUpIgnoreConsumed()) {
                                 onInteract()
                                 break
                             }
-                            if (!mayConsume(change)) continue
-                            val dragAmount = change.positionChange()
-                            change.consume()
-                            applyDrag(dragAmount)
+                            val dragAmount = change.positionChangeIgnoreConsumed()
+                            accumulated += dragAmount
+                            if (!passedSlop && accumulated.getDistance() < touchSlop) continue
+                            if (!passedSlop) {
+                                passedSlop = true
+                                if (mayConsume(change)) change.consume()
+                                applyDrag(accumulated)
+                            } else {
+                                if (mayConsume(change)) change.consume()
+                                applyDrag(dragAmount)
+                            }
                         }
                     }
                 },

@@ -39,6 +39,7 @@ import androidx.navigation.navArgument
 import com.theioihub.ftuber.R
 import com.theioihub.ftuber.ui.home.HomeScreen
 import com.theioihub.ftuber.ui.theme.FTuberGreen
+import com.theioihub.ftuber.ui.watch.WatchScreen
 
 private const val ROUTE_HOME = "home"
 private const val ROUTE_SHORTS = "shorts?videoId={videoId}"
@@ -75,7 +76,8 @@ fun AppNavHost() {
         NavHost(
             navController = navController,
             startDestination = ROUTE_HOME,
-            modifier = Modifier.padding(padding),
+            // Watch owns its own insets so fullscreen can cover the system bars.
+            modifier = if (route == ROUTE_WATCH) Modifier else Modifier.padding(padding),
         ) {
             composable(ROUTE_HOME) {
                 HomeScreen(
@@ -95,9 +97,15 @@ fun AppNavHost() {
             ) { entry ->
                 ShortsScreen(videoId = entry.arguments?.getString("videoId"))
             }
-            composable(ROUTE_WATCH) {
-                // Task 8 replaces this with VideoPlayer; keep the route honest until then.
-                UnavailableScreen(stringResource(R.string.watch_title))
+            composable(
+                route = ROUTE_WATCH,
+                arguments = listOf(navArgument("videoId") { type = NavType.StringType }),
+            ) { entry ->
+                WatchScreen(
+                    videoId = entry.arguments?.getString("videoId").orEmpty(),
+                    onBack = { navController.popBackStack() },
+                    onRelatedClick = { videoId -> navController.navigate("watch/$videoId") },
+                )
             }
             composable(ROUTE_MUSIC) {
                 UnavailableScreen(stringResource(R.string.tab_music))

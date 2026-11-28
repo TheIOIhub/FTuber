@@ -28,4 +28,13 @@
 
     <string name="error_load">Could not load the feed</string>
     <string name="error_load_more">Could not load more videos</string>
+
+    <string name="watch_description">Description</string>
+    <string name="watch_description_unavailable">No description available</string>
+    <string name="watch_show_more">Show more</string>
+    <string name="watch_show_less">Show less</string>
+    <string name="watch_related">Related videos</string>
+    <string name="watch_comments_unavailable">Comments · Unavailable</string>
+    <string name="watch_subscribe_unavailable">Subscribe · Unavailable</string>
+    <string name="watch_stream_unavailable">Video stream unavailable</string>
 </resources>

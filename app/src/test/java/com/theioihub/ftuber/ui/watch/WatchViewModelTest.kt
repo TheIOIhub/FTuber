@@ -1,0 +1,205 @@
+package com.theioihub.ftuber.ui.watch
+
+import androidx.lifecycle.viewModelScope
+import com.theioihub.ftuber.domain.model.FeedPage
+import com.theioihub.ftuber.domain.model.HomeCategory
+import com.theioihub.ftuber.domain.model.PlaybackSource
+import com.theioihub.ftuber.domain.model.ShortsPage
+import com.theioihub.ftuber.domain.model.Video
+import com.theioihub.ftuber.domain.model.VideoDetails
+import com.theioihub.ftuber.domain.repository.PlaybackPositionRepository
+import com.theioihub.ftuber.domain.repository.VideoRepository
+import com.theioihub.ftuber.ui.common.UiState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TestWatcher
+import org.junit.runner.Description
+import java.io.IOException
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class WatchViewModelTest {
+    @get:Rule
+    val mainDispatcher = MainDispatcherRule()
+
+    @Test
+    fun load_mapsDetailsToSuccess() =
+        runTest(mainDispatcher.dispatcher) {
+            val details = details()
+            val repo = FakeVideoRepository(responses = mutableListOf({ _, _ -> Result.success(details) }))
+            val viewModel = WatchViewModel(repo, FakePositions())
+
+            viewModel.load("vid-1")
+            advanceUntilIdle()
+
+            val state = viewModel.state.value as UiState.Success
+            assertEquals(details, state.data)
+            assertEquals(listOf("vid-1" to null), repo.calls)
+            viewModel.viewModelScope.cancel()
+        }
+
+    @Test
+    fun savePosition_persistsViaRepository() =
+        runTest(mainDispatcher.dispatcher) {
+            val positions = FakePositions()
+            val viewModel =
+                WatchViewModel(
+                    FakeVideoRepository(responses = mutableListOf({ _, _ -> Result.success(details()) })),
+                    positions,
+                )
+            viewModel.load("vid-1")
+            advanceUntilIdle()
+
+            viewModel.savePosition(41_000L)
+            advanceUntilIdle()
+
+            assertEquals(41_000L, positions.saved["vid-1"])
+            viewModel.viewModelScope.cancel()
+        }
+
+    @Test
+    fun retry_refetchesAfterError() =
+        runTest(mainDispatcher.dispatcher) {
+            val details = details()
+            val repo =
+                FakeVideoRepository(
+                    responses =
+                        mutableListOf(
+                            { _, _ -> Result.failure(IOException("boom")) },
+                            { _, _ -> Result.success(details) },
+                        ),
+                )
+            val viewModel = WatchViewModel(repo, FakePositions())
+
+            viewModel.load("vid-1")
+            advanceUntilIdle()
+            assertTrue(viewModel.state.value is UiState.Error)
+
+            viewModel.retry()
+            advanceUntilIdle()
+
+            assertEquals(listOf("vid-1" to null, "vid-1" to null), repo.calls)
+            assertEquals(details, (viewModel.state.value as UiState.Success).data)
+            viewModel.viewModelScope.cancel()
+        }
+
+    @Test
+    fun positionIsUsedAsStartPosition() =
+        runTest(mainDispatcher.dispatcher) {
+            val positions = FakePositions(initial = mapOf("vid-1" to 42_000L))
+            val viewModel =
+                WatchViewModel(
+                    FakeVideoRepository(responses = mutableListOf({ _, _ -> Result.success(details()) })),
+                    positions,
+                )
+
+            viewModel.load("vid-1")
+            advanceUntilIdle()
+
+            assertEquals(42_000L, viewModel.startPositionMs.value)
+            viewModel.viewModelScope.cancel()
+        }
+
+    private fun details() =
+        VideoDetails(
+            video =
+                Video(
+                    id = "vid-1",
+                    title = "Назва",
+                    channelId = "ch-1",
+                    channelName = "Канал",
+                    channelAvatarUrl = "https://example.test/avatar.jpg",
+                    durationMillis = 65_000L,
+                    viewCountText = "1,0 тисячі",
+                    publishedText = "2 дні тому",
+                    isLive = false,
+                    thumbnailUrl = "https://example.test/thumb.jpg",
+                ),
+            description = "Опис відео",
+            streams = listOf(PlaybackSource.Progressive("https://example.test/v.mp4", "video/mp4", 720)),
+            related = emptyList(),
+        )
+
+    private class FakeVideoRepository(
+        private val responses: MutableList<(String, Int?) -> Result<VideoDetails>> =
+            mutableListOf({ _, _ -> Result.success(details()) }),
+    ) : VideoRepository {
+        val calls = mutableListOf<Pair<String, Int?>>()
+
+        override suspend fun home(
+            category: HomeCategory,
+            continuation: String?,
+        ): Result<FeedPage> = Result.success(FeedPage(emptyList(), null))
+
+        override suspend fun shorts(continuation: String?): Result<ShortsPage> = Result.success(ShortsPage(emptyList(), null))
+
+        override suspend fun videoDetails(
+            videoId: String,
+            maxHeight: Int?,
+        ): Result<VideoDetails> {
+            calls += videoId to maxHeight
+            val response = if (responses.size == 1) responses.first() else responses.removeAt(0)
+            return response(videoId, maxHeight)
+        }
+
+        companion object {
+            private fun details() =
+                VideoDetails(
+                    video =
+                        Video(
+                            id = "vid-1",
+                            title = "Назва",
+                            channelId = "ch-1",
+                            channelName = "Канал",
+                            channelAvatarUrl = "",
+                            durationMillis = 0L,
+                            viewCountText = "",
+                            publishedText = "",
+                            isLive = false,
+                            thumbnailUrl = "",
+                        ),
+                    description = "",
+                    streams = emptyList(),
+                    related = emptyList(),
+                )
+        }
+    }
+
+    private class FakePositions(
+        initial: Map<String, Long> = emptyMap(),
+    ) : PlaybackPositionRepository {
+        val saved = initial.toMutableMap()
+
+        override suspend fun get(videoId: String): Long = saved[videoId] ?: 0L
+
+        override suspend fun save(
+            videoId: String,
+            positionMs: Long,
+        ) {
+            saved[videoId] = positionMs
+        }
+    }
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class MainDispatcherRule(
+    val dispatcher: TestDispatcher = StandardTestDispatcher(),
+) : TestWatcher() {
+    override fun starting(description: Description) {
+        Dispatchers.setMain(dispatcher)
+    }
+
+    override fun finished(description: Description) {
+        Dispatchers.resetMain()
+    }
+}

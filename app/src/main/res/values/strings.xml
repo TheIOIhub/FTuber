@@ -28,4 +28,13 @@
 
     <string name="error_load">Не вдалося завантажити стрічку</string>
     <string name="error_load_more">Не вдалося завантажити ще відео</string>
+
+    <string name="watch_description">Опис</string>
+    <string name="watch_description_unavailable">Опис недоступний</string>
+    <string name="watch_show_more">Показати більше</string>
+    <string name="watch_show_less">Згорнути</string>
+    <string name="watch_related">Схожі відео</string>
+    <string name="watch_comments_unavailable">Коментарі · Недоступно</string>
+    <string name="watch_subscribe_unavailable">Підписка · Недоступно</string>
+    <string name="watch_stream_unavailable">Відеопотік недоступний</string>
 </resources>
