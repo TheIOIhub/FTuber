@@ -1,5 +1,8 @@
 .gradle/
+.kotlin/
 local.properties
+captures/
+*.hprof
 recon/
 .superpowers/
 .worktrees/

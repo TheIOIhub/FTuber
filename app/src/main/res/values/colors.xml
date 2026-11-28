@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ftuber_green">#FF35D07F</color>
+    <color name="ftuber_background">#FF0F0F0F</color>
+    <color name="ftuber_on_background">#FFFFFFFF</color>
+</resources>
