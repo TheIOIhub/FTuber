@@ -10,7 +10,7 @@ data class ClientConfig(
 object BundledConfig {
     val default: ClientConfig =
         ClientConfig(
-            browseClient = UserAgent.ANDROID_CLIENT,
+            browseClient = UserAgent.ANDROID_VR_CLIENT,
             playerClient = UserAgent.ANDROID_VR_CLIENT,
         )
 }

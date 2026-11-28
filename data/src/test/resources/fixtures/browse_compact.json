@@ -1,0 +1,137 @@
+{
+  "contents": {
+    "singleColumnBrowseResultsRenderer": {
+      "tabs": [
+        {
+          "tabRenderer": {
+            "content": {
+              "sectionListRenderer": {
+                "contents": [
+                  {
+                    "itemSectionRenderer": {
+                      "contents": [
+                        {
+                          "compactVideoRenderer": {
+                            "videoId": "compact_one",
+                            "title": {
+                              "runs": [
+                                { "text": "Компактне відео" }
+                              ]
+                            },
+                            "longBylineText": {
+                              "runs": [
+                                {
+                                  "text": "Канал Компакт",
+                                  "navigationEndpoint": {
+                                    "browseEndpoint": { "browseId": "UC_COMPACT" }
+                                  }
+                                }
+                              ]
+                            },
+                            "shortViewCountText": {
+                              "runs": [
+                                { "text": "4,9 тисячі переглядів" }
+                              ]
+                            },
+                            "publishedTimeText": {
+                              "simpleText": "2 дні тому"
+                            },
+                            "lengthText": {
+                              "runs": [
+                                { "text": "12:34" }
+                              ]
+                            },
+                            "thumbnail": {
+                              "thumbnails": [
+                                {
+                                  "url": "https://i.ytimg.test/compact_one/hqdefault.jpg",
+                                  "width": 480,
+                                  "height": 360
+                                }
+                              ]
+                            },
+                            "channelThumbnail": {
+                              "thumbnails": [
+                                {
+                                  "url": "https://i.ytimg.test/UC_COMPACT/avatar.jpg",
+                                  "width": 68,
+                                  "height": 68
+                                }
+                              ]
+                            }
+                          }
+                        },
+                        {
+                          "adVideoRenderer": {
+                            "videoId": "ad_compact",
+                            "title": { "simpleText": "Реклама" }
+                          }
+                        },
+                        {
+                          "compactVideoRenderer": {
+                            "title": { "simpleText": "Без ідентифікатора" }
+                          }
+                        },
+                        {
+                          "compactVideoRenderer": {
+                            "videoId": "compact_live",
+                            "title": {
+                              "runs": [
+                                { "text": "Прямий ефір" }
+                              ]
+                            },
+                            "shortBylineText": {
+                              "runs": [
+                                { "text": "Канал Ефір" }
+                              ]
+                            },
+                            "viewCountText": {
+                              "runs": [
+                                { "text": "1 205 переглядів" }
+                              ]
+                            },
+                            "publishedTimeText": {
+                              "runs": [
+                                { "text": "3 години тому" }
+                              ]
+                            },
+                            "badges": [
+                              {
+                                "metadataBadgeRenderer": {
+                                  "style": "LIVE",
+                                  "label": "LIVE"
+                                }
+                              }
+                            ],
+                            "thumbnail": {
+                              "thumbnails": [
+                                {
+                                  "url": "https://i.ytimg.test/compact_live/hqdefault.jpg",
+                                  "width": 480,
+                                  "height": 360
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "continuationItemRenderer": {
+                      "continuationEndpoint": {
+                        "continuationCommand": {
+                          "token": "COMPACT_NEXT"
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

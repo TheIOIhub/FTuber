@@ -11,7 +11,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 object RendererParser {
-    private val feedRenderers = setOf("videoRenderer", "reelItemRenderer", "tileRenderer")
+    private val feedRenderers =
+        setOf("videoRenderer", "compactVideoRenderer", "reelItemRenderer", "tileRenderer")
     private val relatedRenderers = feedRenderers + "compactVideoRenderer"
     private val heightLabel = Regex("""(\d+)[pP]""")
     private const val MIN_SHORT_MILLIS = 1_000L

@@ -5,6 +5,7 @@ import com.theioihub.ftuber.domain.util.Formatters
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -20,6 +21,31 @@ class RendererParserTest {
         assertEquals("UC_A", page.items.first().channelId)
         assertEquals(201_000L, page.items.first().durationMillis)
         assertEquals("NEXT_PAGE_TOKEN", page.continuation)
+    }
+
+    @Test
+    fun parseHome_readsCompactVideoRenderers() {
+        val page = RendererParser.parseHome(fixture("browse_compact.json"))
+
+        assertEquals(listOf("compact_one", "compact_live"), page.items.map { it.id })
+        val first = page.items[0]
+        assertEquals("Компактне відео", first.title)
+        assertEquals("Канал Компакт", first.channelName)
+        assertEquals("UC_COMPACT", first.channelId)
+        assertEquals("4,9 тисячі переглядів", first.viewCountText)
+        assertEquals("2 дні тому", first.publishedText)
+        assertEquals(754_000L, first.durationMillis)
+        assertEquals("https://i.ytimg.test/compact_one/hqdefault.jpg", first.thumbnailUrl)
+        assertEquals("https://i.ytimg.test/UC_COMPACT/avatar.jpg", first.channelAvatarUrl)
+        assertFalse(first.isLive)
+
+        val live = page.items[1]
+        assertEquals("Прямий ефір", live.title)
+        assertEquals("Канал Ефір", live.channelName)
+        assertEquals("1 205 переглядів", live.viewCountText)
+        assertEquals(0L, live.durationMillis)
+        assertTrue(live.isLive)
+        assertEquals("COMPACT_NEXT", page.continuation)
     }
 
     @Test
