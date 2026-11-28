@@ -84,6 +84,53 @@ class HomeViewModelTest {
         }
 
     @Test
+    fun selectCategory_updatesExposedCategoryState() =
+        runTest(mainDispatcher.dispatcher) {
+            val repo =
+                FakeVideoRepository(
+                    responses = { category, continuation ->
+                        Result.success(FeedPage(listOf(video(category.name.lowercase())), continuation))
+                    },
+                )
+            val viewModel = HomeViewModel(repo, FakeVideoDao(), FakeFeedCacheDao())
+            advanceUntilIdle()
+            assertEquals(HomeCategory.FOR_YOU, viewModel.category.value)
+
+            viewModel.select(HomeCategory.GAMING)
+            advanceUntilIdle()
+
+            assertEquals(HomeCategory.GAMING, viewModel.category.value)
+            val state = viewModel.state.value as UiState.Success
+            assertEquals(listOf(video("gaming")), state.data.items)
+            viewModel.viewModelScope.cancel()
+        }
+
+    @Test
+    fun freshViewModel_startsAtForYouAfterPreviousSelection() =
+        runTest(mainDispatcher.dispatcher) {
+            val repo =
+                FakeVideoRepository(
+                    responses = { category, continuation ->
+                        Result.success(FeedPage(listOf(video(category.name.lowercase())), continuation))
+                    },
+                )
+            val videoDao = FakeVideoDao()
+            val cacheDao = FakeFeedCacheDao()
+            val first = HomeViewModel(repo, videoDao, cacheDao)
+            first.select(HomeCategory.NEWS)
+            advanceUntilIdle()
+            assertEquals(HomeCategory.NEWS, first.category.value)
+            first.viewModelScope.cancel()
+
+            // Simulates process death: a fresh ViewModel owns the category, no saved UI state.
+            val recreated = HomeViewModel(repo, videoDao, cacheDao)
+            advanceUntilIdle()
+
+            assertEquals(HomeCategory.FOR_YOU, recreated.category.value)
+            recreated.viewModelScope.cancel()
+        }
+
+    @Test
     fun refresh_setsIsRefreshingThenClears() =
         runTest(mainDispatcher.dispatcher) {
             val repo = FakeVideoRepository(responses = { _, _ -> Result.success(FeedPage(listOf(video("one")), null)) })

@@ -1,6 +1,5 @@
 package com.theioihub.ftuber.ui.theme
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
@@ -38,13 +37,18 @@ val FTuberLightColorScheme: ColorScheme =
         onSurfaceVariant = FTuberLightMutedText,
     )
 
+/** Dark is the default; light is opt-in via an explicit [FTuberTheme] override. */
+const val FTUBER_DARK_DEFAULT = true
+
+internal fun colorSchemeFor(darkTheme: Boolean): ColorScheme = if (darkTheme) FTuberDarkColorScheme else FTuberLightColorScheme
+
 @Composable
 @Suppress("FunctionName")
 fun FTuberTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    darkTheme: Boolean = FTUBER_DARK_DEFAULT,
     content: @Composable () -> Unit,
 ) {
-    val colorScheme = if (darkTheme) FTuberDarkColorScheme else FTuberLightColorScheme
+    val colorScheme = colorSchemeFor(darkTheme)
     MaterialTheme(
         colorScheme = colorScheme,
         typography = FTuberTypography,

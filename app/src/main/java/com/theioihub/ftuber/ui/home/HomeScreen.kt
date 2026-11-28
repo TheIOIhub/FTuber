@@ -41,10 +41,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -69,7 +66,7 @@ internal fun HomeScreen(
 ) {
     val viewModel: HomeViewModel = hiltViewModel()
     val uiState by viewModel.state.collectAsState()
-    var selectedCategory by rememberSaveable { mutableStateOf(HomeCategory.FOR_YOU) }
+    val selectedCategory by viewModel.category.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     val loadFailedText = stringResource(R.string.error_load)
     val loadMoreFailedText = stringResource(R.string.error_load_more)
@@ -91,10 +88,7 @@ internal fun HomeScreen(
     ) { padding ->
         Column(modifier = Modifier.padding(padding).fillMaxSize()) {
             HomeTopBar()
-            CategoryChips(selected = selectedCategory) { category ->
-                selectedCategory = category
-                viewModel.select(category)
-            }
+            CategoryChips(selected = selectedCategory) { category -> viewModel.select(category) }
             when (val state = uiState) {
                 UiState.Loading -> FeedSkeleton()
                 is UiState.Success -> {

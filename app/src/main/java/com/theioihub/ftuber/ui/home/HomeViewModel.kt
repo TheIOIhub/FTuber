@@ -40,6 +40,7 @@ class HomeViewModel
         val feedback: Flow<Feedback> = _feedback.asSharedFlow()
 
         private val selectedCategory = MutableStateFlow(HomeCategory.FOR_YOU)
+        val category: StateFlow<HomeCategory> = selectedCategory.asStateFlow()
         private var continuation: String? = null
         private var loadJob: Job? = null
 
