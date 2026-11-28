@@ -2,6 +2,7 @@ package com.theioihub.ftuber.player
 
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -11,7 +12,10 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerInputChange
+import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
@@ -88,16 +92,7 @@ fun PlayerGestureOverlay(
                         var minimizeSent = false
                         onInteract()
 
-                        while (true) {
-                            val change =
-                                awaitPointerEvent().changes.firstOrNull { it.id == down.id }
-                                    ?: break
-                            if (change.changedToUpIgnoreConsumed()) {
-                                onInteract()
-                                break
-                            }
-                            val dragAmount = change.positionChange()
-                            change.consume()
+                        fun applyDrag(dragAmount: Offset) {
                             if (isFullscreen) {
                                 if (start.x < size.width / 2f) {
                                     brightness =
@@ -131,6 +126,41 @@ fun PlayerGestureOverlay(
                                     onMinimize()
                                 }
                             }
+                        }
+
+                        fun mayConsume(change: PointerInputChange) =
+                            PlayerGestures.shouldConsumeChange(
+                                isDown = change.changedToDownIgnoreConsumed(),
+                                isUp = change.changedToUpIgnoreConsumed(),
+                                startedInEdge = startedInEdge,
+                            )
+
+                        var overSlop = Offset.Zero
+                        val slopChange =
+                            awaitTouchSlopOrCancellation(down.id) { change, slop ->
+                                overSlop = slop
+                                if (mayConsume(change)) change.consume()
+                            }
+                        if (slopChange == null) {
+                            // Lifted before slop: a tap. Nothing was consumed, so the
+                            // sibling tap detector can still claim it (and double-tap).
+                            onInteract()
+                            return@awaitEachGesture
+                        }
+                        applyDrag(overSlop)
+
+                        while (true) {
+                            val change =
+                                awaitPointerEvent().changes.firstOrNull { it.id == slopChange.id }
+                                    ?: break
+                            if (change.changedToUpIgnoreConsumed()) {
+                                onInteract()
+                                break
+                            }
+                            if (!mayConsume(change)) continue
+                            val dragAmount = change.positionChange()
+                            change.consume()
+                            applyDrag(dragAmount)
                         }
                     }
                 },

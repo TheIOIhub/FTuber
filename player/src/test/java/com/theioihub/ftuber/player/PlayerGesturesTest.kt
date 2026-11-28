@@ -41,6 +41,38 @@ class PlayerGesturesTest {
     }
 
     @Test
+    fun shouldConsumeChange_skipsDownUpAndEdgeStarts() {
+        assertTrue(
+            PlayerGestures.shouldConsumeChange(
+                isDown = false,
+                isUp = false,
+                startedInEdge = false,
+            ),
+        )
+        assertFalse(
+            PlayerGestures.shouldConsumeChange(
+                isDown = true,
+                isUp = false,
+                startedInEdge = false,
+            ),
+        )
+        assertFalse(
+            PlayerGestures.shouldConsumeChange(
+                isDown = false,
+                isUp = true,
+                startedInEdge = false,
+            ),
+        )
+        assertFalse(
+            PlayerGestures.shouldConsumeChange(
+                isDown = false,
+                isUp = false,
+                startedInEdge = true,
+            ),
+        )
+    }
+
+    @Test
     fun seekTarget_leftThirdGoesBack_rightThirdGoesForward() {
         assertEquals(5_000L, PlayerGestures.seekTarget(100f, 1_200f, 15_000L, 60_000L))
         assertEquals(15_000L, PlayerGestures.seekTarget(600f, 1_200f, 15_000L, 60_000L))

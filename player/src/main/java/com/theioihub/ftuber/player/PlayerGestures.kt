@@ -37,6 +37,18 @@ object PlayerGestures {
     ): Boolean = !isEdgeStart(x, y, width, height, edgeDp)
 
     /**
+     * True only for a post-slop move of a gesture allowed to consume events.
+     * Down/up changes stay visible to sibling detectors (tap/double-tap), and
+     * edge-start changes stay visible to the OS. Touch slop is applied by the
+     * caller before this predicate is used.
+     */
+    fun shouldConsumeChange(
+        isDown: Boolean,
+        isUp: Boolean,
+        startedInEdge: Boolean,
+    ): Boolean = !startedInEdge && !isDown && !isUp
+
+    /**
      * Minimizing is allowed only for a normal (non-fullscreen) gesture that did
      * not start in a system edge. Fullscreen never minimizes, for any edge value.
      */
