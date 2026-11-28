@@ -7,7 +7,7 @@ object UserAgent {
     const val ANDROID_VR_CLIENT = "ANDROID_VR"
     const val IOS_CLIENT = "IOS"
 
-    const val ANDROID_CLIENT_VERSION = "19.09.38"
+    const val ANDROID_CLIENT_VERSION = "20.10.38"
     const val ANDROID_VR_CLIENT_VERSION = "1.60.19"
     const val IOS_CLIENT_VERSION = "20.10.4"
 

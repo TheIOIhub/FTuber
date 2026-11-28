@@ -45,7 +45,7 @@ import okhttp3.OkHttpClient
 
 /** Mirrors `UserAgent.forClient(UserAgent.ANDROID_CLIENT)` from :data. */
 private const val PLAYER_USER_AGENT =
-    "com.google.android.youtube/19.09.38 (Linux; U; Android 12; uk-UA; Mobile) gzip"
+    "com.google.android.youtube/20.10.38 (Linux; U; Android 12; uk-UA; Mobile) gzip"
 private const val PLAYER_REFERER = "https://www.youtube.com/"
 
 private fun dataSourceFactory(): DataSource.Factory {
