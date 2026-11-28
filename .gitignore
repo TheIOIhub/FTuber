@@ -1,0 +1,9 @@
+.gradle/
+local.properties
+recon/
+.superpowers/
+.worktrees/
+**/build/
+.idea/
+*.iml
+.DS_Store
