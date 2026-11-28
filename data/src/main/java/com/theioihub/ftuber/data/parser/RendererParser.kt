@@ -23,6 +23,9 @@ object RendererParser {
             FeedPage(items = items, continuation = extractContinuation(json))
         }.getOrElse { FeedPage(emptyList(), null) }
 
+    /** Search responses use the same renderer shape as browse feeds. */
+    fun parseSearch(json: JSONObject): FeedPage = parseHome(json)
+
     fun parseShorts(json: JSONObject): ShortsPage =
         runCatching {
             val items =

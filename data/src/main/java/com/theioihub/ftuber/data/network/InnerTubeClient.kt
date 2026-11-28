@@ -29,6 +29,18 @@ open class InnerTubeClient(
         return post(ENDPOINT_BROWSE, body, config.browseClient)
     }
 
+    open suspend fun search(
+        query: String,
+        continuation: String? = null,
+    ): JSONObject {
+        val body =
+            JSONObject()
+                .put("context", context(config.browseClient))
+                .put("query", query)
+        if (!continuation.isNullOrBlank()) body.put("continuation", continuation)
+        return post(ENDPOINT_SEARCH, body, config.browseClient)
+    }
+
     open suspend fun player(videoId: String): JSONObject {
         val body =
             JSONObject()
@@ -94,6 +106,7 @@ open class InnerTubeClient(
 
     private companion object {
         const val ENDPOINT_BROWSE = "browse"
+        const val ENDPOINT_SEARCH = "search"
         const val ENDPOINT_PLAYER = "player"
         val JSON_MEDIA_TYPE = "application/json".toMediaType()
     }

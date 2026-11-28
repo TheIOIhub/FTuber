@@ -23,6 +23,16 @@ class RendererParserTest {
     }
 
     @Test
+    fun parseSearch_mapsVideoRenderers() {
+        val page = RendererParser.parseSearch(fixture("browse_mixed.json"))
+
+        assertEquals(listOf("vid_alpha", "vid_beta"), page.items.map { it.id })
+        assertEquals("Перше відео", page.items.first().title)
+        assertEquals("Канал А", page.items.first().channelName)
+        assertEquals("NEXT_PAGE_TOKEN", page.continuation)
+    }
+
+    @Test
     fun parseShorts_readsReelItems() {
         val page = RendererParser.parseShorts(fixture("shorts.json"))
 

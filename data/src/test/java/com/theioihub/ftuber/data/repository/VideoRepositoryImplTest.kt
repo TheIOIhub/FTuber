@@ -23,17 +23,44 @@ class VideoRepositoryImplTest {
             assertEquals(listOf("vid_alpha", "vid_beta"), page.items.map { it.id })
             assertEquals("Перше відео", page.items.first().title)
             assertEquals("NEXT_PAGE_TOKEN", page.continuation)
-            assertEquals(listOf("FEtrending" to null), client.browseCalls)
+            assertEquals(listOf("FEwhat_to_watch" to null), client.browseCalls)
+            assertTrue(client.searchCalls.isEmpty())
         }
 
     @Test
-    fun home_usesMusicBrowseId_andPassesContinuation() =
+    fun home_forYouUsesBrowseFeed() =
         runBlocking {
             val client = FakeClient(browseJson = fixture("browse_mixed.json"))
 
-            VideoRepositoryImpl(client).home(HomeCategory.MUSIC, "NEXT")
+            val page = VideoRepositoryImpl(client).home(HomeCategory.FOR_YOU, "NEXT").getOrThrow()
 
-            assertEquals(listOf("FEmusic_home" to "NEXT"), client.browseCalls)
+            assertEquals(listOf("vid_alpha", "vid_beta"), page.items.map { it.id })
+            assertEquals(listOf("FEwhat_to_watch" to "NEXT"), client.browseCalls)
+            assertTrue(client.searchCalls.isEmpty())
+        }
+
+    @Test
+    fun home_otherCategoriesUseSearchWithUkrainianQuery() =
+        runBlocking {
+            val expected =
+                mapOf(
+                    HomeCategory.MUSIC to "музика",
+                    HomeCategory.GAMING to "ігри",
+                    HomeCategory.MOVIES to "фільми",
+                    HomeCategory.SPORTS to "спорт",
+                    HomeCategory.NEWS to "новини",
+                    HomeCategory.TECHNOLOGY to "технології",
+                )
+            val client = FakeClient(searchJson = fixture("browse_mixed.json"))
+
+            expected.forEach { (category, query) ->
+                val page = VideoRepositoryImpl(client).home(category, "NEXT").getOrThrow()
+
+                assertEquals(listOf("vid_alpha", "vid_beta"), page.items.map { it.id })
+            }
+
+            assertEquals(emptyList<Pair<String, String?>>(), client.browseCalls)
+            assertEquals(expected.values.map { it to "NEXT" }, client.searchCalls)
         }
 
     @Test
@@ -170,11 +197,13 @@ class VideoRepositoryImplTest {
 
     private class FakeClient(
         private val browseJson: JSONObject = JSONObject(),
+        private val searchJson: JSONObject = JSONObject(),
         private val playerJson: JSONObject = JSONObject(),
         private val browseFailures: Int = 0,
         private val playerFailures: Int = 0,
     ) : InnerTubeClient() {
         val browseCalls = mutableListOf<Pair<String, String?>>()
+        val searchCalls = mutableListOf<Pair<String, String?>>()
         val playerIds = mutableListOf<String>()
 
         override suspend fun browse(
@@ -184,6 +213,14 @@ class VideoRepositoryImplTest {
             browseCalls += browseId to continuation
             if (browseCalls.size <= browseFailures) throw IOException("HTTP 403")
             return browseJson
+        }
+
+        override suspend fun search(
+            query: String,
+            continuation: String?,
+        ): JSONObject {
+            searchCalls += query to continuation
+            return searchJson
         }
 
         override suspend fun player(videoId: String): JSONObject {

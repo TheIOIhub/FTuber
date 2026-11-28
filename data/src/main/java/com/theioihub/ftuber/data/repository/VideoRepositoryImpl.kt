@@ -28,8 +28,12 @@ class VideoRepositoryImpl(
         continuation: String?,
     ): Result<FeedPage> =
         result {
-            val json = client.browse(browseId(category), continuation)
-            val page = parser.parseHome(json)
+            val page =
+                if (category == HomeCategory.FOR_YOU) {
+                    parser.parseHome(client.browse(FOR_YOU_BROWSE_ID, continuation))
+                } else {
+                    parser.parseSearch(client.search(searchQuery(category), continuation))
+                }
             page.copy(items = page.items.distinctBy { it.id })
         }
 
@@ -67,14 +71,19 @@ class VideoRepositoryImpl(
             client.player(videoId)
         }
 
-    private fun browseId(category: HomeCategory): String =
+    private fun searchQuery(category: HomeCategory): String =
         when (category) {
-            HomeCategory.FOR_YOU -> "FEtrending"
-            HomeCategory.MUSIC -> "FEmusic_home"
-            else -> category.name
+            HomeCategory.MUSIC -> "музика"
+            HomeCategory.GAMING -> "ігри"
+            HomeCategory.MOVIES -> "фільми"
+            HomeCategory.SPORTS -> "спорт"
+            HomeCategory.NEWS -> "новини"
+            HomeCategory.TECHNOLOGY -> "технології"
+            HomeCategory.FOR_YOU -> error("FOR_YOU uses browse, not search")
         }
 
     private companion object {
+        const val FOR_YOU_BROWSE_ID = "FEwhat_to_watch"
         const val SHORTS_BROWSE_ID = "FEshorts"
     }
 }
