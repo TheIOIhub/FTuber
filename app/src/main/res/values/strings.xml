@@ -37,4 +37,7 @@
     <string name="watch_comments_unavailable">Коментарі · Недоступно</string>
     <string name="watch_subscribe_unavailable">Підписка · Недоступно</string>
     <string name="watch_stream_unavailable">Відеопотік недоступний</string>
+
+    <string name="shorts_back">Назад</string>
+    <string name="shorts_refresh">Оновити</string>
 </resources>

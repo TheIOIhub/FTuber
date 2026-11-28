@@ -48,7 +48,7 @@ private const val PLAYER_USER_AGENT =
     "com.google.android.youtube/20.10.38 (Linux; U; Android 12; uk-UA; Mobile) gzip"
 private const val PLAYER_REFERER = "https://www.youtube.com/"
 
-private fun dataSourceFactory(): DataSource.Factory {
+internal fun dataSourceFactory(): DataSource.Factory {
     val properties = mapOf("User-Agent" to PLAYER_USER_AGENT, "Referer" to PLAYER_REFERER)
     val okHttp =
         runCatching {
@@ -62,14 +62,14 @@ private fun dataSourceFactory(): DataSource.Factory {
             .setDefaultRequestProperties(properties)
 }
 
-private fun progressiveSource(
+internal fun progressiveSource(
     factory: DataSource.Factory,
     url: String,
 ): MediaSource {
     return ProgressiveMediaSource.Factory(factory).createMediaSource(MediaItem.fromUri(url))
 }
 
-private fun buildMediaSource(
+internal fun buildMediaSource(
     source: PlaybackSource,
     trackIndex: Int,
 ): MediaSource {
@@ -86,7 +86,7 @@ private fun buildMediaSource(
     }
 }
 
-private fun createExoPlayer(
+internal fun createExoPlayer(
     context: Context,
     maxHeight: Int?,
 ): ExoPlayer {

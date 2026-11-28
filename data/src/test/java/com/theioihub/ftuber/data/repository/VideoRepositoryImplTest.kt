@@ -118,6 +118,39 @@ class VideoRepositoryImplTest {
         }
 
     @Test
+    fun shorts_fallsBackToSearchWhenBrowseFails() =
+        runBlocking {
+            val client = FakeClient(browseFailures = 1, searchJson = fixture("shorts.json"))
+            val repository = VideoRepositoryImpl(client)
+
+            val first = repository.shorts(null).getOrThrow()
+            val next = repository.shorts(first.continuation).getOrThrow()
+
+            assertEquals(listOf("short_a", "short_b"), first.items.map { it.id })
+            assertEquals(listOf("FEshorts" to null), client.browseCalls)
+            assertEquals(
+                listOf("shorts" to null, "shorts" to "CONTINUE_SHORTS"),
+                client.searchCalls,
+            )
+        }
+
+    @Test
+    fun shorts_searchFallbackPaginatesWithoutContinuation() =
+        runBlocking {
+            val client = FakeClient(browseFailures = 1, searchJson = JSONObject())
+            val repository = VideoRepositoryImpl(client)
+
+            val first = repository.shorts(null).getOrThrow()
+
+            assertEquals("shorts-search-page:1", first.continuation)
+            repository.shorts(first.continuation).getOrThrow()
+            assertEquals(
+                listOf("shorts" to null, "funny shorts" to null),
+                client.searchCalls,
+            )
+        }
+
+    @Test
     fun videoDetails_refetchesPlayerAfter403() =
         runBlocking {
             val client = FakeClient(playerJson = fixture("player.json"), playerFailures = 1)

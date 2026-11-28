@@ -23,6 +23,9 @@ class VideoRepositoryImpl(
     private val parser: RendererParser = RendererParser,
     val invalidatePlayer: suspend (String) -> Unit = {},
 ) : VideoRepository {
+    /** Sticky for the session: a rejected FEshorts browse stays rejected. */
+    private var shortsUseSearch = false
+
     override suspend fun home(
         category: HomeCategory,
         continuation: String?,
@@ -39,8 +42,20 @@ class VideoRepositoryImpl(
 
     override suspend fun shorts(continuation: String?): Result<ShortsPage> =
         result {
-            val json = client.browse(SHORTS_BROWSE_ID, continuation)
-            val page = parser.parseShorts(json)
+            if (continuation.isNullOrBlank()) shortsUseSearch = false
+            val page =
+                if (shortsUseSearch) {
+                    shortsFromSearch(continuation)
+                } else {
+                    try {
+                        parser.parseShorts(client.browse(SHORTS_BROWSE_ID, continuation))
+                    } catch (failure: IOException) {
+                        // Some installs reject FEshorts outright; the same direct
+                        // youtubei search endpoint still returns short clips.
+                        shortsUseSearch = true
+                        shortsFromSearch(null)
+                    }
+                }
             page.copy(items = page.items.distinctBy { it.id })
         }
 
@@ -62,6 +77,31 @@ class VideoRepositoryImpl(
         } catch (failure: Exception) {
             Result.failure(failure)
         }
+
+    /**
+     * Search results carry no continuation token, so the fallback pages through
+     * a fixed list of direct `youtubei/v1/search` queries. The synthetic tokens
+     * only index that list; they are never sent to the endpoint.
+     */
+    private suspend fun shortsFromSearch(continuation: String?): ShortsPage {
+        val pageIndex =
+            continuation
+                ?.removePrefix(SHORTS_SEARCH_PAGE_PREFIX)
+                ?.toIntOrNull()
+                ?.takeIf { it in SHORTS_SEARCH_QUERIES.indices }
+                ?: 0
+        val searchContinuation = continuation?.takeUnless { it.startsWith(SHORTS_SEARCH_PAGE_PREFIX) }
+        val page =
+            parser.parseShorts(client.search(SHORTS_SEARCH_QUERIES[pageIndex], searchContinuation))
+        val next =
+            page.continuation
+                ?: if (pageIndex < SHORTS_SEARCH_QUERIES.lastIndex) {
+                    "$SHORTS_SEARCH_PAGE_PREFIX${pageIndex + 1}"
+                } else {
+                    null
+                }
+        return page.copy(continuation = next)
+    }
 
     private suspend fun freshPlayer(videoId: String): JSONObject =
         try {
@@ -85,5 +125,8 @@ class VideoRepositoryImpl(
     private companion object {
         const val FOR_YOU_BROWSE_ID = "FEwhat_to_watch"
         const val SHORTS_BROWSE_ID = "FEshorts"
+        const val SHORTS_SEARCH_PAGE_PREFIX = "shorts-search-page:"
+        val SHORTS_SEARCH_QUERIES =
+            listOf("shorts", "funny shorts", "music shorts", "dance shorts", "shorts Ukraine")
     }
 }

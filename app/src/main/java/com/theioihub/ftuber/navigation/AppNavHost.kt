@@ -38,6 +38,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.theioihub.ftuber.R
 import com.theioihub.ftuber.ui.home.HomeScreen
+import com.theioihub.ftuber.ui.shorts.ShortsScreen
 import com.theioihub.ftuber.ui.theme.FTuberGreen
 import com.theioihub.ftuber.ui.watch.WatchScreen
 
@@ -95,7 +96,10 @@ fun AppNavHost() {
                         },
                     ),
             ) { entry ->
-                ShortsScreen(videoId = entry.arguments?.getString("videoId"))
+                ShortsScreen(
+                    initialVideoId = entry.arguments?.getString("videoId"),
+                    onBack = { navController.popBackStack() },
+                )
             }
             composable(
                 route = ROUTE_WATCH,
@@ -180,13 +184,6 @@ private fun TabLabel(text: String) {
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
     )
-}
-
-@Composable
-@Suppress("UNUSED_PARAMETER")
-private fun ShortsScreen(videoId: String?) {
-    // Task 9 replaces this with the Shorts pager; the nullable argument is already wired.
-    UnavailableScreen(stringResource(R.string.tab_shorts))
 }
 
 @Composable

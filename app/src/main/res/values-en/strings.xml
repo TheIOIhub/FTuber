@@ -37,4 +37,7 @@
     <string name="watch_comments_unavailable">Comments · Unavailable</string>
     <string name="watch_subscribe_unavailable">Subscribe · Unavailable</string>
     <string name="watch_stream_unavailable">Video stream unavailable</string>
+
+    <string name="shorts_back">Back</string>
+    <string name="shorts_refresh">Refresh</string>
 </resources>
