@@ -1,0 +1,110 @@
+{
+  "videoDetails": {
+    "videoId": "player_video",
+    "title": "Тестове відео",
+    "lengthSeconds": "600",
+    "shortDescription": "Опис тестового відео",
+    "author": "Канал Player",
+    "channelId": "UC_PLAYER",
+    "viewCount": "5000",
+    "thumbnail": {
+      "thumbnails": [
+        { "url": "https://i.ytimg.test/player_video/0.jpg", "width": 480, "height": 360 }
+      ]
+    },
+    "microformat": {
+      "playerMicroformatRenderer": {
+        "publishDate": "2026-11-01",
+        "viewCount": "5000",
+        "description": { "simpleText": "Опис тестового відео" }
+      }
+    }
+  },
+  "streamingData": {
+    "formats": [
+      {
+        "itag": 18,
+        "url": "https://googlevideo.test/progressive-720",
+        "mimeType": "video/mp4; codecs=\"avc1.64001F, mp4a.40.2\"",
+        "qualityLabel": "720p",
+        "height": 720,
+        "bitrate": 1200000
+      },
+      {
+        "itag": 18,
+        "url": "https://googlevideo.test/progressive-360",
+        "mimeType": "video/mp4; codecs=\"avc1.42001E, mp4a.40.2\"",
+        "qualityLabel": "360p",
+        "height": 360,
+        "bitrate": 500000
+      }
+    ],
+    "adaptiveFormats": [
+      {
+        "itag": 137,
+        "url": "https://googlevideo.test/video-720",
+        "mimeType": "video/mp4; codecs=\"avc1.64001F\"",
+        "qualityLabel": "720p",
+        "height": 720,
+        "bitrate": 900000
+      },
+      {
+        "itag": 134,
+        "url": "https://googlevideo.test/video-360",
+        "mimeType": "video/mp4; codecs=\"avc1.4d401E\"",
+        "qualityLabel": "360p",
+        "height": 360,
+        "bitrate": 350000
+      },
+      {
+        "itag": 251,
+        "url": "https://googlevideo.test/audio-uk",
+        "mimeType": "audio/webm; codecs=\"opus\"",
+        "bitrate": 160000,
+        "languageCode": "uk",
+        "name": { "simpleText": "Українська" },
+        "audioTrack": {
+          "languageCode": "uk",
+          "name": { "simpleText": "Українська" }
+        }
+      },
+      {
+        "itag": 249,
+        "url": "https://googlevideo.test/audio-en",
+        "mimeType": "audio/webm; codecs=\"opus\"",
+        "bitrate": 70000,
+        "audioTrack": {
+          "languageCode": "en",
+          "name": { "runs": [ { "text": "Англійська" } ] }
+        }
+      },
+      {
+        "itag": 250,
+        "url": "https://googlevideo.test/audio-de",
+        "mimeType": "audio/webm; codecs=\"opus\"",
+        "bitrate": 48000,
+        "languageCode": "de"
+      }
+    ],
+    "hlsManifestUrl": "https://googlevideo.test/master.m3u8"
+  },
+  "contents": {
+    "twoColumnWatchNextResults": {
+      "results": {
+        "results": {
+          "contents": [
+            {
+              "compactVideoRenderer": {
+                "videoId": "related_one",
+                "title": { "simpleText": "Пов'язане відео" },
+                "ownerText": { "simpleText": "Інший канал" },
+                "channelId": "UC_RELATED",
+                "lengthText": { "simpleText": "4:10" }
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

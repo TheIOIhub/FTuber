@@ -1,0 +1,171 @@
+package com.theioihub.ftuber.data.parser
+
+import com.theioihub.ftuber.domain.model.PlaybackSource
+import com.theioihub.ftuber.domain.util.Formatters
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class RendererParserTest {
+    @Test
+    fun parseHome_skipsUnknownAndAdRenderers() {
+        val page = RendererParser.parseHome(fixture("browse_mixed.json"))
+
+        assertEquals(listOf("vid_alpha", "vid_beta"), page.items.map { it.id })
+        assertEquals("Перше відео", page.items.first().title)
+        assertEquals("Канал А", page.items.first().channelName)
+        assertEquals("UC_A", page.items.first().channelId)
+        assertEquals(201_000L, page.items.first().durationMillis)
+        assertEquals("NEXT_PAGE_TOKEN", page.continuation)
+    }
+
+    @Test
+    fun parseShorts_readsReelItems() {
+        val page = RendererParser.parseShorts(fixture("shorts.json"))
+
+        assertEquals(listOf("short_a", "short_b"), page.items.map { it.id })
+        assertEquals("Коротке відео А", page.items.first().title)
+        assertEquals("Автор А", page.items.first().channelName)
+        assertEquals(45_000L, page.items.first().durationMillis)
+        assertEquals(95_000L, page.items.last().durationMillis)
+        assertEquals("CONTINUE_SHORTS", page.continuation)
+    }
+
+    @Test
+    fun parseShorts_dropsLiveAndOutOfRangeClips() {
+        val json =
+            JSONObject(
+                """
+                {
+                  "contents": {
+                    "sectionListRenderer": {
+                      "contents": [
+                        {"reelItemRenderer": {"videoId": "ok", "headline": {"simpleText": "Нормальне"},
+                          "approxDurationMs": "1000"}},
+                        {"reelItemRenderer": {"videoId": "live", "headline": {"simpleText": "Ефір"},
+                          "approxDurationMs": "5000", "badges": [
+                            {"metadataBadgeRenderer": {"style": "LIVE", "label": "LIVE"}}
+                          ]}},
+                        {"reelItemRenderer": {"videoId": "too_long", "headline": {"simpleText": "Довге"},
+                          "approxDurationMs": "181000"}},
+                        {"reelItemRenderer": {"videoId": "zero", "headline": {"simpleText": "Порожнє"},
+                          "approxDurationMs": "0"}}
+                      ]
+                    }
+                  }
+                }
+                """.trimIndent(),
+            )
+
+        assertEquals(listOf("ok"), RendererParser.parseShorts(json).items.map { it.id })
+    }
+
+    @Test
+    fun parseVideoDetails_mapsPlayerFixture() {
+        val details = RendererParser.parseVideoDetails(fixture("player.json"))
+
+        assertEquals("player_video", details.video.id)
+        assertEquals("Тестове відео", details.video.title)
+        assertEquals("UC_PLAYER", details.video.channelId)
+        assertEquals(600_000L, details.video.durationMillis)
+        assertEquals("Опис тестового відео", details.description)
+        assertTrue(details.streams.firstOrNull() is PlaybackSource.Progressive)
+        assertEquals(listOf("related_one"), details.related.map { it.id })
+    }
+
+    @Test
+    fun extractStreams_prefersProgressive_thenMerged_thenHls() {
+        val json = fixture("player.json")
+
+        val progressive = RendererParser.extractStreams(json, null).singleOrNull()
+        assertTrue(progressive is PlaybackSource.Progressive)
+        assertEquals("https://googlevideo.test/progressive-720", (progressive as PlaybackSource.Progressive).url)
+
+        json.getJSONObject("streamingData").remove("formats")
+        val merged = RendererParser.extractStreams(json, null).singleOrNull()
+        assertTrue(merged is PlaybackSource.Merged)
+        assertEquals("https://googlevideo.test/video-720", (merged as PlaybackSource.Merged).videoUrl)
+
+        val audioOnly = JSONArray()
+        val adaptive = json.getJSONObject("streamingData").getJSONArray("adaptiveFormats")
+        for (index in 0 until adaptive.length()) {
+            val format = adaptive.getJSONObject(index)
+            if (format.optString("mimeType").startsWith("audio/")) audioOnly.put(format)
+        }
+        json.getJSONObject("streamingData").put("adaptiveFormats", audioOnly)
+        assertEquals(
+            PlaybackSource.Hls("https://googlevideo.test/master.m3u8"),
+            RendererParser.extractStreams(json, null).singleOrNull(),
+        )
+        assertTrue(RendererParser.extractStreams(JSONObject(), null).isEmpty())
+    }
+
+    @Test
+    fun extractStreams_honoursMaxHeight() {
+        val cappedProgressive = RendererParser.extractStreams(fixture("player.json"), 360).singleOrNull()
+        assertTrue(cappedProgressive is PlaybackSource.Progressive)
+        assertEquals(360, (cappedProgressive as PlaybackSource.Progressive).height)
+        assertEquals("https://googlevideo.test/progressive-360", cappedProgressive.url)
+
+        val json = fixture("player.json")
+        json.getJSONObject("streamingData").remove("formats")
+        val cappedMerged = RendererParser.extractStreams(json, 360).singleOrNull()
+        assertTrue(cappedMerged is PlaybackSource.Merged)
+        assertEquals("https://googlevideo.test/video-360", (cappedMerged as PlaybackSource.Merged).videoUrl)
+        assertEquals(360, (cappedMerged as PlaybackSource.Merged).height)
+
+        assertTrue(RendererParser.extractStreams(json, 144).singleOrNull() is PlaybackSource.Hls)
+    }
+
+    @Test
+    fun extractStreams_collectsAllAudioTracks() {
+        val json = fixture("player.json")
+        json.getJSONObject("streamingData").remove("formats")
+        val merged = RendererParser.extractStreams(json, null).singleOrNull() as PlaybackSource.Merged
+
+        assertEquals(listOf("uk", "en", "de"), merged.audioTracks.map { it.languageCode })
+        assertEquals("https://googlevideo.test/audio-uk", merged.audioTracks[0].url)
+        assertEquals("Українська", merged.audioTracks[0].label)
+        assertEquals("audio/webm; codecs=\"opus\"", merged.audioTracks[0].mimeType)
+        assertEquals(160_000, merged.audioTracks[0].bitrate)
+        assertEquals("https://googlevideo.test/audio-en", merged.audioTracks[1].url)
+        assertEquals("Англійська", merged.audioTracks[1].label)
+        assertEquals(70_000, merged.audioTracks[1].bitrate)
+        assertEquals("https://googlevideo.test/audio-de", merged.audioTracks[2].url)
+        assertEquals(null, merged.audioTracks[2].label)
+        assertEquals(48_000, merged.audioTracks[2].bitrate)
+
+        assertEquals(
+            listOf("Українська", "Англійська", "Німецька"),
+            merged.audioTracks.map { Formatters.audioTrackLabel(it) },
+        )
+        assertTrue(
+            merged.audioTracks
+                .mapNotNull { it.label }
+                .none { it.contains("Аудіодоріжка", ignoreCase = true) || it.contains("Audio track", ignoreCase = true) },
+        )
+
+        val progressive = RendererParser.extractStreams(fixture("player.json"), null).singleOrNull()
+        assertTrue(progressive is PlaybackSource.Progressive)
+    }
+
+    @Test
+    fun malformedPayloads_returnEmptyPagesAndLists() {
+        val malformed = JSONObject("{\"contents\": 42, \"streamingData\": \"broken\"}")
+
+        assertNotNull(RendererParser.parseHome(malformed).items)
+        assertTrue(RendererParser.parseHome(malformed).items.isEmpty())
+        assertTrue(RendererParser.parseShorts(malformed).items.isEmpty())
+        assertTrue(RendererParser.extractStreams(malformed, null).isEmpty())
+        assertTrue(RendererParser.extractContinuation(malformed).isNullOrBlank())
+    }
+
+    private fun fixture(name: String): JSONObject {
+        val resource =
+            requireNotNull(javaClass.getResource("/fixtures/$name")) { "Missing fixture $name" }
+        return JSONObject(resource.readText())
+    }
+}

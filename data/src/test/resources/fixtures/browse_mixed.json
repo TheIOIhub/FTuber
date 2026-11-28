@@ -1,0 +1,122 @@
+{
+  "contents": {
+    "twoColumnBrowseResultsRenderer": {
+      "tabs": [
+        {
+          "tabRenderer": {
+            "content": {
+              "sectionListRenderer": {
+                "contents": [
+                  {
+                    "itemSectionRenderer": {
+                      "contents": [
+                        {
+                          "videoRenderer": {
+                            "videoId": "vid_alpha",
+                            "title": {
+                              "runs": [
+                                { "text": "Перше відео" }
+                              ]
+                            },
+                            "ownerText": {
+                              "runs": [
+                                { "text": "Канал А" }
+                              ]
+                            },
+                            "authorId": "UC_A",
+                            "viewCountText": {
+                              "simpleText": "1,2 тисячі переглядів"
+                            },
+                            "publishedTimeText": {
+                              "simpleText": "2 дні тому"
+                            },
+                            "lengthText": {
+                              "simpleText": "3:21"
+                            },
+                            "approxDurationMs": "201000",
+                            "thumbnail": {
+                              "thumbnails": [
+                                { "url": "https://i.ytimg.test/vid_alpha/hqdefault.jpg", "width": 480, "height": 360 }
+                              ]
+                            },
+                            "channelThumbnailSupportedRenderers": {
+                              "channelThumbnailWithLinkRenderer": {
+                                "thumbnail": {
+                                  "thumbnails": [
+                                    { "url": "https://i.ytimg.test/UC_A/avatar.jpg", "width": 68, "height": 68 }
+                                  ]
+                                }
+                              }
+                            }
+                          }
+                        },
+                        {
+                          "adVideoRenderer": {
+                            "videoId": "ad_1",
+                            "title": { "simpleText": "Реклама" }
+                          }
+                        },
+                        {
+                          "videoRenderer": {
+                            "title": { "simpleText": "Немає ідентифікатора" }
+                          }
+                        },
+                        {
+                          "promotedItemRenderer": {
+                            "videoId": "unknown_1",
+                            "title": { "simpleText": "Невідомий рендерер" }
+                          }
+                        },
+                        {
+                          "videoRenderer": {
+                            "videoId": "vid_beta",
+                            "title": {
+                              "runs": [
+                                { "text": "Друге відео" }
+                              ]
+                            },
+                            "ownerText": {
+                              "runs": [
+                                { "text": "Канал Б" }
+                              ]
+                            },
+                            "channelId": "UC_B",
+                            "shortViewCountText": {
+                              "simpleText": "345 переглядів"
+                            },
+                            "publishedTimeText": {
+                              "runs": [
+                                { "text": "1 тиждень тому" }
+                              ]
+                            },
+                            "lengthSeconds": "125",
+                            "thumbnail": {
+                              "thumbnails": [
+                                { "url": "https://i.ytimg.test/vid_beta/0.jpg", "width": 120, "height": 90 },
+                                { "url": "https://i.ytimg.test/vid_beta/mqdefault.jpg", "width": 320, "height": 180 }
+                              ]
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "continuationItemRenderer": {
+                      "continuationEndpoint": {
+                        "continuationCommand": {
+                          "token": "NEXT_PAGE_TOKEN",
+                          "request": "CONTINUATION_REQUEST"
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

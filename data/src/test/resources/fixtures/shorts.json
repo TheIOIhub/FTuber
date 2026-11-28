@@ -1,0 +1,85 @@
+{
+  "contents": {
+    "singleColumnBrowseResultsRenderer": {
+      "tabs": [
+        {
+          "tabRenderer": {
+            "content": {
+              "sectionListRenderer": {
+                "contents": [
+                  {
+                    "itemSectionRenderer": {
+                      "contents": [
+                        {
+                          "reelItemRenderer": {
+                            "videoId": "short_a",
+                            "headline": {
+                              "runs": [
+                                { "text": "Коротке відео А" }
+                              ]
+                            },
+                            "ownerText": {
+                              "runs": [
+                                { "text": "Автор А" }
+                              ]
+                            },
+                            "channelThumbnail": {
+                              "thumbnails": [
+                                { "url": "https://i.ytimg.test/author_a/avatar.jpg", "width": 48, "height": 48 }
+                              ]
+                            },
+                            "thumbnail": {
+                              "thumbnails": [
+                                { "url": "https://i.ytimg.test/short_a/oar.jpg", "width": 405, "height": 720 }
+                              ]
+                            },
+                            "approxDurationMs": "45000"
+                          }
+                        },
+                        {
+                          "reelItemRenderer": {
+                            "videoId": "short_b",
+                            "headline": {
+                              "simpleText": "Коротке відео Б"
+                            },
+                            "ownerText": {
+                              "simpleText": "Автор Б"
+                            },
+                            "channelThumbnailSupportedRenderers": {
+                              "channelThumbnailWithLinkRenderer": {
+                                "thumbnail": {
+                                  "thumbnails": [
+                                    { "url": "https://i.ytimg.test/author_b/avatar.jpg", "width": 48, "height": 48 }
+                                  ]
+                                }
+                              }
+                            },
+                            "thumbnail": {
+                              "thumbnails": [
+                                { "url": "https://i.ytimg.test/short_b/oar.jpg", "width": 405, "height": 720 }
+                              ]
+                            },
+                            "lengthSeconds": "95"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "continuationItemRenderer": {
+                      "continuationEndpoint": {
+                        "continuationCommand": {
+                          "token": "CONTINUE_SHORTS"
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

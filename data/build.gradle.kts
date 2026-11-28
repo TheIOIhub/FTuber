@@ -31,6 +31,7 @@ dependencies {
 
     implementation(libs.okhttp)
     implementation(libs.org.json)
+    implementation(libs.coroutines.core)
 
     testImplementation(libs.junit)
 }

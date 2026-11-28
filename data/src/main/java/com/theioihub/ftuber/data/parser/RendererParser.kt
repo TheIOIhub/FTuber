@@ -1,0 +1,371 @@
+package com.theioihub.ftuber.data.parser
+
+import com.theioihub.ftuber.domain.model.AudioTrack
+import com.theioihub.ftuber.domain.model.FeedPage
+import com.theioihub.ftuber.domain.model.PlaybackSource
+import com.theioihub.ftuber.domain.model.Short
+import com.theioihub.ftuber.domain.model.ShortsPage
+import com.theioihub.ftuber.domain.model.Video
+import com.theioihub.ftuber.domain.model.VideoDetails
+import org.json.JSONArray
+import org.json.JSONObject
+
+object RendererParser {
+    private val feedRenderers = setOf("videoRenderer", "reelItemRenderer", "tileRenderer")
+    private val relatedRenderers = feedRenderers + "compactVideoRenderer"
+    private val heightLabel = Regex("""(\d+)[pP]""")
+    private const val MIN_SHORT_MILLIS = 1_000L
+    private const val MAX_SHORT_MILLIS = 180_000L
+
+    fun parseHome(json: JSONObject): FeedPage =
+        runCatching {
+            val items = collectRenderers(json, feedRenderers).mapNotNull { videoFrom(it) }
+            FeedPage(items = items, continuation = extractContinuation(json))
+        }.getOrElse { FeedPage(emptyList(), null) }
+
+    fun parseShorts(json: JSONObject): ShortsPage =
+        runCatching {
+            val items =
+                collectRenderers(json, feedRenderers).mapNotNull { renderer ->
+                    if (isLive(renderer)) return@mapNotNull null
+                    shortFrom(renderer)?.takeIf { it.durationMillis in MIN_SHORT_MILLIS..MAX_SHORT_MILLIS }
+                }
+            ShortsPage(items = items, continuation = extractContinuation(json))
+        }.getOrElse { ShortsPage(emptyList(), null) }
+
+    fun parseVideoDetails(
+        json: JSONObject,
+        maxHeight: Int? = null,
+    ): VideoDetails =
+        runCatching {
+            val details = json.optJSONObject("videoDetails") ?: JSONObject()
+            val microformat = details.optJSONObject("microformat")?.optJSONObject("playerMicroformatRenderer")
+            val thumbnailUrl = thumbnailsFrom(details.optJSONObject("thumbnail")).lastOrNull().orEmpty()
+            val video =
+                Video(
+                    id = details.optString("videoId").ifBlank { microformat?.optString("videoId").orEmpty() },
+                    title = details.optString("title"),
+                    channelId = details.optString("channelId").ifBlank { details.optString("authorId") },
+                    channelName = details.optString("author"),
+                    channelAvatarUrl = avatarFrom(details),
+                    durationMillis = durationFrom(details),
+                    viewCountText =
+                        microformat
+                            ?.optString("viewCount")
+                            .orEmpty()
+                            .ifBlank { details.optString("viewCount") },
+                    publishedText = microformat?.optString("publishDate").orEmpty(),
+                    isLive = isLive(details),
+                    thumbnailUrl = thumbnailUrl,
+                )
+            val description =
+                details
+                    .optString("shortDescription")
+                    .ifBlank { textFrom(microformat, "description") }
+            VideoDetails(
+                video = video,
+                description = description,
+                streams = extractStreams(json, maxHeight),
+                related = collectRenderers(json, relatedRenderers).mapNotNull { videoFrom(it) },
+            )
+        }.getOrElse { VideoDetails(emptyVideo, "", emptyList(), emptyList()) }
+
+    fun extractContinuation(json: JSONObject): String? =
+        runCatching {
+            var token: String? = null
+            visit(json) { key, value ->
+                if (token == null && key == "continuationItemRenderer" && value is JSONObject) {
+                    val command = value.optJSONObject("continuationEndpoint")?.optJSONObject("continuationCommand")
+                    val candidate =
+                        command
+                            ?.optString("token")
+                            .orEmpty()
+                            .ifBlank { value.optJSONObject("continuationCommand")?.optString("token").orEmpty() }
+                    if (candidate.isNotBlank()) token = candidate
+                }
+            }
+            token
+        }.getOrNull()
+
+    fun extractStreams(
+        json: JSONObject,
+        maxHeight: Int?,
+    ): List<PlaybackSource> =
+        runCatching { preferredStream(json, maxHeight) }
+            .getOrNull()
+            ?.let { listOf(it) }
+            ?: emptyList()
+
+    private fun preferredStream(
+        json: JSONObject,
+        maxHeight: Int?,
+    ): PlaybackSource? {
+        val streaming = json.optJSONObject("streamingData") ?: return null
+        val cap = maxHeight?.takeIf { it > 0 }
+
+        val progressive = bestFormat(streaming.optJSONArray("formats"), cap)
+        if (progressive != null && progressive.optString("url").isNotBlank()) {
+            return PlaybackSource.Progressive(
+                url = progressive.optString("url"),
+                mimeType = progressive.optString("mimeType"),
+                height = heightOf(progressive),
+            )
+        }
+
+        val adaptive = streaming.optJSONArray("adaptiveFormats")
+        val video = bestFormat(adaptive, cap)
+        if (video != null && video.optString("url").isNotBlank()) {
+            return PlaybackSource.Merged(
+                videoUrl = video.optString("url"),
+                audioTracks = audioTracks(adaptive),
+                height = heightOf(video),
+            )
+        }
+
+        val hls =
+            streaming
+                .optString("hlsManifestUrl")
+                .ifBlank { json.optJSONObject("videoDetails")?.optString("hlsManifestUrl").orEmpty() }
+        return if (hls.isNotBlank()) PlaybackSource.Hls(hls) else null
+    }
+
+    private val emptyVideo =
+        Video(
+            id = "",
+            title = "",
+            channelId = "",
+            channelName = "",
+            channelAvatarUrl = "",
+            durationMillis = 0L,
+            viewCountText = "",
+            publishedText = "",
+            isLive = false,
+            thumbnailUrl = "",
+        )
+
+    private fun collectRenderers(
+        root: JSONObject,
+        keys: Set<String>,
+    ): List<JSONObject> {
+        val found = mutableListOf<JSONObject>()
+        visit(root) { key, value ->
+            if (key in keys && value is JSONObject && value.optString("videoId").isNotBlank()) {
+                found += value
+            }
+        }
+        return found
+    }
+
+    private fun visit(
+        value: Any?,
+        onKey: (String, Any?) -> Unit,
+    ) {
+        when (value) {
+            is JSONObject ->
+                for (key in value.keys()) {
+                    val child = value.opt(key)
+                    onKey(key, child)
+                    visit(child, onKey)
+                }
+            is JSONArray ->
+                for (index in 0 until value.length()) {
+                    visit(value.opt(index), onKey)
+                }
+        }
+    }
+
+    private fun videoFrom(renderer: JSONObject): Video? {
+        val id = renderer.optString("videoId")
+        if (id.isBlank()) return null
+        val thumbnailUrl = thumbnailsFrom(renderer.optJSONObject("thumbnail")).lastOrNull().orEmpty()
+        return Video(
+            id = id,
+            title = textFrom(renderer, "title"),
+            channelId =
+                renderer
+                    .optString("authorId")
+                    .ifBlank { renderer.optString("channelId") }
+                    .ifBlank { channelIdFromNavigation(renderer) },
+            channelName =
+                textFrom(renderer, "ownerText", "longBylineText", "shortBylineText", "headline", "channelName")
+                    .ifBlank { renderer.optString("author") },
+            channelAvatarUrl = avatarFrom(renderer),
+            durationMillis = durationFrom(renderer),
+            viewCountText =
+                textFrom(renderer, "viewCountText", "shortViewCountText", "viewCount")
+                    .ifBlank { renderer.optString("viewCount") },
+            publishedText = textFrom(renderer, "publishedTimeText", "dateText", "relativeTimeText"),
+            isLive = isLive(renderer),
+            thumbnailUrl = thumbnailUrl,
+        )
+    }
+
+    private fun shortFrom(renderer: JSONObject): Short? {
+        val id = renderer.optString("videoId")
+        if (id.isBlank()) return null
+        return Short(
+            id = id,
+            title = textFrom(renderer, "headline", "title"),
+            channelName =
+                textFrom(renderer, "ownerText", "longBylineText", "shortBylineText", "channelName")
+                    .ifBlank { renderer.optString("author") },
+            thumbnailUrl = thumbnailsFrom(renderer.optJSONObject("thumbnail")).lastOrNull().orEmpty(),
+            durationMillis = durationFrom(renderer),
+        )
+    }
+
+    private fun channelIdFromNavigation(renderer: JSONObject): String =
+        listOf("ownerText", "longBylineText", "shortBylineText")
+            .firstNotNullOfOrNull { key ->
+                val runs = renderer.optJSONObject(key)?.optJSONArray("runs") ?: return@firstNotNullOfOrNull null
+                (0 until runs.length()).firstNotNullOfOrNull { index ->
+                    runs
+                        .optJSONObject(index)
+                        ?.optJSONObject("navigationEndpoint")
+                        ?.optJSONObject("browseEndpoint")
+                        ?.optString("browseId")
+                        ?.takeIf { it.isNotBlank() }
+                }
+            }.orEmpty()
+
+    private fun avatarFrom(renderer: JSONObject): String {
+        val thumbnail =
+            renderer
+                .optJSONObject("channelThumbnailSupportedRenderers")
+                ?.optJSONObject("channelThumbnailWithLinkRenderer")
+                ?.optJSONObject("thumbnail")
+                ?: renderer.optJSONObject("channelThumbnail")
+                ?: renderer.optJSONObject("avatar")
+        return thumbnailsFrom(thumbnail).firstOrNull().orEmpty()
+    }
+
+    private fun thumbnailsFrom(container: JSONObject?): List<String> {
+        val thumbnails = container?.optJSONArray("thumbnails") ?: return emptyList()
+        return (0 until thumbnails.length()).mapNotNull { index ->
+            thumbnails.optJSONObject(index)?.optString("url")?.takeIf { it.isNotBlank() }
+        }
+    }
+
+    private fun textFrom(
+        obj: JSONObject?,
+        vararg keys: String,
+    ): String {
+        if (obj == null) return ""
+        for (key in keys) {
+            val value = obj.opt(key) ?: continue
+            val text =
+                when (value) {
+                    is JSONObject ->
+                        value.optString("simpleText").ifBlank {
+                            val runs = value.optJSONArray("runs") ?: return@ifBlank ""
+                            (0 until runs.length()).joinToString("") { index ->
+                                runs.optJSONObject(index)?.optString("text").orEmpty()
+                            }
+                        }
+                    is String -> value
+                    is Number -> value.toString()
+                    else -> ""
+                }
+            if (text.isNotBlank()) return text
+        }
+        return ""
+    }
+
+    private fun durationFrom(obj: JSONObject?): Long {
+        if (obj == null) return 0L
+        val approx = obj.optString("approxDurationMs").toLongOrNull() ?: 0L
+        if (approx > 0L) return approx
+        val seconds = obj.optString("lengthSeconds").toLongOrNull() ?: 0L
+        if (seconds > 0L) return seconds * 1_000L
+        return parseClock(textFrom(obj, "lengthText"))
+    }
+
+    private fun parseClock(text: String): Long {
+        val parts = text.trim().split(":")
+        if (parts.any { it.toLongOrNull() == null }) return 0L
+        return parts.fold(0L) { total, part -> total * 60L + part.toLongOrNull()!! } * 1_000L
+    }
+
+    private fun isLive(obj: JSONObject?): Boolean {
+        if (obj == null) return false
+        if (obj.optBoolean("isLive") || obj.optBoolean("isLiveNow") || obj.optBoolean("isLiveContent")) return true
+        val badges = obj.optJSONArray("badges") ?: return false
+        for (index in 0 until badges.length()) {
+            val badge = badges.optJSONObject(index)?.optJSONObject("metadataBadgeRenderer") ?: continue
+            val style = badge.optString("style")
+            val label = badge.optString("label")
+            if (style.equals("LIVE", ignoreCase = true) ||
+                label.contains("LIVE", ignoreCase = true) ||
+                label.contains("в ефірі", ignoreCase = true) ||
+                label.contains("прямий", ignoreCase = true)
+            ) {
+                return true
+            }
+        }
+        return false
+    }
+
+    private fun bestFormat(
+        formats: JSONArray?,
+        maxHeight: Int?,
+    ): JSONObject? {
+        if (formats == null) return null
+        var best: JSONObject? = null
+        var bestHeight = -1
+        for (index in 0 until formats.length()) {
+            val format = formats.optJSONObject(index) ?: continue
+            if (format.optString("url").isBlank()) continue
+            if (!format.optString("mimeType").startsWith("video/", ignoreCase = true)) continue
+            val height = heightOf(format)
+            if (maxHeight != null && (height <= 0 || height > maxHeight)) continue
+            if (height > bestHeight) {
+                best = format
+                bestHeight = height
+            }
+        }
+        return best
+    }
+
+    private fun heightOf(format: JSONObject): Int {
+        val direct = format.optInt("height", 0)
+        if (direct > 0) return direct
+        return heightLabel.find(format.optString("qualityLabel"))?.groupValues?.get(1)?.toIntOrNull() ?: 0
+    }
+
+    private fun audioTracks(formats: JSONArray?): List<AudioTrack> {
+        if (formats == null) return emptyList()
+        val tracks = mutableListOf<AudioTrack>()
+        for (index in 0 until formats.length()) {
+            val format = formats.optJSONObject(index) ?: continue
+            val mimeType = format.optString("mimeType")
+            if (!mimeType.startsWith("audio/", ignoreCase = true)) continue
+            val url = format.optString("url")
+            if (url.isBlank()) continue
+            val metadata = format.optJSONObject("audioTrack")
+            val languageCode =
+                metadata
+                    ?.optString("languageCode")
+                    .orEmpty()
+                    .ifBlank { format.optString("languageCode") }
+                    .ifBlank { null }
+            val label =
+                metadata
+                    ?.let { textFrom(it, "name") }
+                    .orEmpty()
+                    .ifBlank { textFrom(format, "name") }
+                    .ifBlank { null }
+            val bitrate =
+                (metadata?.optString("bitrate") ?: format.optString("bitrate")).toIntOrNull()
+                    ?: format.optInt("bitrate", 0).takeIf { it > 0 }
+            tracks +=
+                AudioTrack(
+                    url = url,
+                    languageCode = languageCode,
+                    label = label,
+                    mimeType = mimeType,
+                    bitrate = bitrate,
+                )
+        }
+        return tracks
+    }
+}
