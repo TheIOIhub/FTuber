@@ -86,14 +86,14 @@ git commit -m "chore: scaffold FTuber Gradle modules and Hilt shell"
 
 **Interfaces:**
 - Consumes: module `:domain` from Task 1.
-- Produces: `Video(id, title, channelId, channelName, channelAvatarUrl, durationMillis, viewCountText, publishedText, isLive, thumbnailUrl)`; `Short(id, title, channelName, thumbnailUrl, durationMillis)`; `VideoDetails(video, description, streams: List<PlaybackSource>, related: List<Video>)`; `sealed interface PlaybackSource` with `Progressive(url, mimeType, height)`, `Merged(videoUrl, audioUrl, height)`, `Hls(url)`; `FeedPage(items: List<Video>, continuation: String?)`; `ShortsPage(items: List<Short>, continuation: String?)`; `enum class HomeCategory { FOR_YOU, MUSIC, GAMING, MOVIES, SPORTS, NEWS, TECHNOLOGY }`.
+- Produces: `Video(id, title, channelId, channelName, channelAvatarUrl, durationMillis, viewCountText, publishedText, isLive, thumbnailUrl)`; `Short(id, title, channelName, thumbnailUrl, durationMillis)`; `VideoDetails(video, description, streams: List<PlaybackSource>, related: List<Video>)`; `sealed interface PlaybackSource` with `Progressive(url, mimeType, height)`, `Merged(videoUrl, audioTracks: List<AudioTrack>, height)`, `Hls(url)`; `data class AudioTrack(url, languageCode: String?, label: String?, mimeType, bitrate: Int?)`; `FeedPage(items: List<Video>, continuation: String?)`; `ShortsPage(items: List<Short>, continuation: String?)`; `enum class HomeCategory { FOR_YOU, MUSIC, GAMING, MOVIES, SPORTS, NEWS, TECHNOLOGY }`.
 - Produces: `VideoRepository.home(category: HomeCategory, continuation: String?): Result<FeedPage>`, `.shorts(continuation: String?): Result<ShortsPage>`, `.videoDetails(videoId: String, maxHeight: Int?): Result<VideoDetails>`; `PlaybackPositionRepository.get(videoId: String): Long`, `.save(videoId: String, positionMs: Long)`.
-- Produces: `Formatters.views(count: Long): String`, `Formatters.duration(millis: Long): String`.
+- Produces: `Formatters.views(count: Long): String`, `Formatters.duration(millis: Long): String`, `Formatters.audioTrackLabel(track: AudioTrack): String` (Ukrainian label; fall back to `Невідома доріжка` when no language/label).
 - All `suspend` where they touch I/O; interfaces only, no implementations yet.
 
 - [ ] **Step 1: Write the failing formatter tests**
 
-`FormattersTest.kt`: `views(3400) == "3,4 тисячі"`, `views(1_200_000) == "1,2 млн"`, `views(999) == "999"`, `duration(3_721_000) == "1:02:01"`, `duration(0) == "0:00"`, negative input returns `"0:00"`.
+`FormattersTest.kt`: `views(3400) == "3,4 тисячі"`, `views(1_200_000) == "1,2 млн"`, `views(999) == "999"`, `duration(3_721_000) == "1:02:01"`, `duration(0) == "0:00"`, negative input returns `"0:00"`, `audioTrackLabel` prefers the track label, then a Ukrainian language name for known codes, then `Невідома доріжка`.
 
 - [ ] **Step 2: Run them to see them fail**
 
@@ -128,11 +128,11 @@ git commit -m "feat: domain models, repository contracts and Ukrainian formatter
 - Produces: `data class ClientConfig(val browseClient: String, val playerClient: String, val hl: String = "uk", val gl: String = "UA")` and `object BundledConfig { val default: ClientConfig }`.
 - Produces: `class InnerTubeClient(private val http: OkHttpClient, private val config: ClientConfig)` with `suspend fun browse(browseId: String, continuation: String? = null): JSONObject` and `suspend fun player(videoId: String): JSONObject`; posts JSON context `{client: {clientName, clientVersion, hl, gl}}` to `https://www.youtube.com/youtubei/v1/{browse|player}` using the Task 2 UA constants derived from the bundled client.
 - Produces: `object RendererParser` with `fun parseHome(json: JSONObject): FeedPage`, `fun parseShorts(json: JSONObject): ShortsPage`, `fun parseVideoDetails(json: JSONObject, maxHeight: Int? = null): VideoDetails`, `fun extractContinuation(json: JSONObject): String?`, `fun extractStreams(json: JSONObject, maxHeight: Int?): List<PlaybackSource>`.
-- Parser rules: walk `contents` recursively; accept only `videoRenderer` / `reelItemRenderer` / `tileRenderer` nodes with a non-empty `videoId`; skip unknown/ad nodes; prefer `authorId` for `channelId`; map `approxDurationMs`/`lengthSeconds` to millis; `continuation` from `continuationItemRenderer`; stream choice progressive → merged → HLS with `maxHeight` cap.
+- Parser rules: walk `contents` recursively; accept only `videoRenderer` / `reelItemRenderer` / `tileRenderer` nodes with a non-empty `videoId`; skip unknown/ad nodes; prefer `authorId` for `channelId`; map `approxDurationMs`/`lengthSeconds` to millis; `continuation` from `continuationItemRenderer`; `parseShorts` drops live items and clips outside 1–180 s; stream choice progressive → merged → HLS with `maxHeight` cap. For a merged source, keep **all** adaptive `audio/` formats as `AudioTrack`s (language from `audioTrack`/`languageCode`/`name`, url, mimeType, bitrate), not just one; for a progressive source the audio track list is empty.
 
 - [ ] **Step 1: Write failing fixtures and tests**
 
-Add `fixtures/browse_mixed.json` (two valid `videoRenderer`s, one ad node, one renderer without `videoId`, one unknown renderer, one `continuationItemRenderer`), `fixtures/shorts.json` (two `reelItemRenderer`s + continuation), `fixtures/player.json` (progressive + adaptive formats). Tests: `parseHome_skipsUnknownAndAdRenderers` asserts exactly 2 items, ids preserved, continuation non-null; `parseShorts_readsReelItems`; `extractStreams_prefersProgressive_thenMerged_thenHls` and `extractStreams_honoursMaxHeight`.
+Add `fixtures/browse_mixed.json` (two valid `videoRenderer`s, one ad node, one renderer without `videoId`, one unknown renderer, one `continuationItemRenderer`), `fixtures/shorts.json` (two `reelItemRenderer`s + continuation), `fixtures/player.json` (progressive + adaptive formats, including at least two `audio/` formats with different language codes). Tests: `parseHome_skipsUnknownAndAdRenderers` asserts exactly 2 items, ids preserved, continuation non-null; `parseShorts_readsReelItems`; `extractStreams_prefersProgressive_thenMerged_thenHls`; `extractStreams_honoursMaxHeight`; `extractStreams_collectsAllAudioTracks` asserts both language codes survive in the merged source.
 
 - [ ] **Step 2: Run to verify failure**
 
@@ -163,7 +163,7 @@ git commit -m "feat: direct InnerTube transport and tolerant renderer parser"
 
 **Interfaces:**
 - Consumes: `VideoRepository` (Task 2), `InnerTubeClient` + `RendererParser` + `BundledConfig` (Task 3).
-- Produces: `class VideoRepositoryImpl(private val client: InnerTubeClient, private val parser: RendererParser = RendererParser) : VideoRepository` with the three suspend methods from Task 2. `videoDetails` calls `client.player` again on `IOException`/403-style failure and retries once before returning `Result.failure`.
+- Produces: `class VideoRepositoryImpl(private val client: InnerTubeClient, private val parser: RendererParser = RendererParser) : VideoRepository` with the three suspend methods from Task 2. `videoDetails` calls `client.player` again on `IOException`/403-style failure and retries once before returning `Result.failure`. Merged sources keep the parser's full `AudioTrack` list untouched — no endpoint or signature change for audio selection.
 - Provide a constructor-injected `suspend fun invalidatePlayer(videoId: String)` seam for the retry test.
 
 - [ ] **Step 1: Write the failing tests**
@@ -238,12 +238,13 @@ git commit -m "feat: Room v1 cache, DataStore positions and Hilt bindings"
 **Interfaces:**
 - Consumes: `PlaybackSource` (Task 2); Media3 1.4.1.
 - Produces: `object PlayerGestures` with `fun isEdgeStart(x: Float, y: Float, width: Float, height: Float, edgeDp: Float = 48f): Boolean`, `fun seekTarget(tapX: Float, width: Float, currentMs: Long, durationMs: Long, stepMs: Long = 10_000L): Long`, `fun brightnessValue(current: Float, deltaY: Float, height: Float): Float` (clamped 0.05–1), `fun volumeDelta(deltaY: Float, height: Float, max: Float): Float`.
-- Produces: `@Composable fun VideoPlayer(source: PlaybackSource, startPositionMs: Long, onPosition: (Long) -> Unit, onFullscreenChange: (Boolean) -> Unit, onMinimize: () -> Unit, maxHeight: Int? = null)`; `useController = false`, custom top bar (back, PiP `Недоступно`, gear disabled), center play/pause + ±10 s, bottom time/slider/fullscreen; controls auto-hide after 3 s.
+- Produces: `@Composable fun VideoPlayer(source: PlaybackSource, startPositionMs: Long, onPosition: (Long) -> Unit, onFullscreenChange: (Boolean) -> Unit, onMinimize: () -> Unit, maxHeight: Int? = null)`; `useController = false`, custom top bar (back, PiP `Недоступно`, **functional gear opening the audio-track selector**), center play/pause + ±10 s, bottom time/slider/fullscreen; controls auto-hide after 3 s.
+- Produces: `@Composable fun AudioTrackSelector(tracks: List<AudioTrack>, selectedIndex: Int, onSelect: (Int) -> Unit)` and pure `fun selectAudioTrack(tracks: List<AudioTrack>, index: Int): AudioTrack?`. Selecting a track rebuilds the Media3 source with that track's `url`, restores the previous playback position and resumes; the chosen index lives only for the current video. Step 3's settings-sheet row must open this same selector.
 - Rule: whenever `isFullscreen == true`, no gesture path may call `onMinimize`; Android Back exits fullscreen first.
 
 - [ ] **Step 1: Write the failing gesture tests**
 
-`PlayerGesturesTest.kt`: `edgeSwipe_isNotConsumed_andNeverMinimizes` asserts `isEdgeStart(12f, 600f, 1080f, 1920f) == true` and `isEdgeStart(540f, 600f, 1080f, 1920f) == false`; `seekTarget_leftThirdGoesBack_rightThirdGoesForward`; `brightnessValue_isClamped`; `volumeDelta_respectsMax`. The minimize rule is additionally pinned by an `onMinimize` spy assertion in a Compose test-free unit test of a `shouldMinimize(fullscreen: Boolean, edge: Boolean): Boolean` helper returning `false` for fullscreen in all cases.
+`PlayerGesturesTest.kt`: `edgeSwipe_isNotConsumed_andNeverMinimizes` asserts `isEdgeStart(12f, 600f, 1080f, 1920f) == true` and `isEdgeStart(540f, 600f, 1080f, 1920f) == false`; `seekTarget_leftThirdGoesBack_rightThirdGoesForward`; `brightnessValue_isClamped`; `volumeDelta_respectsMax`. The minimize rule is additionally pinned by an `onMinimize` spy assertion in a Compose test-free unit test of a `shouldMinimize(fullscreen: Boolean, edge: Boolean): Boolean` helper returning `false` for fullscreen in all cases. `AudioTrackSelectorTest.kt`: `selectAudioTrack_returnsRequestedTrack`, `selectAudioTrack_rejectsOutOfRangeIndex`; source rebuild + position restore is a device check in Step 4.
 
 - [ ] **Step 2: Run to verify failure**
 
@@ -257,7 +258,7 @@ Media3 `ExoPlayer` with `OkHttpDataSource.Factory` using the same UA as the Inne
 - [ ] **Step 4: Run tests**
 
 Run: `./gradlew.bat :player:test ktlintCheck assembleDebug --no-daemon`
-Expected: PASS; Review Focus #3 pinned by `edgeSwipe_isNotConsumed_andNeverMinimizes`.
+Expected: PASS; Review Focus #3 pinned by `edgeSwipe_isNotConsumed_andNeverMinimizes`; audio-track helper tests pass.
 
 - [ ] **Step 5: Commit**
 
