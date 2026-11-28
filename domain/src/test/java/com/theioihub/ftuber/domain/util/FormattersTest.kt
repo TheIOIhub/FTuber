@@ -1,0 +1,74 @@
+package com.theioihub.ftuber.domain.util
+
+import com.theioihub.ftuber.domain.model.AudioTrack
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class FormattersTest {
+    @Test
+    fun views_formatsThousandsWithUkrainianDecimalSeparator() {
+        assertEquals("3,4 тисячі", Formatters.views(3_400))
+    }
+
+    @Test
+    fun views_formatsMillions() {
+        assertEquals("1,2 млн", Formatters.views(1_200_000))
+    }
+
+    @Test
+    fun views_leavesSmallCountsUntouched() {
+        assertEquals("999", Formatters.views(999))
+    }
+
+    @Test
+    fun duration_formatsOverAnHour() {
+        assertEquals("1:02:01", Formatters.duration(3_721_000))
+    }
+
+    @Test
+    fun duration_formatsZero() {
+        assertEquals("0:00", Formatters.duration(0))
+    }
+
+    @Test
+    fun duration_clampsNegativeInput() {
+        assertEquals("0:00", Formatters.duration(-1))
+    }
+
+    @Test
+    fun audioTrackLabel_prefersTrackLabel() {
+        assertEquals("Коментар", Formatters.audioTrackLabel(track(label = "Коментар")))
+    }
+
+    @Test
+    fun audioTrackLabel_usesUkrainianLanguageNameForKnownCode() {
+        assertEquals("Англійська", Formatters.audioTrackLabel(track(languageCode = "en")))
+    }
+
+    @Test
+    fun audioTrackLabel_ignoresRegionInLanguageCode() {
+        assertEquals("Українська", Formatters.audioTrackLabel(track(languageCode = "uk-UA")))
+    }
+
+    @Test
+    fun audioTrackLabel_fallsBackForUnknownLanguageCode() {
+        assertEquals("Невідома доріжка", Formatters.audioTrackLabel(track(languageCode = "xx")))
+    }
+
+    @Test
+    fun audioTrackLabel_fallsBackWithoutLanguageOrLabel() {
+        assertEquals("Невідома доріжка", Formatters.audioTrackLabel(track()))
+    }
+
+    private fun track(
+        languageCode: String? = null,
+        label: String? = null,
+    ): AudioTrack =
+        AudioTrack(
+            url = "https://example.test/audio.m4a",
+            languageCode = languageCode,
+            label = label,
+            mimeType = "audio/mp4",
+            bitrate = 128_000,
+        )
+}
