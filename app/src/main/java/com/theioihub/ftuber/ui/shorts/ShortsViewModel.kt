@@ -10,6 +10,7 @@ import com.theioihub.ftuber.domain.util.ShortsMerger
 import com.theioihub.ftuber.ui.common.UiState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -31,13 +32,21 @@ class ShortsViewModel
         private val _streams = MutableStateFlow<Map<String, VideoDetails?>>(emptyMap())
         val streams: StateFlow<Map<String, VideoDetails?>> = _streams.asStateFlow()
 
+        /** Transient continuation failure; the loaded clips stay in [state]. */
+        private val _loadMoreError = MutableStateFlow<Throwable?>(null)
+        val loadMoreError: StateFlow<Throwable?> = _loadMoreError.asStateFlow()
+
         private var continuation: String? = null
         private var loadJob: Job? = null
-        private val resolving = mutableSetOf<String>()
+
+        /** Bumped on refresh so a late resolution from the old feed cannot write. */
+        private var resolutionGeneration = 0
+        private val resolvingJobs = mutableMapOf<String, Job>()
 
         fun load() {
             loadJob?.cancel()
             continuation = null
+            _loadMoreError.value = null
             _state.value = UiState.Loading
             loadJob =
                 viewModelScope.launch {
@@ -56,15 +65,25 @@ class ShortsViewModel
             loadJob =
                 viewModelScope.launch {
                     repo.shorts(next).fold(
-                        onSuccess = { page -> applyPage(page, append = true) },
-                        onFailure = { _state.value = current.copy(isRefreshing = false) },
+                        onSuccess = { page ->
+                            _loadMoreError.value = null
+                            applyPage(page, append = true)
+                        },
+                        onFailure = { error ->
+                            _loadMoreError.value = error
+                            val latest = _state.value as? UiState.Success ?: current
+                            _state.value = latest.copy(isRefreshing = false)
+                        },
                     )
                 }
         }
 
         fun refresh() {
+            resolutionGeneration += 1
+            resolvingJobs.values.forEach { it.cancel() }
+            resolvingJobs.clear()
             _streams.value = emptyMap()
-            resolving.clear()
+            _loadMoreError.value = null
             val previous = _state.value as? UiState.Success
             loadJob?.cancel()
             _state.value = if (previous != null) previous.copy(isRefreshing = true) else UiState.Loading
@@ -86,19 +105,32 @@ class ShortsViewModel
 
         /** Lazy, in-memory only: signed stream URLs are never cached on disk. */
         fun resolve(videoId: String) {
-            if (_streams.value.containsKey(videoId) || !resolving.add(videoId)) return
-            viewModelScope.launch {
-                try {
-                    repo.videoDetails(videoId, null).fold(
-                        onSuccess = { details -> _streams.value = _streams.value + (videoId to details) },
-                        onFailure = { _streams.value = _streams.value + (videoId to null) },
-                    )
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } finally {
-                    resolving.remove(videoId)
+            if (_streams.value.containsKey(videoId) || resolvingJobs.containsKey(videoId)) return
+            val generation = resolutionGeneration
+            val job =
+                viewModelScope.launch(start = CoroutineStart.LAZY) {
+                    try {
+                        repo.videoDetails(videoId, null).fold(
+                            onSuccess = { details -> publishStream(videoId, details, generation) },
+                            onFailure = { publishStream(videoId, null, generation) },
+                        )
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } finally {
+                        if (resolutionGeneration == generation) resolvingJobs.remove(videoId)
+                    }
                 }
-            }
+            resolvingJobs[videoId] = job
+            job.start()
+        }
+
+        private fun publishStream(
+            videoId: String,
+            details: VideoDetails?,
+            generation: Int,
+        ) {
+            if (generation != resolutionGeneration) return
+            _streams.value = _streams.value + (videoId to details)
         }
 
         private fun applyPage(

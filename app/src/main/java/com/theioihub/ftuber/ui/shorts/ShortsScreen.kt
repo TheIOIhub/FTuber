@@ -23,6 +23,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -61,6 +62,7 @@ internal fun ShortsScreen(
     val viewModel: ShortsViewModel = hiltViewModel()
     val state by viewModel.state.collectAsState()
     val streams by viewModel.streams.collectAsState()
+    val loadMoreError by viewModel.loadMoreError.collectAsState()
     val scope = rememberCoroutineScope()
 
     val feed = (state as? UiState.Success)?.data.orEmpty()
@@ -101,9 +103,8 @@ internal fun ShortsScreen(
     }
 
     Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
-        if (source != null) {
-            ShortsPlayer(source = source, modifier = Modifier.fillMaxSize())
-        }
+        // Always composed: only `source` changes between clips, never the player instance.
+        ShortsPlayer(source = source, modifier = Modifier.fillMaxSize())
 
         if (items.isEmpty()) {
             LoadingOrError(state = state, onRetry = viewModel::refresh)
@@ -122,6 +123,27 @@ internal fun ShortsScreen(
                             modifier = Modifier.fillMaxSize(),
                         )
                     }
+                }
+            }
+        }
+
+        if (loadMoreError != null && items.isNotEmpty()) {
+            Row(
+                modifier =
+                    Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = 80.dp, start = 16.dp, end = 16.dp)
+                        .background(Color.Black.copy(alpha = 0.78f))
+                        .padding(horizontal = 12.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.error_load_more),
+                    color = Color.White,
+                    fontSize = 12.sp,
+                )
+                TextButton(onClick = viewModel::loadMore) {
+                    Text(text = stringResource(R.string.retry), color = FTuberGreen)
                 }
             }
         }
@@ -206,9 +228,18 @@ private fun LoadingOrError(
 ) {
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         when (state) {
-            UiState.Loading,
-            is UiState.Success,
-            -> CircularProgressIndicator(color = FTuberGreen)
+            UiState.Loading -> CircularProgressIndicator(color = FTuberGreen)
+
+            is UiState.Success -> {
+                // A successful but empty feed is terminal until refresh, not a spinner.
+                if (state.data.isEmpty()) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(text = stringResource(R.string.shorts_empty), color = Color.White)
+                        Spacer(Modifier.height(12.dp))
+                        Button(onClick = onRetry) { Text(stringResource(R.string.retry)) }
+                    }
+                }
+            }
 
             is UiState.Error -> {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {

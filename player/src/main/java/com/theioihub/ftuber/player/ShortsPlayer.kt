@@ -17,11 +17,15 @@ import com.theioihub.ftuber.domain.model.PlaybackSource
  * Shorts host: a single Media3 player instance survives every pager page, each
  * clip loops, and the watch screen's controls/gestures never compete with the
  * vertical pager. The view uses `useController = false` like [VideoPlayer].
+ *
+ * [source] is nullable on purpose: the screen composes this exactly once for
+ * the whole pager, so an unresolved clip must stop/clear the player rather than
+ * removing the composable (which would release the player and break reuse).
  */
 @Composable
 @Suppress("FunctionName")
 fun ShortsPlayer(
-    source: PlaybackSource,
+    source: PlaybackSource?,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -37,11 +41,18 @@ fun ShortsPlayer(
     }
 
     LaunchedEffect(player, source) {
-        player.stop()
-        player.setMediaSource(buildMediaSource(source, 0))
-        player.prepare()
-        player.seekTo(0L)
-        player.play()
+        if (source == null) {
+            // Keep the instance and its surface; the next resolved clip reuses both.
+            player.stop()
+            player.clearMediaItems()
+            player.playWhenReady = false
+        } else {
+            player.stop()
+            player.setMediaSource(buildMediaSource(source, 0))
+            player.prepare()
+            player.seekTo(0L)
+            player.play()
+        }
     }
 
     AndroidView(
