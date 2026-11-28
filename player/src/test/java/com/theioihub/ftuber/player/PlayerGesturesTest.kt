@@ -31,6 +31,16 @@ class PlayerGesturesTest {
     }
 
     @Test
+    fun shouldConsumeGesture_edgeStartsAreNotConsumed_centerIsConsumed() {
+        assertFalse(PlayerGestures.shouldConsumeGesture(12f, 600f, 1080f, 1920f))
+        assertFalse(PlayerGestures.shouldConsumeGesture(1068f, 600f, 1080f, 1920f))
+        assertFalse(PlayerGestures.shouldConsumeGesture(540f, 12f, 1080f, 1920f))
+        assertFalse(PlayerGestures.shouldConsumeGesture(540f, 1908f, 1080f, 1920f))
+        assertTrue(PlayerGestures.shouldConsumeGesture(540f, 600f, 1080f, 1920f))
+        assertTrue(PlayerGestures.shouldConsumeGesture(100f, 600f, 1080f, 1920f, 48f))
+    }
+
+    @Test
     fun seekTarget_leftThirdGoesBack_rightThirdGoesForward() {
         assertEquals(5_000L, PlayerGestures.seekTarget(100f, 1_200f, 15_000L, 60_000L))
         assertEquals(15_000L, PlayerGestures.seekTarget(600f, 1_200f, 15_000L, 60_000L))

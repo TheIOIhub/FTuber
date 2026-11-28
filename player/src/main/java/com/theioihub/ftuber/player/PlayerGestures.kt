@@ -24,6 +24,19 @@ object PlayerGestures {
     }
 
     /**
+     * True when pointer events may be consumed: a gesture that starts in a system
+     * edge must be left untouched so the OS can handle it. Production callers use
+     * this before consuming any pointer change.
+     */
+    fun shouldConsumeGesture(
+        x: Float,
+        y: Float,
+        width: Float,
+        height: Float,
+        edgeDp: Float = DEFAULT_EDGE,
+    ): Boolean = !isEdgeStart(x, y, width, height, edgeDp)
+
+    /**
      * Minimizing is allowed only for a normal (non-fullscreen) gesture that did
      * not start in a system edge. Fullscreen never minimizes, for any edge value.
      */

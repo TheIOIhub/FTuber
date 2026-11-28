@@ -1,18 +1,20 @@
 package com.theioihub.ftuber.player
 
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 
@@ -37,12 +39,8 @@ fun PlayerGestureOverlay(
     initialVolume: Float = 0.5f,
 ) {
     val density = LocalDensity.current
-    var startOffset by remember { mutableStateOf(Offset.Zero) }
-    var startedInEdge by remember { mutableStateOf(false) }
     var brightness by remember { mutableFloatStateOf(initialBrightness.coerceIn(0.05f, 1f)) }
     var volume by remember { mutableFloatStateOf(initialVolume.coerceIn(0f, 1f)) }
-    var downwardDrag by remember { mutableFloatStateOf(0f) }
-    var minimizeSent by remember { mutableStateOf(false) }
 
     Box(
         modifier =
@@ -65,26 +63,43 @@ fun PlayerGestureOverlay(
                     )
                 }
                 .pointerInput(isFullscreen) {
-                    detectDragGestures(
-                        onDragStart = { offset ->
-                            startOffset = offset
-                            startedInEdge =
-                                PlayerGestures.isEdgeStart(
-                                    x = offset.x,
-                                    y = offset.y,
-                                    width = size.width.toFloat(),
-                                    height = size.height.toFloat(),
-                                    edgeDp = with(density) { 48.dp.toPx() },
-                                )
-                            downwardDrag = 0f
-                            minimizeSent = false
-                            onInteract()
-                        },
-                        onDrag = { change, dragAmount ->
-                            if (startedInEdge) return@detectDragGestures
+                    awaitEachGesture {
+                        val down =
+                            awaitFirstDown(
+                                requireUnconsumed = false,
+                                pass = PointerEventPass.Initial,
+                            )
+                        val start = down.position
+                        val startedInEdge =
+                            !PlayerGestures.shouldConsumeGesture(
+                                x = start.x,
+                                y = start.y,
+                                width = size.width.toFloat(),
+                                height = size.height.toFloat(),
+                                edgeDp = with(density) { 48.dp.toPx() },
+                            )
+                        if (startedInEdge) {
+                            // Leave the whole gesture untouched: no down, move or up
+                            // change is consumed, so the OS keeps its edge gesture.
+                            return@awaitEachGesture
+                        }
+
+                        var downwardDrag = 0f
+                        var minimizeSent = false
+                        onInteract()
+
+                        while (true) {
+                            val change =
+                                awaitPointerEvent().changes.firstOrNull { it.id == down.id }
+                                    ?: break
+                            if (change.changedToUpIgnoreConsumed()) {
+                                onInteract()
+                                break
+                            }
+                            val dragAmount = change.positionChange()
                             change.consume()
                             if (isFullscreen) {
-                                if (startOffset.x < size.width / 2f) {
+                                if (start.x < size.width / 2f) {
                                     brightness =
                                         PlayerGestures.brightnessValue(
                                             current = brightness,
@@ -116,10 +131,8 @@ fun PlayerGestureOverlay(
                                     onMinimize()
                                 }
                             }
-                        },
-                        onDragEnd = { onInteract() },
-                        onDragCancel = { onInteract() },
-                    )
+                        }
+                    }
                 },
     )
 }
