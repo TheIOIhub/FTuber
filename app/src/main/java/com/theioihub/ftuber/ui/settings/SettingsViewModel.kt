@@ -44,6 +44,7 @@ class SettingsViewModel
             key: String,
             value: Boolean,
         ) {
+            if (!SettingsRows.isToggleable(key)) return
             viewModelScope.launch {
                 repo.update { settings -> SettingsRows.applyToggle(settings, key, value) }
             }

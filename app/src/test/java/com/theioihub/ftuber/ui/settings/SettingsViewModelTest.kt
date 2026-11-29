@@ -105,21 +105,51 @@ class SettingsViewModelTest {
         runTest(mainDispatcher.dispatcher) {
             val repo = FakeSettingsRepository()
             val viewModel = SettingsViewModel(repo)
-            viewModel.section(SettingsRows.APPEARANCE)
+            viewModel.section(SettingsRows.HISTORY_CACHE)
             advanceUntilIdle()
 
             val before =
-                (viewModel.state.value as UiState.Success).data.first { it.key == "hold_hint" } as SettingRow.Toggle
+                (viewModel.state.value as UiState.Success).data.first { it.key == "resume_playback" } as SettingRow.Toggle
             assertTrue(before.checked)
 
-            viewModel.onToggle("hold_hint", false)
+            viewModel.onToggle("resume_playback", false)
             advanceUntilIdle()
 
-            assertFalse(repo.latest.holdHint)
+            assertFalse(repo.latest.resumePlayback)
             assertEquals(1, repo.updateCalls)
             val after =
-                (viewModel.state.value as UiState.Success).data.first { it.key == "hold_hint" } as SettingRow.Toggle
+                (viewModel.state.value as UiState.Success).data.first { it.key == "resume_playback" } as SettingRow.Toggle
             assertFalse(after.checked)
+            viewModel.viewModelScope.cancel()
+        }
+
+    @Test
+    fun demotedRows_cannotBeToggled() =
+        runTest(mainDispatcher.dispatcher) {
+            val repo = FakeSettingsRepository()
+            val viewModel = SettingsViewModel(repo)
+            val demoted =
+                listOf(
+                    SettingsRows.APPEARANCE to "hold_hint",
+                    SettingsRows.HISTORY_CACHE to "positions_in_lists",
+                    SettingsRows.CONTENT to "original_audio",
+                    SettingsRows.NOTIFICATIONS to "new_notifications",
+                    SettingsRows.NOTIFICATIONS to "popular_videos",
+                    SettingsRows.NOTIFICATIONS to "quick_search_bar",
+                )
+
+            demoted.forEach { (section, key) ->
+                viewModel.section(section)
+                advanceUntilIdle()
+                val row = (viewModel.state.value as UiState.Success).data.first { it.key == key }
+                assertTrue("$key must be an Unavailable row", row is SettingRow.Unavailable)
+                assertFalse("$key must be disabled", row.isEnabled)
+                viewModel.onToggle(key, true)
+            }
+            advanceUntilIdle()
+
+            assertEquals("demoted rows must not write settings", 0, repo.updateCalls)
+            assertEquals(AppSettings(), repo.latest)
             viewModel.viewModelScope.cancel()
         }
 
@@ -176,21 +206,21 @@ class SettingsViewModelTest {
         runTest(mainDispatcher.dispatcher) {
             val repo = FakeSettingsRepository()
             val viewModel = SettingsViewModel(repo)
-            viewModel.section(SettingsRows.APPEARANCE)
+            viewModel.section(SettingsRows.HISTORY_CACHE)
             advanceUntilIdle()
-            viewModel.onToggle("hold_hint", false)
+            viewModel.onToggle("resume_playback", false)
             advanceUntilIdle()
 
             viewModel.section(SettingsRows.VIDEO_AUDIO)
             advanceUntilIdle()
             assertTrue((viewModel.state.value as UiState.Success).data.any { it.key == "default_resolution" })
 
-            viewModel.section(SettingsRows.APPEARANCE)
+            viewModel.section(SettingsRows.HISTORY_CACHE)
             advanceUntilIdle()
 
-            assertFalse(repo.latest.holdHint)
+            assertFalse(repo.latest.resumePlayback)
             val restored =
-                (viewModel.state.value as UiState.Success).data.first { it.key == "hold_hint" } as SettingRow.Toggle
+                (viewModel.state.value as UiState.Success).data.first { it.key == "resume_playback" } as SettingRow.Toggle
             assertFalse(restored.checked)
             assertEquals(1, repo.updateCalls)
             viewModel.viewModelScope.cancel()

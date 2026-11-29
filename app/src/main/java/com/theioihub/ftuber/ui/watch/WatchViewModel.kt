@@ -16,6 +16,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
@@ -77,20 +78,27 @@ class WatchViewModel
             _startPositionMs.value = null
             loadJob =
                 viewModelScope.launch {
-                    val savedPosition =
-                        try {
-                            positions.get(videoId)
-                        } catch (cancelled: CancellationException) {
-                            throw cancelled
-                        } catch (_: Exception) {
-                            0L
-                        }
-                    _startPositionMs.value = savedPosition
+                    _startPositionMs.value = storedPosition(videoId, 0L)
                     repo.videoDetails(videoId, maxHeight).fold(
                         onSuccess = { details -> _state.value = UiState.Success(details) },
                         onFailure = { error -> _state.value = UiState.Error(error) },
                     )
                 }
+        }
+
+        /** Reading a saved position is opt-in: «Відновити відтворення» OFF always starts at zero. */
+        private suspend fun storedPosition(
+            videoId: String,
+            fallback: Long,
+        ): Long {
+            if (!settingsRepository.settings.first().resumePlayback) return 0L
+            return try {
+                positions.get(videoId)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                fallback
+            }
         }
 
         /** A failed media URL (HTTP 403, expired signature) becomes the same retryable error state. */
@@ -122,7 +130,10 @@ class WatchViewModel
          */
         fun setQuality(maxHeight: Int?) {
             val id = videoId ?: return
+            val previousCap = _effectiveMaxHeight.value
             this.maxHeight = maxHeight
+            // Optimistic highlight for a responsive sheet; the cap is committed
+            // only when the refetch succeeds and rolled back with the source.
             _effectiveMaxHeight.value = maxHeight
             // Deliberately does NOT publish Loading: that would unmount the
             // composable and release the ExoPlayer, restarting playback. The
@@ -132,7 +143,13 @@ class WatchViewModel
                 viewModelScope.launch {
                     repo.videoDetails(id, maxHeight).fold(
                         onSuccess = { details -> _state.value = UiState.Success(details) },
-                        onFailure = { /* keep the current source; Media3 errors surface separately */ },
+                        onFailure = {
+                            // Keep the still-playing source and its cap in sync;
+                            // otherwise a failed upgrade filters out its only
+                            // video rung and renders black with audio.
+                            this@WatchViewModel.maxHeight = previousCap
+                            _effectiveMaxHeight.value = previousCap
+                        },
                     )
                 }
         }
@@ -151,15 +168,7 @@ class WatchViewModel
             _state.value = UiState.Loading
             loadJob =
                 viewModelScope.launch {
-                    val storedPosition =
-                        try {
-                            positions.get(id)
-                        } catch (cancelled: CancellationException) {
-                            throw cancelled
-                        } catch (_: Exception) {
-                            _startPositionMs.value ?: 0L
-                        }
-                    _startPositionMs.value = storedPosition
+                    _startPositionMs.value = storedPosition(id, _startPositionMs.value ?: 0L)
                     repo.videoDetails(id, maxHeight).fold(
                         onSuccess = { details -> _state.value = UiState.Success(details) },
                         onFailure = { error -> _state.value = UiState.Error(error) },

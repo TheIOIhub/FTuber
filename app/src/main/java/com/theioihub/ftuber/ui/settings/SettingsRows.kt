@@ -172,6 +172,12 @@ object SettingsRows {
 
     fun optionTitleRes(value: String): Int? = OPTIONS[value]?.res
 
+    /**
+     * Only persisted values the app actually consumes may be toggled from Settings.
+     * All other recon switches stay in DataStore but are rendered as [SettingRow.Unavailable].
+     */
+    fun isToggleable(key: String): Boolean = key == "resume_playback"
+
     fun optionValues(key: String): List<String> =
         when (key) {
             "theme" -> listOf("SYSTEM", "DARK", "LIGHT")
@@ -200,7 +206,7 @@ object SettingsRows {
             APPEARANCE ->
                 listOf(
                     choice("theme", settings),
-                    toggle("hold_hint", settings),
+                    unavailable("hold_hint"),
                     unavailable("subtitles"),
                     unavailable("tablet_mode"),
                 )
@@ -208,7 +214,7 @@ object SettingsRows {
                 listOf(
                     unavailable("record_watch_history"),
                     toggle("resume_playback", settings),
-                    toggle("positions_in_lists", settings),
+                    unavailable("positions_in_lists"),
                     unavailable("search_history"),
                     action("clear_cached_metadata"),
                     action("clear_watch_history"),
@@ -217,7 +223,7 @@ object SettingsRows {
             CONTENT ->
                 listOf(
                     unavailable("app_language"),
-                    toggle("original_audio", settings),
+                    unavailable("original_audio"),
                     unavailable("content_language"),
                     unavailable("content_country"),
                     unavailable("age_restricted_content"),
@@ -226,9 +232,9 @@ object SettingsRows {
                 )
             NOTIFICATIONS ->
                 listOf(
-                    toggle("new_notifications", settings),
-                    toggle("popular_videos", settings),
-                    toggle("quick_search_bar", settings),
+                    unavailable("new_notifications"),
+                    unavailable("popular_videos"),
+                    unavailable("quick_search_bar"),
                     unavailable("notification_action_1"),
                     unavailable("notification_action_2"),
                     unavailable("notification_action_3"),
