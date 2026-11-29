@@ -130,34 +130,40 @@ object RendererParser {
 
         val progressive = bestFormat(streaming.optJSONArray("formats"), cap)
         val progressiveUrl = progressive?.optString("url")?.takeIf { it.isNotBlank() }
+        val progressiveHeight = progressive?.let(::heightOf) ?: 0
         val adaptive = streaming.optJSONArray("adaptiveFormats")
         val adaptiveVideo = bestFormat(adaptive, cap)
         val adaptiveUrl = adaptiveVideo?.optString("url")?.takeIf { it.isNotBlank() }
         val adaptiveHeight = adaptiveVideo?.let(::heightOf)
+        val merged: PlaybackSource.Merged? =
+            if (adaptiveUrl != null && adaptiveHeight != null) {
+                PlaybackSource.Merged(
+                    videoUrl = adaptiveUrl,
+                    audioTracks = audioTracks(adaptive),
+                    height = adaptiveHeight,
+                )
+            } else {
+                null
+            }
 
-        // Progressive formats stop around 720p. A higher adaptive rung must win
-        // even when a progressive source is present, otherwise 1080p/1440p/2160p
-        // silently play at 720p and lose the language-named audio tracks that
-        // only Merged sources carry.
-        if (
-            adaptiveUrl != null &&
-            adaptiveHeight != null &&
-            (progressive == null || adaptiveHeight > heightOf(progressive))
-        ) {
-            return PlaybackSource.Merged(
-                videoUrl = adaptiveUrl,
-                audioTracks = audioTracks(adaptive),
-                height = adaptiveHeight,
-            )
-        }
+        // Adaptive googlevideo URLs return 403 on some devices. In Auto (no cap)
+        // and whenever the cap is at or below the best progressive rung, the
+        // progressive source must win. Only an explicit higher cap opts into the
+        // adaptive stream so 1080p/1440p/2160p and their language-named audio
+        // tracks stay reachable; with no adaptive URL, progressive is the fallback.
+        if (cap != null && cap > progressiveHeight && merged != null) return merged
 
         if (progressive != null && progressiveUrl != null) {
             return PlaybackSource.Progressive(
                 url = progressiveUrl,
                 mimeType = progressive.optString("mimeType"),
-                height = heightOf(progressive),
+                height = progressiveHeight,
             )
         }
+
+        // No progressive URL: adaptive is the last video fallback (live sources
+        // land here too), then HLS for payloads without a direct media URL.
+        if (merged != null) return merged
 
         val hls =
             streaming

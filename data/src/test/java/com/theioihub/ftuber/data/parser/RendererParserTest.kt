@@ -217,6 +217,62 @@ class RendererParserTest {
     }
 
     @Test
+    fun preferredStream_autoPrefersProgressiveWhenAdaptiveTaller() {
+        val json =
+            JSONObject(
+                """
+                {"streamingData":{
+                  "formats":[
+                    {"mimeType":"video/mp4","url":"https://googlevideo.test/progressive-360",
+                     "height":360,"qualityLabel":"360p"}
+                  ],
+                  "adaptiveFormats":[
+                    {"mimeType":"video/mp4","url":"https://googlevideo.test/video-1080",
+                     "height":1080,"qualityLabel":"1080p"},
+                    {"mimeType":"audio/mp4","url":"https://googlevideo.test/audio-uk",
+                     "audioTrack":{"languageCode":"uk","name":{"simpleText":"Українська"}}}
+                  ]
+                }}
+                """.trimIndent(),
+            )
+
+        val source = RendererParser.extractStreams(json, null).singleOrNull()
+
+        assertTrue("Авто must not fall into the 403-ing adaptive URL", source is PlaybackSource.Progressive)
+        val progressive = source as PlaybackSource.Progressive
+        assertEquals("https://googlevideo.test/progressive-360", progressive.url)
+        assertEquals(360, progressive.height)
+    }
+
+    @Test
+    fun preferredStream_lowCapPrefersProgressive() {
+        val json =
+            JSONObject(
+                """
+                {"streamingData":{
+                  "formats":[
+                    {"mimeType":"video/mp4","url":"https://googlevideo.test/progressive-360",
+                     "height":360,"qualityLabel":"360p"}
+                  ],
+                  "adaptiveFormats":[
+                    {"mimeType":"video/mp4","url":"https://googlevideo.test/video-720",
+                     "height":720,"qualityLabel":"720p"},
+                    {"mimeType":"audio/mp4","url":"https://googlevideo.test/audio-uk",
+                     "audioTrack":{"languageCode":"uk","name":{"simpleText":"Українська"}}}
+                  ]
+                }}
+                """.trimIndent(),
+            )
+
+        val source = RendererParser.extractStreams(json, 480).singleOrNull()
+
+        assertTrue("a cap below the adaptive rung must stay on progressive", source is PlaybackSource.Progressive)
+        val progressive = source as PlaybackSource.Progressive
+        assertEquals("https://googlevideo.test/progressive-360", progressive.url)
+        assertEquals(360, progressive.height)
+    }
+
+    @Test
     fun extractStreams_collectsAllAudioTracks() {
         val json = fixture("player.json")
         json.getJSONObject("streamingData").remove("formats")
