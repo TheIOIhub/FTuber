@@ -2,6 +2,7 @@ package com.theioihub.ftuber.data.auth
 
 import com.theioihub.ftuber.domain.model.Account
 import com.theioihub.ftuber.domain.model.AccountState
+import com.theioihub.ftuber.domain.model.DeviceLoginChallenge
 import com.theioihub.ftuber.domain.repository.AccountRepository
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -35,6 +36,17 @@ class AccountRepositoryImpl(
         flow {
             ensureLoaded()
             emitAll(stateFlow)
+        }
+
+    override suspend fun startLogin(): Result<DeviceLoginChallenge> =
+        api.deviceCode().map { result ->
+            DeviceLoginChallenge(
+                deviceCode = result.deviceCode,
+                userCode = result.userCode,
+                verificationUrl = result.verificationUrl,
+                intervalSeconds = result.intervalSeconds,
+                expiresInSeconds = result.expiresInSeconds,
+            )
         }
 
     override suspend fun accessToken(): Result<String> {

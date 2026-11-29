@@ -37,6 +37,8 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.theioihub.ftuber.R
+import com.theioihub.ftuber.ui.account.LoginScreen
+import com.theioihub.ftuber.ui.account.ProfileScreen
 import com.theioihub.ftuber.ui.home.HomeScreen
 import com.theioihub.ftuber.ui.shorts.ShortsScreen
 import com.theioihub.ftuber.ui.theme.FTuberGreen
@@ -48,6 +50,7 @@ private const val ROUTE_WATCH = "watch/{videoId}"
 private const val ROUTE_MUSIC = "music"
 private const val ROUTE_SUBSCRIPTIONS = "subscriptions"
 private const val ROUTE_PROFILE = "profile"
+private const val ROUTE_LOGIN = "login"
 
 private val tabRoutes =
     setOf(ROUTE_HOME, ROUTE_SHORTS, ROUTE_MUSIC, ROUTE_SUBSCRIPTIONS, ROUTE_PROFILE)
@@ -118,7 +121,10 @@ fun AppNavHost() {
                 UnavailableScreen(stringResource(R.string.tab_subscriptions))
             }
             composable(ROUTE_PROFILE) {
-                UnavailableScreen(stringResource(R.string.tab_profile))
+                ProfileScreen(onSignIn = { navController.navigate(ROUTE_LOGIN) })
+            }
+            composable(ROUTE_LOGIN) {
+                LoginScreen(onBack = { navController.popBackStack() })
             }
         }
     }

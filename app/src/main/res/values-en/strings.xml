@@ -42,4 +42,28 @@
     <string name="shorts_back">Back</string>
     <string name="shorts_refresh">Refresh</string>
     <string name="shorts_empty">No short videos available</string>
+
+    <string name="cancel">Cancel</string>
+
+    <string name="login_title">Sign in</string>
+    <string name="login_intro">Sign in with Google to see your history and subscriptions.</string>
+    <string name="login_code_hint">Enter this code on your device page:</string>
+    <string name="login_device_url">www.google.com/device</string>
+    <string name="login_copy">Copy code</string>
+    <string name="login_copied">Code copied</string>
+    <string name="login_open_site">Open page</string>
+    <string name="login_expires">Code expires in %1$d s</string>
+    <string name="login_expired">The code has expired</string>
+    <string name="login_waiting">Getting a code…</string>
+    <string name="login_polling">Waiting for approval in Google…</string>
+    <string name="login_error">Could not sign in. Please try again.</string>
+
+    <string name="profile_account">Account</string>
+    <string name="profile_guest">You are not signed in</string>
+    <string name="profile_sign_in">Sign in with Google</string>
+    <string name="profile_sign_out">Sign out</string>
+    <string name="profile_sign_out_title">Sign out?</string>
+    <string name="profile_sign_out_message">The access token will be removed from this device.</string>
+    <string name="profile_sign_out_confirm">Sign out</string>
+    <string name="profile_expired">Your session expired. Please sign in again.</string>
 </resources>

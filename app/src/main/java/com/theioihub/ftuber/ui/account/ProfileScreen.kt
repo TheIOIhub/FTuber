@@ -1,0 +1,172 @@
+@file:Suppress("FunctionName")
+
+package com.theioihub.ftuber.ui.account
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import coil.compose.AsyncImage
+import com.theioihub.ftuber.R
+import com.theioihub.ftuber.domain.model.Account
+import com.theioihub.ftuber.domain.model.AccountState
+import com.theioihub.ftuber.ui.theme.FTuberGreen
+
+/** Profile tab is the Step 2 Акаунт section: identity header plus sign-in / sign-out. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun ProfileScreen(onSignIn: () -> Unit) {
+    val viewModel: ProfileViewModel = hiltViewModel()
+    val state by viewModel.state.collectAsState()
+    var confirmSignOut by remember { mutableStateOf(false) }
+
+    if (confirmSignOut) {
+        AlertDialog(
+            onDismissRequest = { confirmSignOut = false },
+            title = { Text(stringResource(R.string.profile_sign_out_title)) },
+            text = { Text(stringResource(R.string.profile_sign_out_message)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmSignOut = false
+                        viewModel.signOut()
+                    },
+                ) {
+                    Text(stringResource(R.string.profile_sign_out_confirm))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmSignOut = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        )
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(title = { Text(stringResource(R.string.profile_account)) })
+        },
+    ) { padding ->
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(padding)
+                    .padding(16.dp),
+        ) {
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    when (state) {
+                        AccountState.SignedOut -> {
+                            AccountRow(label = stringResource(R.string.profile_guest), onClick = onSignIn)
+                        }
+
+                        is AccountState.Expired -> {
+                            Text(
+                                text = stringResource(R.string.profile_expired),
+                                color = MaterialTheme.colorScheme.error,
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                            Spacer(Modifier.height(12.dp))
+                            ProfileIdentity((state as AccountState.Expired).account)
+                            Spacer(Modifier.height(12.dp))
+                            AccountRow(
+                                label = stringResource(R.string.profile_sign_out),
+                                onClick = { confirmSignOut = true },
+                            )
+                        }
+
+                        is AccountState.SignedIn -> {
+                            ProfileIdentity((state as AccountState.SignedIn).account)
+                            Spacer(Modifier.height(12.dp))
+                            AccountRow(
+                                label = stringResource(R.string.profile_sign_out),
+                                onClick = { confirmSignOut = true },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProfileIdentity(account: Account) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        val avatarUrl = account.avatarUrl
+        if (avatarUrl.isNullOrEmpty()) {
+            Icon(
+                Icons.Filled.AccountCircle,
+                contentDescription = null,
+                modifier = Modifier.size(56.dp),
+                tint = FTuberGreen,
+            )
+        } else {
+            AsyncImage(
+                model = avatarUrl,
+                contentDescription = null,
+                modifier = Modifier.size(56.dp).clip(CircleShape),
+            )
+        }
+        Spacer(Modifier.size(16.dp))
+        Column {
+            Text(account.name ?: account.email ?: stringResource(R.string.profile_guest), style = MaterialTheme.typography.titleMedium)
+            account.email?.let {
+                Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+@Composable
+private fun AccountRow(
+    label: String,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onClick)
+                .padding(vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = FTuberGreen)
+    }
+}

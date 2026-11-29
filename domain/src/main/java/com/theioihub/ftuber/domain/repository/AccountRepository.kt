@@ -2,10 +2,14 @@ package com.theioihub.ftuber.domain.repository
 
 import com.theioihub.ftuber.domain.model.Account
 import com.theioihub.ftuber.domain.model.AccountState
+import com.theioihub.ftuber.domain.model.DeviceLoginChallenge
 import kotlinx.coroutines.flow.Flow
 
 interface AccountRepository {
     val state: Flow<AccountState>
+
+    /** Requests a fresh device-code challenge. Never logs or persists the device code. */
+    suspend fun startLogin(): Result<DeviceLoginChallenge>
 
     suspend fun accessToken(): Result<String>
 

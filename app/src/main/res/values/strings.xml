@@ -42,4 +42,28 @@
     <string name="shorts_back">Назад</string>
     <string name="shorts_refresh">Оновити</string>
     <string name="shorts_empty">Короткі відео недоступні</string>
+
+    <string name="cancel">Скасувати</string>
+
+    <string name="login_title">Увійти в акаунт</string>
+    <string name="login_intro">Увійдіть через Google, щоб переглядати історію та підписки.</string>
+    <string name="login_code_hint">Введіть цей код на сторінці пристрою:</string>
+    <string name="login_device_url">www.google.com/device</string>
+    <string name="login_copy">Копіювати код</string>
+    <string name="login_copied">Код скопійовано</string>
+    <string name="login_open_site">Відкрити сторінку</string>
+    <string name="login_expires">Код діє ще %1$d с</string>
+    <string name="login_expired">Час дії коду закінчився</string>
+    <string name="login_waiting">Отримуємо код…</string>
+    <string name="login_polling">Очікуємо підтвердження в Google…</string>
+    <string name="login_error">Не вдалося увійти. Спробуйте ще раз.</string>
+
+    <string name="profile_account">Акаунт</string>
+    <string name="profile_guest">Ви не увійшли в акаунт</string>
+    <string name="profile_sign_in">Увійти в Google</string>
+    <string name="profile_sign_out">Вийти з акаунта</string>
+    <string name="profile_sign_out_title">Вийти з акаунта?</string>
+    <string name="profile_sign_out_message">Токен доступу буде видалено з пристрою.</string>
+    <string name="profile_sign_out_confirm">Вийти</string>
+    <string name="profile_expired">Сеанс закінчився. Увійдіть знову.</string>
 </resources>
