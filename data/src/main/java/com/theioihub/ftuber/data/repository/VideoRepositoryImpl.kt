@@ -154,7 +154,7 @@ class VideoRepositoryImpl(
         const val SHORTS_BROWSE_ID = "FEshorts"
         const val HISTORY_BROWSE_ID = "FEhistory"
         const val SUBSCRIPTIONS_BROWSE_ID = "FEsubscriptions"
-        const val NOTIFICATIONS_BROWSE_ID = "FEnotifications"
+        const val NOTIFICATIONS_BROWSE_ID = "FEnotifications_inbox"
         const val SHORTS_SEARCH_PAGE_PREFIX = "shorts-search-page:"
         val SHORTS_SEARCH_QUERIES =
             listOf("shorts", "funny shorts", "music shorts", "dance shorts", "shorts Ukraine")

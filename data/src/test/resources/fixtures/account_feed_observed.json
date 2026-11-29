@@ -1,0 +1,94 @@
+{
+  "contents": {
+    "tvBrowseRenderer": {
+      "content": {
+        "gridRenderer": {
+          "items": [
+            {
+              "tileRenderer": {
+                "contentId": "obs_watch",
+                "contentType": "VIDEO",
+                "header": {
+                  "tileHeaderRenderer": {
+                    "thumbnail": {
+                      "thumbnails": [{ "url": "https://i.ytimg.test/obs_watch/hqdefault.jpg", "width": 480, "height": 360 }]
+                    },
+                    "thumbnailOverlays": [
+                      {
+                        "thumbnailOverlayTimeStatusRenderer": {
+                          "style": "DEFAULT",
+                          "text": { "simpleText": "12:34" }
+                        }
+                      }
+                    ]
+                  }
+                },
+                "metadata": {
+                  "tileMetadataRenderer": {
+                    "title": { "simpleText": "Переглянуте відео" },
+                    "lines": [
+                      { "lineRenderer": { "items": [{ "lineItemRenderer": { "text": { "runs": [{ "text": "Переглянуте відео" }] } } }] } },
+                      { "lineRenderer": { "items": [{ "lineItemRenderer": { "text": { "runs": [{ "text": "Канал А" }] } } }] } },
+                      { "lineRenderer": { "items": [{ "lineItemRenderer": { "text": { "simpleText": "1 234 перегляди" } } }] } }
+                    ]
+                  }
+                },
+                "onLongPressCommand": {
+                  "clickTrackingParams": "TRACK",
+                  "showMenuCommand": {
+                    "contentId": "obs_watch",
+                    "subtitle": { "simpleText": "Канал А" },
+                    "title": { "simpleText": "Переглянуте відео" }
+                  }
+                },
+                "onSelectCommand": {
+                  "clickTrackingParams": "TRACK",
+                  "watchEndpoint": { "videoId": "obs_watch" }
+                },
+                "trackingParams": "TRACK"
+              }
+            },
+            {
+              "tileRenderer": {
+                "contentId": "obs_reel",
+                "contentType": "REEL",
+                "header": {
+                  "tileHeaderRenderer": {
+                    "thumbnail": {
+                      "thumbnails": [{ "url": "https://i.ytimg.test/obs_reel/hqdefault.jpg" }]
+                    }
+                  }
+                },
+                "metadata": {
+                  "tileMetadataRenderer": {
+                    "title": { "simpleText": "Коротке з історії" },
+                    "lines": [
+                      { "lineRenderer": { "items": [{ "lineItemRenderer": { "text": { "simpleText": "Коротке з історії" } } }] } },
+                      { "lineRenderer": { "items": [{ "lineItemRenderer": { "text": { "simpleText": "Канал Б" } } }] } }
+                    ]
+                  }
+                },
+                "onSelectCommand": {
+                  "clickTrackingParams": "TRACK",
+                  "reelWatchEndpoint": { "videoId": "obs_reel", "videoType": "REEL" }
+                }
+              }
+            },
+            {
+              "lineItemRenderer": {
+                "text": { "runs": [{ "text": "Невідомий рядок" }] }
+              }
+            },
+            {
+              "continuationItemRenderer": {
+                "continuationEndpoint": {
+                  "continuationCommand": { "token": "OBSERVED_NEXT" }
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

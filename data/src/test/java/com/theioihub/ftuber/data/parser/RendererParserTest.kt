@@ -58,6 +58,22 @@ class RendererParserTest {
         assertEquals("NEXT_PAGE_TOKEN", page.continuation)
     }
 
+    /** TV browse feeds keep the id in a watch/reel endpoint or `contentId`. */
+    @Test
+    fun parseAccountFeed_readsObservedRenderers() {
+        val page = RendererParser.parseAccountFeed(fixture("account_feed_observed.json"))
+
+        assertEquals(listOf("obs_watch", "obs_reel"), page.items.map { it.id })
+        val watch = page.items[0]
+        assertEquals("Переглянуте відео", watch.title)
+        assertEquals("Канал А", watch.channelName)
+        assertEquals(754_000L, watch.durationMillis)
+        assertEquals("1 234 перегляди", watch.viewCountText)
+        assertEquals("https://i.ytimg.test/obs_watch/hqdefault.jpg", watch.thumbnailUrl)
+        assertEquals("Коротке з історії", page.items[1].title)
+        assertEquals("OBSERVED_NEXT", page.continuation)
+    }
+
     @Test
     fun parseShorts_readsReelItems() {
         val page = RendererParser.parseShorts(fixture("shorts.json"))

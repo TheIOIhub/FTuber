@@ -186,7 +186,7 @@ object RendererParser {
     ): List<JSONObject> {
         val found = mutableListOf<JSONObject>()
         visit(root) { key, value ->
-            if (key in keys && value is JSONObject && value.optString("videoId").isNotBlank()) {
+            if (key in keys && value is JSONObject && videoIdFrom(value).isNotBlank()) {
                 found += value
             }
         }
@@ -211,13 +211,61 @@ object RendererParser {
         }
     }
 
+    /**
+     * TV browse feeds no longer put `videoId` on the renderer itself. The id lives
+     * in a watch/reel endpoint or in the tile's `contentId`; both are public
+     * InnerTube shapes observed on the account feeds.
+     */
+    private fun videoIdFrom(renderer: JSONObject): String {
+        val select = renderer.optJSONObject("onSelectCommand")
+        val menuCommand = renderer.optJSONObject("onLongPressCommand")?.optJSONObject("showMenuCommand")
+        return listOf(
+            renderer.optString("videoId"),
+            select?.optJSONObject("watchEndpoint")?.optString("videoId").orEmpty(),
+            select?.optJSONObject("reelWatchEndpoint")?.optString("videoId").orEmpty(),
+            renderer.optString("contentId"),
+            menuCommand?.optString("contentId").orEmpty(),
+            menuVideoId(menuCommand),
+        ).firstOrNull { it.isNotBlank() }.orEmpty()
+    }
+
+    private fun menuVideoId(menuCommand: JSONObject?): String {
+        val items =
+            menuCommand
+                ?.optJSONObject("menu")
+                ?.optJSONObject("menuRenderer")
+                ?.optJSONArray("items")
+                ?: return ""
+        for (index in 0 until items.length()) {
+            val id =
+                items
+                    .optJSONObject(index)
+                    ?.optJSONObject("menuNavigationItemRenderer")
+                    ?.optJSONObject("navigationEndpoint")
+                    ?.optJSONObject("watchEndpoint")
+                    ?.optString("videoId")
+                    .orEmpty()
+            if (id.isNotBlank()) return id
+        }
+        return ""
+    }
+
     private fun videoFrom(renderer: JSONObject): Video? {
-        val id = renderer.optString("videoId")
+        val id = videoIdFrom(renderer)
         if (id.isBlank()) return null
-        val thumbnailUrl = thumbnailsFrom(renderer.optJSONObject("thumbnail")).lastOrNull().orEmpty()
+        val tile = renderer.optJSONObject("metadata")?.optJSONObject("tileMetadataRenderer")
+        val header = renderer.optJSONObject("header")?.optJSONObject("tileHeaderRenderer")
+        val select = renderer.optJSONObject("onSelectCommand")
+        val menuCommand = renderer.optJSONObject("onLongPressCommand")?.optJSONObject("showMenuCommand")
+        val thumbnail =
+            header?.optJSONObject("thumbnail")
+                ?: select?.optJSONObject("reelWatchEndpoint")?.optJSONObject("thumbnail")
+                ?: select?.optJSONObject("watchEndpoint")?.optJSONObject("thumbnail")
+                ?: renderer.optJSONObject("thumbnail")
+        val thumbnailUrl = thumbnailsFrom(thumbnail).lastOrNull().orEmpty()
         return Video(
             id = id,
-            title = textFrom(renderer, "title"),
+            title = textFrom(tile, "title").ifBlank { textFrom(renderer, "title") },
             channelId =
                 renderer
                     .optString("authorId")
@@ -225,20 +273,56 @@ object RendererParser {
                     .ifBlank { channelIdFromNavigation(renderer) },
             channelName =
                 textFrom(renderer, "ownerText", "longBylineText", "shortBylineText", "headline", "channelName")
+                    .ifBlank { textFrom(menuCommand, "subtitle") }
+                    .ifBlank { tileLine(tile, 1) }
                     .ifBlank { renderer.optString("author") },
             channelAvatarUrl = avatarFrom(renderer),
-            durationMillis = durationFrom(renderer),
+            durationMillis =
+                durationFrom(renderer).takeIf { it > 0 } ?: overlayDuration(header),
             viewCountText =
                 textFrom(renderer, "viewCountText", "shortViewCountText", "viewCount")
-                    .ifBlank { renderer.optString("viewCount") },
-            publishedText = textFrom(renderer, "publishedTimeText", "dateText", "relativeTimeText"),
+                    .ifBlank { renderer.optString("viewCount") }
+                    .ifBlank { tileLine(tile, 2) },
+            publishedText =
+                textFrom(renderer, "publishedTimeText", "dateText", "relativeTimeText")
+                    .ifBlank { tileLine(tile, 3) },
             isLive = isLive(renderer),
             thumbnailUrl = thumbnailUrl,
         )
     }
 
+    private fun tileLine(
+        tile: JSONObject?,
+        index: Int,
+    ): String {
+        val lines = tile?.optJSONArray("lines") ?: return ""
+        val line =
+            lines
+                .optJSONObject(index)
+                ?.optJSONObject("lineRenderer")
+                ?.optJSONArray("items")
+                ?.optJSONObject(0)
+                ?: return ""
+        val item =
+            line.optJSONObject("lineItemRenderer")
+                ?: line.optJSONObject("text")?.let { JSONObject().put("text", it) }
+                ?: return ""
+        return textFrom(item, "text")
+    }
+
+    private fun overlayDuration(header: JSONObject?): Long {
+        val overlays = header?.optJSONArray("thumbnailOverlays") ?: return 0L
+        for (index in 0 until overlays.length()) {
+            val status =
+                overlays.optJSONObject(index)?.optJSONObject("thumbnailOverlayTimeStatusRenderer") ?: continue
+            val parsed = parseClock(textFrom(status, "text"))
+            if (parsed > 0L) return parsed
+        }
+        return 0L
+    }
+
     private fun shortFrom(renderer: JSONObject): Short? {
-        val id = renderer.optString("videoId")
+        val id = videoIdFrom(renderer)
         if (id.isBlank()) return null
         return Short(
             id = id,
@@ -326,20 +410,35 @@ object RendererParser {
     private fun isLive(obj: JSONObject?): Boolean {
         if (obj == null) return false
         if (obj.optBoolean("isLive") || obj.optBoolean("isLiveNow") || obj.optBoolean("isLiveContent")) return true
-        val badges = obj.optJSONArray("badges") ?: return false
-        for (index in 0 until badges.length()) {
-            val badge = badges.optJSONObject(index)?.optJSONObject("metadataBadgeRenderer") ?: continue
-            val style = badge.optString("style")
-            val label = badge.optString("label")
-            if (style.equals("LIVE", ignoreCase = true) ||
-                label.contains("LIVE", ignoreCase = true) ||
-                label.contains("в ефірі", ignoreCase = true) ||
-                label.contains("прямий", ignoreCase = true)
-            ) {
-                return true
+        val badges = obj.optJSONArray("badges")
+        if (badges != null) {
+            for (index in 0 until badges.length()) {
+                val badge = badges.optJSONObject(index)?.optJSONObject("metadataBadgeRenderer") ?: continue
+                val style = badge.optString("style")
+                val label = badge.optString("label")
+                if (style.equals("LIVE", ignoreCase = true) ||
+                    label.contains("LIVE", ignoreCase = true) ||
+                    label.contains("в ефірі", ignoreCase = true) ||
+                    label.contains("прямий", ignoreCase = true)
+                ) {
+                    return true
+                }
             }
         }
-        return false
+        var live = false
+        visit(obj) { key, value ->
+            if (key == "thumbnailOverlayTimeStatusRenderer" && value is JSONObject) {
+                val style = value.optString("style")
+                val label = textFrom(value, "text")
+                if (style.equals("LIVE", ignoreCase = true) ||
+                    label.contains("LIVE", ignoreCase = true) ||
+                    label.contains("в ефірі", ignoreCase = true)
+                ) {
+                    live = true
+                }
+            }
+        }
+        return live
     }
 
     private fun bestFormat(

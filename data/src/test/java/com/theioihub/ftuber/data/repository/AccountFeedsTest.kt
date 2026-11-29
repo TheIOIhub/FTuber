@@ -47,6 +47,16 @@ class AccountFeedsTest {
     }
 
     @Test
+    fun parseNotifications_readsInbox() {
+        val videos = RendererParser.parseNotifications(fixture("account_notifications_inbox.json"))
+
+        assertEquals(listOf("inbox_one", "inbox_two"), videos.map { it.id })
+        assertEquals("Нове відео", videos[0].title)
+        assertEquals("Канал А", videos[0].channelName)
+        assertEquals("Інше відео", videos[1].title)
+    }
+
+    @Test
     fun accountRequestsCarryBearerAndTvClient() =
         runBlocking {
             val interceptor =
@@ -107,7 +117,7 @@ class AccountFeedsTest {
 
             val videos = repository.notifications().getOrThrow()
 
-            assertEquals(listOf(AccountCall("FEnotifications", "fake-token", null)), client.accountCalls)
+            assertEquals(listOf(AccountCall("FEnotifications_inbox", "fake-token", null)), client.accountCalls)
             assertEquals(listOf("note_one"), videos.map { it.id })
             assertEquals("Нове відео", videos.first().title)
         }
