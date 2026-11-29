@@ -1,7 +1,7 @@
-# Step 1 — FTuber vs. reference screenshots (`G:\FTuber\recon\*.png`)
+# Step 1 — FTuber vs. reference screenshots (`<recon path redacted>`)
 
 Branch `step1-core`, final commit on base `d023d7f`. All comparisons are visual/behavioral
-only; no code, layout XML, icons or other assets were copied from GreenTuber / `G:\NewTubeV2`.
+only; no code, layout XML, icons or other assets were copied from GreenTuber / `<reference app path redacted>`.
 The reference app is GreenTuber; FTuber is an independent implementation and the brand text
 is **intentionally different**.
 
@@ -21,7 +21,7 @@ English fallback, 5-tab shell, real ad-free playback with custom Compose player 
 gestures (double-tap seek, fullscreen brightness/volume, no minimize from fullscreen),
 language-named audio tracks. No auth/token/sign-in UI, no Invidious or proxy, no ads.
 
-## Device QA — `P7WKDESW5PKZONVK`
+## Device QA — `<device serial redacted>`
 
 Build: `./gradlew.bat test ktlintCheck assembleDebug assembleRelease --no-daemon` → BUILD
 SUCCESSFUL; 70 unique JVM tests per variant (125 XML executions across debug+release), zero
@@ -29,7 +29,7 @@ failures, ktlint clean, `app-debug.apk` installed with `adb install -r`.
 
 1. **Home (clean install):** `pm clear` then launch; real unseeded cards render (e.g. 1:39:43 and
    25:11 durations), dark FTuber top bar, Ukrainian chips and bottom nav. Screenshots
-   `C:\Users\umtci\AppData\Local\Temp\ftuber-t9-home.png`.
+   `<local temp path redacted>/ftuber-t9-home.png`.
 2. **Shorts tab:** tap opens the pager with real video frames, `@channel` + title overlay,
    back arrow, FTuber brand and refresh icon. Screenshot `ftuber-t9-shorts3.png`.
 3. **15 consecutive swipes:** UI dumps captured before the first and after every swipe
@@ -99,3 +99,39 @@ completed its pending poll on its own (no new login was started).
   `t6-subscriptions.xml`, `t6-notifications.xml`, `t6-after-signout.xml`, `t6-coldstart.xml` on the
   device; screenshot `<local path redacted>` (local temp, not in git).
   Full report: `.superpowers/sdd/2026-11-29-step2-account-history/task-6-report.md`.
+
+## Signed-in feed QA after TV client update — `<device serial redacted>`
+
+Product fix `72fa2f0` changed only `UserAgent.TV_CLIENT_VERSION` from `5.20260707` to
+`7.20260311.12.00` (pinned by `UserAgentTest`). Build after the fix:
+`./gradlew.bat test ktlintCheck assembleDebug assembleRelease --no-daemon` → BUILD SUCCESSFUL,
+280 tests / 55 result suites, zero failures/errors; debug APK installed with `adb install -r`.
+
+The owner approved `<device code redacted>` at `https://www.google.com/device`; the already-open LoginScreen
+completed its pending poll (no new login was started). Profile showed the real identity
+(`<account name redacted>`, `<email redacted>`, real avatar), `Вийти з акаунта` present, `Увійти в Google` absent.
+
+Signed-in feeds with the updated TV client:
+
+1. **History (source `YouTube`):** the old fallback banner/error is gone; the screen now shows exactly
+   `Історія порожня` with `Повторити`. Retry did not change it. Diagnostics: `FEhistory http=200 oauth=0/-`
+   (no OAuth error, zero parsed items).
+2. **Subscriptions:** `Підписок немає` with `Повторити`; no recent uploads. Retry stayed empty.
+   Diagnostics: `FEsubscriptions http=200 oauth=0/-`.
+3. **Notifications (bell):** `Не вдалося завантажити стрічку` with `Повторити`; Retry reproduced the error.
+   Diagnostics: `FEnotifications http=400 oauth=400/INVALID_ARGUMENT` — the request is rejected by the
+   service as an invalid argument, not by token expiry.
+
+**No real signed-in feed rendered.** History/subscriptions are authenticated HTTP 200 responses that parse to
+zero items; notifications is a hard HTTP 400. Temporary diagnostics logged only `browseId`, HTTP status and a
+whitelisted OAuth error code (never token/body/PII); they were removed before the final commit and the final
+APK was rebuilt, reinstalled and dex-scanned clean. Final verification:
+`./gradlew.bat test ktlintCheck assembleDebug --no-daemon` → BUILD SUCCESSFUL, `GRADLE_EXIT=0`.
+
+Limitations: with bodies/tokens deliberately uninspected, HTTP 200 + zero items cannot distinguish a genuinely
+empty remote list from a renderer-shape mismatch (`RendererParser` recognizes `videoRenderer`,
+`compactVideoRenderer`, `reelItemRenderer`, `tileRenderer`, not newer `lockupViewModel`-style feeds).
+Fixing `FEnotifications` needs a different client/context strategy beyond this version-only corrective task.
+No account name/email, serial, device code or local path is recorded here; evidence UI dumps are named
+`<ui dump path redacted>` and were not committed. Full findings:
+`.superpowers/sdd/2026-11-29-step2-account-history/tv-version-report.md`.
