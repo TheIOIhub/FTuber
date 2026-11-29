@@ -50,6 +50,7 @@ import com.theioihub.ftuber.ui.theme.FTuberGreen
 internal fun ProfileScreen(onSignIn: () -> Unit) {
     val viewModel: ProfileViewModel = hiltViewModel()
     val state by viewModel.state.collectAsState()
+    val needsSignIn by viewModel.needsSignIn.collectAsState()
     var confirmSignOut by remember { mutableStateOf(false) }
 
     if (confirmSignOut) {
@@ -90,10 +91,8 @@ internal fun ProfileScreen(onSignIn: () -> Unit) {
         ) {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    when (state) {
-                        AccountState.SignedOut -> {
-                            AccountRow(label = stringResource(R.string.profile_guest), onClick = onSignIn)
-                        }
+                    when (val current = state) {
+                        AccountState.SignedOut -> Unit
 
                         is AccountState.Expired -> {
                             Text(
@@ -102,22 +101,24 @@ internal fun ProfileScreen(onSignIn: () -> Unit) {
                                 style = MaterialTheme.typography.bodyMedium,
                             )
                             Spacer(Modifier.height(12.dp))
-                            ProfileIdentity((state as AccountState.Expired).account)
+                            ProfileIdentity(current.account)
                             Spacer(Modifier.height(12.dp))
-                            AccountRow(
-                                label = stringResource(R.string.profile_sign_out),
-                                onClick = { confirmSignOut = true },
-                            )
                         }
 
                         is AccountState.SignedIn -> {
-                            ProfileIdentity((state as AccountState.SignedIn).account)
+                            ProfileIdentity(current.account)
                             Spacer(Modifier.height(12.dp))
-                            AccountRow(
-                                label = stringResource(R.string.profile_sign_out),
-                                onClick = { confirmSignOut = true },
-                            )
                         }
+                    }
+                    // Signed-out and expired sessions both offer an explicit re-sign-in action.
+                    if (needsSignIn) {
+                        AccountRow(label = stringResource(R.string.profile_sign_in), onClick = onSignIn)
+                    }
+                    if (state !is AccountState.SignedOut) {
+                        AccountRow(
+                            label = stringResource(R.string.profile_sign_out),
+                            onClick = { confirmSignOut = true },
+                        )
                     }
                 }
             }

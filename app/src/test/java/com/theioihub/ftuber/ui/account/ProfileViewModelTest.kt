@@ -17,6 +17,8 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TestWatcher
@@ -42,6 +44,7 @@ class ProfileViewModelTest {
 
             assertEquals(AccountState.SignedOut, viewModel.state.value)
             assertEquals(1, repo.signOutCalls)
+            assertTrue(viewModel.needsSignIn.value)
             viewModel.viewModelScope.cancel()
         }
 
@@ -50,9 +53,37 @@ class ProfileViewModelTest {
         runTest(mainDispatcher.dispatcher) {
             val repo = FakeAccounts(AccountState.SignedOut)
             val viewModel = ProfileViewModel(repo)
+            advanceUntilIdle()
 
             assertEquals(AccountState.SignedOut, viewModel.state.value)
+            assertTrue(viewModel.needsSignIn.value)
             assertEquals(0, repo.accessTokenCalls)
+            viewModel.viewModelScope.cancel()
+        }
+
+    /** Review round 1: an expired session must offer the same re-sign-in action as SignedOut. */
+    @Test
+    fun profile_expiredShowsSignInAction() =
+        runTest(mainDispatcher.dispatcher) {
+            val account = Account(name = "The IOI Hub", email = "owner@example.test", avatarUrl = null)
+            val repo = FakeAccounts(AccountState.Expired(account))
+            val viewModel = ProfileViewModel(repo)
+            advanceUntilIdle()
+
+            assertEquals(AccountState.Expired(account), viewModel.state.value)
+            assertTrue(viewModel.needsSignIn.value)
+            assertEquals(0, repo.accessTokenCalls)
+            viewModel.viewModelScope.cancel()
+        }
+
+    @Test
+    fun profile_signedInHidesSignInAction() =
+        runTest(mainDispatcher.dispatcher) {
+            val repo = FakeAccounts(AccountState.SignedIn(Account("The IOI Hub", "owner@example.test", null)))
+            val viewModel = ProfileViewModel(repo)
+            advanceUntilIdle()
+
+            assertFalse(viewModel.needsSignIn.value)
             viewModel.viewModelScope.cancel()
         }
 

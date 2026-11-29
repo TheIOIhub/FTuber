@@ -7,6 +7,7 @@ import com.theioihub.ftuber.domain.repository.AccountRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -24,6 +25,19 @@ class ProfileViewModel
                 started = SharingStarted.Eagerly,
                 initialValue = AccountState.SignedOut,
             )
+
+        /**
+         * Drives the profile's sign-in action. An expired session has an identity but
+         * no usable token, so it needs the same re-sign-in path as a signed-out user.
+         */
+        val needsSignIn: StateFlow<Boolean> =
+            state
+                .map { it is AccountState.SignedOut || it is AccountState.Expired }
+                .stateIn(
+                    scope = viewModelScope,
+                    started = SharingStarted.Eagerly,
+                    initialValue = true,
+                )
 
         fun signOut() {
             viewModelScope.launch { accounts.signOut() }
