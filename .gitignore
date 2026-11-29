@@ -4,6 +4,7 @@ local.properties
 captures/
 *.hprof
 recon/
+docs/
 .superpowers/
 .worktrees/
 **/build/
