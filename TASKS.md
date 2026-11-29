@@ -138,10 +138,12 @@ No account name/email, serial, device code or local path is recorded here; evide
 
 # Step 3 — Settings, player polish and final device comparison
 
-Branch `step3-polish`, final implementation commit `2b52934` (Tasks 1–6, plus corrective commits
-`de9623e` stream selection and `16581a3` pinch slop). This verification task writes no product code.
-All comparisons are visual/behavioral against `<recon path redacted>` `03…09.png`; the brand text is
-intentionally **FTuber**, not the reference app name.
+Branch `step3-polish`, final implementation commit `6dda596` (Tasks 1–7, the post-Task-7 UI
+amendments, and the whole-branch final fix wave). Earlier Step 3 commits: `2b52934` (Tasks 1–6),
+`5cfc387` (device QA), `9a1e772` (icon-only fullscreen + related shelf), `86812bb` (channel
+navigation), `17852f3` (Videos-tab continuation priority). All comparisons are visual/behavioral
+against `<recon path redacted>` `03…09.png`; the brand text is intentionally **FTuber**, not the
+reference app name. The documentation-only commit that follows `6dda596` updates this file only.
 
 ## Verification
 
@@ -168,6 +170,24 @@ Screenshots and UI dumps were written only to `<local temp path redacted>` and w
 | Повідомлення (`08`) | Three real toggles ON; instruction text; five notification-action rows unavailable | Same order; instruction is a bold header rather than recon's centered paragraph; action checkboxes unavailable. |
 | Завантажити (`09`) | One banner `Завантаження недоступні у цій версії застосунку.` + seven unavailable rows | Recon shows seven live-looking rows; ours is an honest read-only list. |
 
+### Post-Task-7 amendments (device comparison, `<device serial redacted>`)
+
+- **Icon-only fullscreen control** (no recon frame): bottom-right player control is a
+  clickable node whose child exposes `content-desc="Повний екран"` and no `TextView`
+  with that word label; the same callback toggles state. Evidence: UI dump under
+  `<local temp path redacted>`.
+- **Related shelf directly under the player** (no recon frame): a controller ruling
+  accepts the vertical Home-style card list ("a list with preview images like Home"),
+  so it is **ACCEPTED** and was not changed to a horizontal shelf. The real feed in
+  this environment reports no related items; placement/card reuse/tap were verified
+  with a temporary, reverted injection and the final shipping build was re-verified.
+  Evidence: UI dumps under `<local temp path redacted>`.
+- **Channel navigation with paged uploads** (no recon frame): tapping the author row
+  opens the channel route; the public browse response supplies the real header and
+  uploads with thumbnails, `Завантажити ще` appends a second page, and an upload tap
+  returns to Watch. The absent About description renders an honest placeholder.
+  Evidence: UI dumps under `<local temp path redacted>`.
+
 Player and interactions (no dedicated recon frames for these):
 
 - **Gear sheet:** drag handle + groups `Відтворення`, `Зображення`, `Інше`; accent values `Якість — Авто`, `Повторювати — Вимкнено`, `Оригінальна аудіодоріжка — Вимкнено`, `Режим екрана — Вмістити`, both gesture rows `Увімкнено`; unsupported rows dimmed with `Недоступно`.
@@ -179,6 +199,23 @@ Player and interactions (no dedicated recon frames for these):
 - **Tab transitions:** Короткі → Музика (`Музика / Недоступно`) → Підписки → Профіль → Головна all reached their final states with no blank screen or crash; the 200 ms fade is pinned by `MotionSpecTest`.
 - **Dialogs:** resolution choice listed all six values; a clear action required confirmation; both were dismissed without writing data.
 
+Final fix wave (`6dda596`) device QA, `<device serial redacted>`, redacted evidence only:
+
+- **Player-sheet switches:** the gear sheet's `Повторювати`, `Жест яскравості` and
+  `Жест гучності` rows now change real behavior, not just their labels. A temporary,
+  reverted on-screen diagnostic showed the Media3 repeat mode flipping OFF→ON; with
+  brightness/volume gestures switched OFF, swipes left/right left the window
+  brightness and `STREAM_MUSIC` unchanged, while ON changed them.
+- **Quality without remount:** switching quality kept the same fullscreen player and
+  a continuously advancing clock; rotation did not recreate the player host. The
+  applied Media3 cap was observed moving 360→720 on the same instance.
+- **Fullscreen polish:** FIT vs ZOOM produced visibly different video geometry in
+  portrait fullscreen; a long downward swipe did not minimize; the quality popup
+  scrolled to the top rung and an option remained tappable; the slider/time row
+  rendered thinner with unchanged Ukrainian labels.
+- **Both gesture side layouts** worked in fullscreen; settings were restored to the
+  original Ліва/Права layout afterwards.
+
 ## Limitations
 
 - Multi-touch injection is unavailable on this device: `/dev/input/event4` advertises `ABS_MT_SLOT` /
@@ -186,7 +223,10 @@ Player and interactions (no dedicated recon frames for these):
   mode. Pinch FIT/FILL/ZOOM and the two-finger-no-movement slop gate are therefore covered only by
   `PlayerGesturesTest` (12/12 pure/state-level tests), not by device evidence.
 - One sample Home video still returns HTTP 403 at Auto (pre-existing sample-stream behavior recorded in
-  earlier tasks); the two videos opened during this pass played at Auto. No error was masked.
+  earlier tasks); the two videos opened during that pass played at Auto. In the final fix wave, several
+  higher-cap URLs (720p/1080p) also returned HTTP 403, so the cap refresh was verified at the value
+  level on device and by continued playback, but a fully rendered 360p→1080p visual upgrade could not
+  be demonstrated. No error was masked.
 - Notifications remain an HTTP 400 best-effort state from Step 2 and were not re-tested here.
 - English fallback and exact animation durations rest on resource/unit pins plus visible on-device states;
   the device locale was not changed and frames were not timed.
@@ -195,6 +235,8 @@ Player and interactions (no dedicated recon frames for these):
 
 ## Privacy
 
-No account name, email, device code, serial, token or local user path is recorded here; all such values use
-redaction placeholders and every evidence file stayed under `<local temp path redacted>`. Full evidence:
-`.superpowers/sdd/2026-11-29-step3-settings-player-polish/task-7-report.md` (gitignored).
+No account name, email, device code, serial, token, video title/id, channel name or local user path is recorded
+here; all such values use redaction placeholders and every evidence file stayed under
+`<local temp path redacted>`. Full evidence:
+`.superpowers/sdd/2026-11-29-step3-settings-player-polish/task-7-report.md` and
+`.superpowers/sdd/2026-11-29-step3-settings-player-polish/final-fix-report.md` (gitignored).
