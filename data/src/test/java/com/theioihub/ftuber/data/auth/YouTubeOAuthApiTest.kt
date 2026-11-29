@@ -21,10 +21,13 @@ class YouTubeOAuthApiTest {
         runBlocking {
             val interceptor =
                 FakeInterceptor(
-                    """
-                    {"device_code":"fake-device-code","user_code":"ABCD-EFGH",
-                     "verification_url":"https://www.google.com/device","interval":5,"expires_in":1800}
-                    """.trimIndent(),
+                    FakeResponse(
+                        body =
+                            """
+                            {"device_code":"fake-device-code","user_code":"ABCD-EFGH",
+                             "verification_url":"https://www.google.com/device","interval":5,"expires_in":1800}
+                            """.trimIndent(),
+                    ),
                 )
             val api = YouTubeOAuthApi(OkHttpClient.Builder().addInterceptor(interceptor).build())
 
@@ -56,9 +59,9 @@ class YouTubeOAuthApiTest {
         runBlocking {
             val interceptor =
                 FakeInterceptor(
-                    """{"error":"authorization_pending"}""",
-                    """{"error":"slow_down","interval":10}""",
-                    """{"error":"expired_token"}""",
+                    FakeResponse(body = """{"error":"authorization_pending"}"""),
+                    FakeResponse(body = """{"error":"slow_down","interval":10}"""),
+                    FakeResponse(body = """{"error":"expired_token"}"""),
                 )
             val api = YouTubeOAuthApi(OkHttpClient.Builder().addInterceptor(interceptor).build())
 
@@ -68,7 +71,7 @@ class YouTubeOAuthApiTest {
 
             val slowDown = api.pollToken("fake-device-code")
             assertTrue(slowDown is TokenPoll.Pending)
-            assertEquals(10L, (slowDown as TokenPoll.Pending).intervalSeconds)
+            assertEquals(15L, (slowDown as TokenPoll.Pending).intervalSeconds)
 
             val expired = api.pollToken("fake-device-code")
             assertTrue(expired is TokenPoll.Failure)
@@ -86,7 +89,21 @@ class YouTubeOAuthApiTest {
     @Test
     fun pollToken_mapsAccessDeniedToFailure() =
         runBlocking {
-            val interceptor = FakeInterceptor("""{"error":"access_denied"}""")
+            val interceptor = FakeInterceptor(FakeResponse(body = """{"error":"access_denied"}"""))
+            val api = YouTubeOAuthApi(OkHttpClient.Builder().addInterceptor(interceptor).build())
+
+            val result = api.pollToken("fake-device-code")
+
+            assertTrue(result is TokenPoll.Failure)
+            assertTrue((result as TokenPoll.Failure).error.message!!.contains("access_denied"))
+        }
+
+    /** Review Focus #1: the denial path is the HTTP 400 body, not the 2xx body. */
+    @Test
+    fun pollLogin_mapsAccessDeniedToFailure() =
+        runBlocking {
+            val interceptor =
+                FakeInterceptor(FakeResponse(code = 400, body = """{"error":"access_denied"}"""))
             val api = YouTubeOAuthApi(OkHttpClient.Builder().addInterceptor(interceptor).build())
 
             val result = api.pollToken("fake-device-code")
@@ -96,15 +113,56 @@ class YouTubeOAuthApiTest {
         }
 
     @Test
-    fun pollLogin_mapsAccessDeniedToFailure() =
+    fun pollToken_pendingOn400OAuthBody() =
         runBlocking {
-            val interceptor = FakeInterceptor("""{"error":"access_denied"}""")
+            val interceptor =
+                FakeInterceptor(FakeResponse(code = 400, body = """{"error":"authorization_pending"}"""))
+            val api = YouTubeOAuthApi(OkHttpClient.Builder().addInterceptor(interceptor).build())
+
+            val result = api.pollToken("fake-device-code")
+
+            assertTrue(result is TokenPoll.Pending)
+            assertEquals(5L, (result as TokenPoll.Pending).intervalSeconds)
+        }
+
+    @Test
+    fun pollToken_slowDownOn400AddsFiveSeconds() =
+        runBlocking {
+            val interceptor =
+                FakeInterceptor(
+                    FakeResponse(code = 400, body = """{"error":"slow_down","interval":10}"""),
+                )
+            val api = YouTubeOAuthApi(OkHttpClient.Builder().addInterceptor(interceptor).build())
+
+            val result = api.pollToken("fake-device-code")
+
+            assertTrue(result is TokenPoll.Pending)
+            assertEquals(15L, (result as TokenPoll.Pending).intervalSeconds)
+        }
+
+    @Test
+    fun pollToken_slowDownWithoutIntervalUsesDefaultPlusFive() =
+        runBlocking {
+            val interceptor = FakeInterceptor(FakeResponse(body = """{"error":"slow_down"}"""))
+            val api = YouTubeOAuthApi(OkHttpClient.Builder().addInterceptor(interceptor).build())
+
+            val result = api.pollToken("fake-device-code")
+
+            assertTrue(result is TokenPoll.Pending)
+            assertEquals(10L, (result as TokenPoll.Pending).intervalSeconds)
+        }
+
+    @Test
+    fun pollToken_expiredOn400OAuthBody() =
+        runBlocking {
+            val interceptor =
+                FakeInterceptor(FakeResponse(code = 400, body = """{"error":"expired_token"}"""))
             val api = YouTubeOAuthApi(OkHttpClient.Builder().addInterceptor(interceptor).build())
 
             val result = api.pollToken("fake-device-code")
 
             assertTrue(result is TokenPoll.Failure)
-            assertTrue((result as TokenPoll.Failure).error.message!!.contains("access_denied"))
+            assertTrue((result as TokenPoll.Failure).error.message!!.contains("expired_token"))
         }
 
     @Test
@@ -112,10 +170,13 @@ class YouTubeOAuthApiTest {
         runBlocking {
             val interceptor =
                 FakeInterceptor(
-                    """
-                    {"access_token":"fake-access","refresh_token":"fake-refresh",
-                     "expires_in":3600,"scope":"http://gdata.youtube.com"}
-                    """.trimIndent(),
+                    FakeResponse(
+                        body =
+                            """
+                            {"access_token":"fake-access","refresh_token":"fake-refresh",
+                             "expires_in":3600,"scope":"http://gdata.youtube.com"}
+                            """.trimIndent(),
+                    ),
                 )
             val api = YouTubeOAuthApi(OkHttpClient.Builder().addInterceptor(interceptor).build())
 
@@ -132,7 +193,7 @@ class YouTubeOAuthApiTest {
     @Test
     fun pollToken_mapsUnexpectedJsonToFailure() =
         runBlocking {
-            val interceptor = FakeInterceptor("""{"unexpected":"shape"}""")
+            val interceptor = FakeInterceptor(FakeResponse(body = """{"unexpected":"shape"}"""))
             val api = YouTubeOAuthApi(OkHttpClient.Builder().addInterceptor(interceptor).build())
 
             val result = api.pollToken("fake-device-code")
@@ -145,10 +206,13 @@ class YouTubeOAuthApiTest {
         runBlocking {
             val interceptor =
                 FakeInterceptor(
-                    """
-                    {"access_token":"fake-access-2","refresh_token":"fake-refresh-2",
-                     "expires_in":3600}
-                    """.trimIndent(),
+                    FakeResponse(
+                        body =
+                            """
+                            {"access_token":"fake-access-2","refresh_token":"fake-refresh-2",
+                             "expires_in":3600}
+                            """.trimIndent(),
+                    ),
                 )
             val api = YouTubeOAuthApi(OkHttpClient.Builder().addInterceptor(interceptor).build())
 
@@ -172,7 +236,7 @@ class YouTubeOAuthApiTest {
     @Test
     fun refresh_mapsInvalidGrantToFailure() =
         runBlocking {
-            val interceptor = FakeInterceptor("""{"error":"invalid_grant"}""")
+            val interceptor = FakeInterceptor(FakeResponse(body = """{"error":"invalid_grant"}"""))
             val api = YouTubeOAuthApi(OkHttpClient.Builder().addInterceptor(interceptor).build())
 
             val result = api.refresh("fake-refresh")
@@ -184,7 +248,7 @@ class YouTubeOAuthApiTest {
     @Test
     fun revoke_usesTvRevokeEndpoint() =
         runBlocking {
-            val interceptor = FakeInterceptor("")
+            val interceptor = FakeInterceptor(FakeResponse(body = ""))
             val api = YouTubeOAuthApi(OkHttpClient.Builder().addInterceptor(interceptor).build())
 
             val result = api.revoke("fake-access")
@@ -197,8 +261,13 @@ class YouTubeOAuthApiTest {
             assertEquals(TvClientCredentials.USER_AGENT, request.header("User-Agent"))
         }
 
+    private data class FakeResponse(
+        val code: Int = 200,
+        val body: String,
+    )
+
     private class FakeInterceptor(
-        private vararg val bodies: String,
+        private vararg val responses: FakeResponse,
     ) : Interceptor {
         var lastRequest: Request? = null
             private set
@@ -215,14 +284,14 @@ class YouTubeOAuthApiTest {
                     body.writeTo(buffer)
                     buffer.readUtf8()
                 }
-            val index = callCount.coerceAtMost(bodies.lastIndex)
+            val response = responses[callCount.coerceAtMost(responses.lastIndex)]
             callCount++
             return Response.Builder()
                 .request(request)
                 .protocol(Protocol.HTTP_1_1)
-                .code(200)
-                .message("OK")
-                .body(bodies[index].toResponseBody("application/json".toMediaType()))
+                .code(response.code)
+                .message(if (response.code in 200..299) "OK" else "Error")
+                .body(response.body.toResponseBody("application/json".toMediaType()))
                 .build()
         }
     }

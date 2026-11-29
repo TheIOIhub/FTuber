@@ -44,7 +44,7 @@ open class YouTubeOAuthApi(
                 .put("client_secret", TvClientCredentials.clientSecret)
                 .put("device_code", deviceCode)
                 .put("grant_type", GRANT_DEVICE_CODE)
-        return runCatching { post(TOKEN_ENDPOINT, body) }
+        return runCatching { postPayload(TOKEN_ENDPOINT, body) }
             .fold(
                 onSuccess = { parsePollResponse(it) },
                 onFailure = { TokenPoll.Failure(it) },
@@ -81,16 +81,28 @@ open class YouTubeOAuthApi(
             }
         }
 
-    private fun parsePollResponse(json: JSONObject): TokenPoll {
+    /**
+     * Device-flow errors arrive as OAuth JSON bodies on BOTH 2xx and non-2xx responses
+     * (the TV token endpoint uses HTTP 400 for pending/denial/expiry), so classify the
+     * body before considering the status code. Only a human-readable error code is
+     * ever placed in exception messages — never the token-bearing response body.
+     */
+    private fun parsePollResponse(payload: HttpPayload): TokenPoll {
+        val json =
+            runCatching { JSONObject(payload.text) }.getOrNull()
+                ?: return TokenPoll.Failure(IOException("Invalid JSON from $TOKEN_ENDPOINT"))
         val error = json.optString("error")
         if (error.isNotEmpty()) {
             return when (error) {
-                "authorization_pending", "slow_down" ->
-                    TokenPoll.Pending(json.optLong("interval", DEFAULT_INTERVAL_SECONDS))
+                "authorization_pending" -> TokenPoll.Pending(intervalFrom(json))
+                "slow_down" -> TokenPoll.Pending(intervalFrom(json) + SLOW_DOWN_EXTRA_SECONDS)
                 "access_denied", "expired_token", "invalid_grant" ->
                     TokenPoll.Failure(IOException(error))
                 else -> TokenPoll.Failure(IOException("oauth error: $error"))
             }
+        }
+        if (!payload.isSuccessful) {
+            return TokenPoll.Failure(IOException("HTTP ${payload.code} on $TOKEN_ENDPOINT"))
         }
         val accessToken = json.optString("access_token")
         if (accessToken.isEmpty()) {
@@ -98,6 +110,8 @@ open class YouTubeOAuthApi(
         }
         return TokenPoll.Success(tokensFrom(json, ""))
     }
+
+    private fun intervalFrom(json: JSONObject): Long = json.optLong("interval", DEFAULT_INTERVAL_SECONDS)
 
     private fun tokensFrom(
         json: JSONObject,
@@ -120,28 +134,45 @@ open class YouTubeOAuthApi(
             .header("Referer", TV_REFERER)
             .header("Content-Type", "application/json")
 
+    /** Strict variant for device-code/refresh: non-2xx is an error, error code only. */
     private suspend fun post(
         path: String,
         body: JSONObject,
-    ): JSONObject =
+    ): JSONObject {
+        val payload = postPayload(path, body)
+        if (!payload.isSuccessful) {
+            throw IOException("HTTP ${payload.code} on $path (${errorCode(payload.text)})")
+        }
+        return runCatching { JSONObject(payload.text) }
+            .getOrElse { throw IOException("Invalid JSON from $path") }
+    }
+
+    /** Raw variant: preserves the response body so OAuth error bodies can be classified. */
+    private suspend fun postPayload(
+        path: String,
+        body: JSONObject,
+    ): HttpPayload =
         withContext(Dispatchers.IO) {
             val request =
                 tvRequest("https://www.youtube.com/$path")
                     .post(body.toString().toRequestBody(JSON_MEDIA_TYPE))
                     .build()
             http.newCall(request).execute().use { response ->
-                val text = response.body?.string().orEmpty()
-                if (!response.isSuccessful) {
-                    throw IOException("HTTP ${response.code} on $path (${errorCode(text)})")
-                }
-                runCatching { JSONObject(text) }
-                    .getOrElse { throw IOException("Invalid JSON from $path") }
+                HttpPayload(response.code, response.body?.string().orEmpty())
             }
         }
 
     /** Extract only the OAuth error code — never echo a response body that may carry tokens. */
     private fun errorCode(text: String): String {
         return runCatching { JSONObject(text).optString("error") }.getOrDefault("")
+    }
+
+    private data class HttpPayload(
+        val code: Int,
+        val text: String,
+    ) {
+        val isSuccessful: Boolean
+            get() = code in 200..299
     }
 
     private companion object {
@@ -152,6 +183,7 @@ open class YouTubeOAuthApi(
         const val GRANT_DEVICE_CODE = "urn:ietf:params:oauth:grant-type:device_code"
         const val GRANT_REFRESH_TOKEN = "refresh_token"
         const val DEFAULT_INTERVAL_SECONDS = 5L
+        const val SLOW_DOWN_EXTRA_SECONDS = 5L
         val JSON_MEDIA_TYPE = "application/json".toMediaType()
     }
 }
