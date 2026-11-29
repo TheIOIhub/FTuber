@@ -135,3 +135,66 @@ Fixing `FEnotifications` needs a different client/context strategy beyond this v
 No account name/email, serial, device code or local path is recorded here; evidence UI dumps are named
 `<ui dump path redacted>` and were not committed. Full findings:
 `.superpowers/sdd/2026-11-29-step2-account-history/tv-version-report.md`.
+
+# Step 3 — Settings, player polish and final device comparison
+
+Branch `step3-polish`, final implementation commit `2b52934` (Tasks 1–6, plus corrective commits
+`de9623e` stream selection and `16581a3` pinch slop). This verification task writes no product code.
+All comparisons are visual/behavioral against `<recon path redacted>` `03…09.png`; the brand text is
+intentionally **FTuber**, not the reference app name.
+
+## Verification
+
+```
+./gradlew.bat test ktlintCheck assembleDebug assembleRelease --no-daemon
+```
+`BUILD SUCCESSFUL in 2m 41s` — 311 actionable tasks: 78 executed, 233 up-to-date; `GRADLE_EXIT=0`.
+Zero failures/errors; ktlint clean on every source set. Test XML totals: `:app` 78 tests/variant,
+`:player` 21/variant, `:data` 79/variant, `:domain` 16. `app-debug.apk` and
+`app-release-unsigned.apk` assembled; `adb install -r app\build\outputs\apk\debug\app-debug.apk`
+→ `Success`.
+
+## Device QA — `<device serial redacted>` (720×1600)
+
+Screenshots and UI dumps were written only to `<local temp path redacted>` and were not committed.
+
+| Screen | Observed | Difference vs recon |
+|---|---|---|
+| Settings index (`03`) | Six sections in recon order: Відео та аудіо, Зовнішній вигляд, Історія та кеш, Контент, Повідомлення, Завантажити; back arrow | Same order, dark palette and Ukrainian titles; FTuber-green icons and chevrons replace recon's white icons (recon has no chevrons). |
+| Відео та аудіо (`04`) | Real choices: default quality `Авто`, gesture sides `Ліва`/`Права`; below the fold `Поведінка` + `Мініатюри в пошуку`; six dimmed `Недоступно` rows | Same row order/labels; recon shows 720p default and live-looking dead rows. Quality dialog offers Авто, 240p…1080p. |
+| Зовнішній вигляд (`05`) | `Тема — Темна`, hold-hint toggle ON, `Підписи` and `Режим планшета` unavailable | Same four rows; green switch vs recon teal, shorter detail copy, two rows explicitly `Недоступно`. |
+| Історія та кеш (`06`) | `Відновити відтворення` and `Позиції в списках` live ON; `Історія переглядів`/`Історія пошуку` unavailable; `Очистити дані` header + three clear actions | Recon has four live toggles; two are honestly disabled here. Clear tap shows `Очистити дані?` / `Скасувати` / `Очистити`; dismissed without clearing anything. |
+| Контент (`07`) | `Надавати перевагу оригінальній аудіодоріжці` real toggle OFF; other six rows unavailable | Same order; recon's dead toggles are explicit `Недоступно` rows; detail copy differs slightly. |
+| Повідомлення (`08`) | Three real toggles ON; instruction text; five notification-action rows unavailable | Same order; instruction is a bold header rather than recon's centered paragraph; action checkboxes unavailable. |
+| Завантажити (`09`) | One banner `Завантаження недоступні у цій версії застосунку.` + seven unavailable rows | Recon shows seven live-looking rows; ours is an honest read-only list. |
+
+Player and interactions (no dedicated recon frames for these):
+
+- **Gear sheet:** drag handle + groups `Відтворення`, `Зображення`, `Інше`; accent values `Якість — Авто`, `Повторювати — Вимкнено`, `Оригінальна аудіодоріжка — Вимкнено`, `Режим екрана — Вмістити`, both gesture rows `Увімкнено`; unsupported rows dimmed with `Недоступно`.
+- **Reused selectors:** `Якість` inside the sheet opens the existing ladder Авто, 144p…2160p; `Аудіодоріжка` opens the existing track sheet (this video honestly reported `Аудіодоріжки недоступні`; other samples showed five `Невідома доріжка` rows). No duplicated option lists.
+- **Double-tap seek:** 2:16 → 2:08 on the left third (−10 s plus playback drift) and 2:08 → 2:20 on the right third (+10 s).
+- **Brightness/volume swipes:** default sides gave `Яскравість: 80%` (left) and `Гучність: 47%` (right). With persisted sides switched to Права/Ліва, the left swipe gave `Гучність: 74%` and the right swipe `Яскравість: 100%`; settings were restored to Ліва/Права afterwards.
+- **Pinch FIT/FILL/ZOOM:** not exercised on device — see Limitations.
+- **Back from fullscreen:** returned to the watch screen with `MainActivity` still the focused window; no app exit.
+- **Tab transitions:** Короткі → Музика (`Музика / Недоступно`) → Підписки → Профіль → Головна all reached their final states with no blank screen or crash; the 200 ms fade is pinned by `MotionSpecTest`.
+- **Dialogs:** resolution choice listed all six values; a clear action required confirmation; both were dismissed without writing data.
+
+## Limitations
+
+- Multi-touch injection is unavailable on this device: `/dev/input/event4` advertises `ABS_MT_SLOT` /
+  `ABS_MT_TRACKING_ID`, but `sendevent` returns `Permission denied` and `adb input` has no multi-pointer
+  mode. Pinch FIT/FILL/ZOOM and the two-finger-no-movement slop gate are therefore covered only by
+  `PlayerGesturesTest` (12/12 pure/state-level tests), not by device evidence.
+- One sample Home video still returns HTTP 403 at Auto (pre-existing sample-stream behavior recorded in
+  earlier tasks); the two videos opened during this pass played at Auto. No error was masked.
+- Notifications remain an HTTP 400 best-effort state from Step 2 and were not re-tested here.
+- English fallback and exact animation durations rest on resource/unit pins plus visible on-device states;
+  the device locale was not changed and frames were not timed.
+- Deferred items from earlier steps (watch-history table, 3× hold, cast, subtitles, downloads, real PiP)
+  remain out of scope and are shown as `Недоступно`.
+
+## Privacy
+
+No account name, email, device code, serial, token or local user path is recorded here; all such values use
+redaction placeholders and every evidence file stayed under `<local temp path redacted>`. Full evidence:
+`.superpowers/sdd/2026-11-29-step3-settings-player-polish/task-7-report.md` (gitignored).
