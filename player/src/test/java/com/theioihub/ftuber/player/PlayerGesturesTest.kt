@@ -2,6 +2,7 @@ package com.theioihub.ftuber.player
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -140,7 +141,7 @@ class PlayerGesturesTest {
         val player = source("player/src/main/java/com/theioihub/ftuber/player/VideoPlayer.kt")
         assertTrue("overlay must accept mapped gesture sides", "gestureSides: Pair<GestureSide, GestureSide>" in overlay)
         assertTrue("overlay must report pinch screen modes", "onScreenMode" in overlay)
-        assertTrue("overlay must use the pinch helper", "pinchScaleToScreenMode(" in overlay)
+        assertTrue("overlay must use the gated pinch helper", "slop.pinchFrame(" in overlay)
         assertTrue("player must pass gesture sides to the overlay", "gestureSides = gestureSides" in player)
         assertTrue("player must apply the pinch screen mode", "RESIZE_MODE_" in player)
     }
@@ -181,6 +182,46 @@ class PlayerGesturesTest {
         )
         val overlay = source("player/src/main/java/com/theioihub/ftuber/player/PlayerGestureOverlay.kt")
         assertTrue("overlay must use the side-aware brightness helper", "side = brightnessSide" in overlay)
+    }
+
+    @Test
+    fun pinchFrame_noMovementDoesNotChangeScreenMode() {
+        val slop = GestureSlopState(touchSlopPx = 8f)
+        // First two-finger frame only records the starting distance.
+        assertNull(slop.pinchFrame(200f))
+        assertFalse(slop.pinchPassed)
+        // Repeated contact without movement must not publish a mode / indicator.
+        assertNull(slop.pinchFrame(200f))
+        assertNull(slop.pinchFrame(200.5f))
+        assertFalse(slop.pinchPassed)
+        // Once slop is passed the exact ±15 % thresholds still apply.
+        assertEquals(ScreenMode.ZOOM, slop.pinchFrame(230f))
+        assertTrue(slop.pinchPassed)
+        val shrinking = GestureSlopState(touchSlopPx = 8f)
+        assertNull(shrinking.pinchFrame(200f))
+        assertEquals(ScreenMode.FIT, shrinking.pinchFrame(170f))
+
+        val overlay = source("player/src/main/java/com/theioihub/ftuber/player/PlayerGestureOverlay.kt")
+        assertTrue("overlay must publish only gated pinch frames", "slop.pinchFrame(" in overlay)
+        assertTrue("overlay must gate consumption on slop", "slop.pinchPassed" in overlay)
+    }
+
+    @Test
+    fun pinchEnd_resetsDragSlopForRemainingFinger() {
+        val slop = GestureSlopState(touchSlopPx = 8f)
+        assertNull(slop.pinchFrame(200f))
+        assertEquals(ScreenMode.ZOOM, slop.pinchFrame(260f))
+        slop.markDragPassed()
+        assertTrue(slop.dragPassed)
+
+        slop.endPinch()
+        assertFalse("remaining finger must re-enter drag slop", slop.dragPassed)
+        assertFalse(slop.pinchPassed)
+        assertNull("a new two-finger contact starts from neutral", slop.pinchFrame(200f))
+
+        val overlay = source("player/src/main/java/com/theioihub/ftuber/player/PlayerGestureOverlay.kt")
+        assertTrue("pinch end must reset slop state", "slop.endPinch()" in overlay)
+        assertTrue("pinch end must clear accumulated drag", "accumulated = Offset.Zero" in overlay)
     }
 
     private fun source(relativePath: String): String {

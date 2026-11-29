@@ -36,7 +36,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
-import kotlin.math.abs
 
 // Step 5 pins the final durations; these are deliberately short and Compose-only.
 private const val INDICATOR_DURATION_MS = 900L
@@ -153,13 +152,12 @@ fun PlayerGestureOverlay(
                         val active = mutableMapOf(down.id to down.position)
                         val edgeStarts = mutableSetOf<PointerId>()
                         val touchSlop = with(density) { 8.dp.toPx() }
+                        val slop = GestureSlopState(touchSlop)
                         var accumulated = Offset.Zero
-                        var passedSlop = false
                         var downwardDrag = 0f
                         var minimizeSent = false
-                        var pinchStart = 0f
                         var pinchMode: ScreenMode? = null
-                        var pinchSlopPassed = false
+                        var pinching = false
                         onInteract()
 
                         fun mayConsume(change: PointerInputChange) =
@@ -198,36 +196,40 @@ fun PlayerGestureOverlay(
                             if (live.isEmpty()) continue
                             live.forEach { active[it.id] = it.position }
 
-                            if (active.size < 2) {
-                                pinchStart = 0f
-                                pinchMode = null
-                                pinchSlopPassed = false
-                            }
-
                             if (isFullscreen && active.size >= 2) {
+                                pinching = true
                                 val points = active.values.take(2)
                                 val distance = (points[0] - points[1]).getDistance()
-                                if (pinchStart <= 0f) pinchStart = distance
-                                val mode = PlayerGestures.pinchScaleToScreenMode(pinchStart, distance)
-                                if (mode != pinchMode) {
-                                    pinchMode = mode
-                                    onScreenMode(mode)
-                                    showIndicator(GestureIndicator.Screen(mode))
+                                // Nothing is published or consumed until the fingers
+                                // have actually moved beyond slop.
+                                slop.pinchFrame(distance)?.let { mode ->
+                                    if (mode != pinchMode) {
+                                        pinchMode = mode
+                                        onScreenMode(mode)
+                                        showIndicator(GestureIndicator.Screen(mode))
+                                    }
                                 }
-                                if (!pinchSlopPassed && abs(distance - pinchStart) < touchSlop) continue
-                                pinchSlopPassed = true
-                                live.forEach { change -> if (mayConsume(change)) change.consume() }
+                                if (slop.pinchPassed) {
+                                    live.forEach { change -> if (mayConsume(change)) change.consume() }
+                                }
                                 continue
+                            } else if (pinching && active.size < 2) {
+                                // Pinch ended: the remaining finger must re-enter slop
+                                // before it can resume a brightness/volume drag.
+                                slop.endPinch()
+                                pinchMode = null
+                                accumulated = Offset.Zero
+                                pinching = false
                             }
 
                             if (active.size != 1) continue
                             val change = live.first()
                             val dragAmount = change.positionChangeIgnoreConsumed()
                             accumulated += dragAmount
-                            if (!passedSlop && accumulated.getDistance() < touchSlop) continue
-                            val applied = if (passedSlop) dragAmount else accumulated
+                            if (!slop.dragPassed && accumulated.getDistance() < touchSlop) continue
+                            val applied = if (slop.dragPassed) dragAmount else accumulated
                             if (mayConsume(change)) change.consume()
-                            passedSlop = true
+                            slop.markDragPassed()
 
                             if (!isFullscreen) {
                                 if (!minimizeSent && applied.y > 0f) {

@@ -1,5 +1,7 @@
 package com.theioihub.ftuber.player
 
+import kotlin.math.abs
+
 /** Physical side a vertical gesture is bound to; [OFF] disables that gesture. */
 enum class GestureSide {
     LEFT,
@@ -12,6 +14,45 @@ enum class ScreenMode {
     FIT,
     FILL,
     ZOOM,
+}
+
+/**
+ * Per-gesture slop state shared by the pinch and single-pointer branches of the
+ * overlay. A pinch publishes nothing until the fingers actually move beyond
+ * [touchSlopPx]; a two-finger contact with no movement therefore never writes a
+ * screen mode or shows an indicator. [endPinch] also drops the single-pointer
+ * slop, so the finger that remains after a pinch cannot resume a brightness /
+ * volume drag without re-entering slop.
+ */
+class GestureSlopState(private val touchSlopPx: Float) {
+    private var pinchStart = 0f
+
+    var pinchPassed: Boolean = false
+        private set
+
+    var dragPassed: Boolean = false
+        private set
+
+    /** Returns the mode to publish for this frame, or null before pinch slop. */
+    fun pinchFrame(currentDistance: Float): ScreenMode? {
+        if (pinchStart <= 0f) {
+            pinchStart = currentDistance
+            return null
+        }
+        if (!pinchPassed && abs(currentDistance - pinchStart) < touchSlopPx) return null
+        pinchPassed = true
+        return PlayerGestures.pinchScaleToScreenMode(pinchStart, currentDistance)
+    }
+
+    fun markDragPassed() {
+        dragPassed = true
+    }
+
+    fun endPinch() {
+        pinchStart = 0f
+        pinchPassed = false
+        dragPassed = false
+    }
 }
 
 /**
