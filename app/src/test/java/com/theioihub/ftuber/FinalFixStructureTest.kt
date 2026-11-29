@@ -43,9 +43,12 @@ class FinalFixStructureTest {
         val player = source("player/src/main/java/com/theioihub/ftuber/player/VideoPlayer.kt")
 
         assertTrue(screen.contains("var isFullscreen by remember { mutableStateOf(false) }"))
-        assertTrue(screen.contains("WatchWindowEffect(isFullscreen = isFullscreen)"))
+        assertTrue(screen.contains("WatchWindowEffect(isFullscreen = isFullscreen, isLandscape = isLandscape)"))
         assertTrue(screen.contains("isFullscreen = isFullscreen,"))
-        assertTrue("fullscreen must reset when the route changes", screen.contains("isFullscreen = false"))
+        assertTrue(
+            "fullscreen must reset to normal on a portrait route load",
+            screen.contains("isFullscreen = isLandscape"),
+        )
         assertTrue(player.contains("isFullscreen: Boolean,"))
         assertTrue(player.contains("BackHandler(enabled = isFullscreen)"))
         assertTrue(player.contains("onFullscreenChange(false)"))

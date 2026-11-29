@@ -240,6 +240,93 @@ class WatchViewModelTest {
         }
 
     @Test
+    fun onPlaybackError_onInitialLoad_refetchesAtAutoAndKeepsPlaying() =
+        runTest(mainDispatcher.dispatcher) {
+            val details = details()
+            val repo =
+                FakeVideoRepository(
+                    responses =
+                        mutableListOf(
+                            { _, _ -> Result.success(details) },
+                            { _, _ -> Result.success(details) },
+                        ),
+                )
+            val viewModel = WatchViewModel(repo, FakePositions(), FakeSettingsRepository())
+            advanceUntilIdle() // seed the persisted cap before loading
+
+            // A saved 1080p cap resolves a stream that the CDN rejects with 403.
+            viewModel.load("vid-1", 1080)
+            advanceUntilIdle()
+            viewModel.onPlaybackError(IOException("HTTP 403 on media URL"))
+            advanceUntilIdle()
+
+            assertTrue("player must keep playing", viewModel.state.value is UiState.Success)
+            assertEquals(null, viewModel.effectiveMaxHeight.value)
+            assertEquals(listOf("vid-1" to 1080, "vid-1" to null), repo.calls)
+            viewModel.viewModelScope.cancel()
+        }
+
+    @Test
+    fun onPlaybackError_afterQualitySwitch_refetchesAtAutoAndKeepsPlaying() =
+        runTest(mainDispatcher.dispatcher) {
+            val details = details()
+            val repo =
+                FakeVideoRepository(
+                    responses =
+                        mutableListOf(
+                            { _, _ -> Result.success(details) },
+                            { _, _ -> Result.success(details) },
+                            { _, _ -> Result.success(details) },
+                        ),
+                )
+            val viewModel = WatchViewModel(repo, FakePositions(), FakeSettingsRepository())
+            advanceUntilIdle() // seed the persisted cap before loading
+
+            viewModel.load("vid-1", 360)
+            advanceUntilIdle()
+            viewModel.setQuality(720)
+            advanceUntilIdle()
+
+            // Media3 rejects the freshly resolved 720p URL; Auto must be retried
+            // so the player keeps playing instead of getting stuck.
+            viewModel.onPlaybackError(IOException("HTTP 403 on media URL"))
+            advanceUntilIdle()
+
+            assertTrue("player must keep playing", viewModel.state.value is UiState.Success)
+            assertEquals(null, viewModel.effectiveMaxHeight.value)
+            assertEquals(
+                listOf("vid-1" to 360, "vid-1" to 720, "vid-1" to null),
+                repo.calls,
+            )
+            viewModel.viewModelScope.cancel()
+        }
+
+    @Test
+    fun onPlaybackError_whenAutoFallbackFails_publishesError() =
+        runTest(mainDispatcher.dispatcher) {
+            val details = details()
+            val repo =
+                FakeVideoRepository(
+                    responses =
+                        mutableListOf(
+                            { _, _ -> Result.success(details) },
+                            { _, _ -> Result.failure(IOException("Auto fallback unavailable")) },
+                        ),
+                )
+            val viewModel = WatchViewModel(repo, FakePositions(), FakeSettingsRepository())
+            advanceUntilIdle() // seed the persisted cap before loading
+
+            viewModel.load("vid-1", 1080)
+            advanceUntilIdle()
+            viewModel.onPlaybackError(IOException("HTTP 403 on media URL"))
+            advanceUntilIdle()
+
+            assertTrue("a failed Auto fallback must surface the retryable error", viewModel.state.value is UiState.Error)
+            assertEquals(listOf("vid-1" to 1080, "vid-1" to null), repo.calls)
+            viewModel.viewModelScope.cancel()
+        }
+
+    @Test
     fun setQuality_keepsPlayerMountedAndPreservesPosition() =
         runTest(mainDispatcher.dispatcher) {
             val details = details()

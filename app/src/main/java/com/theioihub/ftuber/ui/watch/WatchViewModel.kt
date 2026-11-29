@@ -66,6 +66,9 @@ class WatchViewModel
         private var maxHeight: Int? = null
         private var loadJob: Job? = null
 
+        /** A stream failure is retried once at «Авто» with a fresh URL, not forever. */
+        private var autoFallbackTried = false
+
         fun load(
             videoId: String,
             maxHeight: Int? = null,
@@ -73,6 +76,7 @@ class WatchViewModel
             this.videoId = videoId
             this.maxHeight = maxHeight
             _effectiveMaxHeight.value = maxHeight
+            autoFallbackTried = false
             loadJob?.cancel()
             _state.value = UiState.Loading
             _startPositionMs.value = null
@@ -101,9 +105,40 @@ class WatchViewModel
             }
         }
 
-        /** A failed media URL (HTTP 403, expired signature) becomes the same retryable error state. */
+        /**
+         * A failed media URL (HTTP 403, expired signature) is retried once at
+         * «Авто», which makes the parser choose the progressive rung instead of
+         * the adaptive one that this device's CDN rejections affect. A fresh
+         * details read also yields a fresh signed URL. Publishing Loading here
+         * would unmount the player, so the swap happens in place; only a second
+         * failure becomes the retryable error state.
+         */
         fun onPlaybackError(error: Throwable) {
+            val id = videoId
+            if (!autoFallbackTried && id != null && _effectiveMaxHeight.value != null) {
+                autoFallbackTried = true
+                maxHeight = null
+                _effectiveMaxHeight.value = null
+                refetchPreservingPlayer(id, null) { failure -> _state.value = UiState.Error(failure) }
+                return
+            }
             _state.value = UiState.Error(error)
+        }
+
+        /** Re-reads details without publishing Loading, so the player stays mounted. */
+        private fun refetchPreservingPlayer(
+            id: String,
+            cap: Int?,
+            onFailure: (Throwable) -> Unit,
+        ) {
+            loadJob?.cancel()
+            loadJob =
+                viewModelScope.launch {
+                    repo.videoDetails(id, cap).fold(
+                        onSuccess = { details -> _state.value = UiState.Success(details) },
+                        onFailure = onFailure,
+                    )
+                }
         }
 
         /**
@@ -132,6 +167,7 @@ class WatchViewModel
             val id = videoId ?: return
             val previousCap = _effectiveMaxHeight.value
             this.maxHeight = maxHeight
+            autoFallbackTried = false
             // Optimistic highlight for a responsive sheet; the cap is committed
             // only when the refetch succeeds and rolled back with the source.
             _effectiveMaxHeight.value = maxHeight
@@ -146,7 +182,8 @@ class WatchViewModel
                         onFailure = {
                             // Keep the still-playing source and its cap in sync;
                             // otherwise a failed upgrade filters out its only
-                            // video rung and renders black with audio.
+                            // video rung and renders black with audio. The source
+                            // never changed, so there is nothing to roll back.
                             this@WatchViewModel.maxHeight = previousCap
                             _effectiveMaxHeight.value = previousCap
                         },
@@ -160,6 +197,7 @@ class WatchViewModel
          */
         fun retryStream() {
             val id = videoId ?: return
+            autoFallbackTried = false
             reloadPreservingPosition(id)
         }
 

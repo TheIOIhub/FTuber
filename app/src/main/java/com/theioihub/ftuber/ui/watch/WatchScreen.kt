@@ -5,6 +5,7 @@ package com.theioihub.ftuber.ui.watch
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.res.Configuration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -45,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -72,16 +74,24 @@ private tailrec fun Context.findActivity(): Activity? =
 
 /**
  * This screen is the single owner of fullscreen state; the window behavior
- * follows it. System bars are restored on every exit, including back navigation
- * away from the route and quality switches that rebuild the player.
+ * follows it. Hiding the bars is not enough on its own: the decor must also
+ * stop fitting system windows, otherwise the content keeps a status-bar gap
+ * (very visible in landscape, where that gap sits on the left edge). The
+ * effect is keyed by orientation too, so rotating re-applies immersive mode
+ * even when the fullscreen flag itself did not change. Bars are restored on
+ * every exit, including back navigation away from the route.
  */
 @Composable
-private fun WatchWindowEffect(isFullscreen: Boolean) {
+private fun WatchWindowEffect(
+    isFullscreen: Boolean,
+    isLandscape: Boolean,
+) {
     val view = LocalView.current
-    DisposableEffect(isFullscreen) {
+    DisposableEffect(isFullscreen, isLandscape) {
         val window = view.context.findActivity()?.window
         if (window != null) {
             val controller = WindowCompat.getInsetsController(window, view)
+            WindowCompat.setDecorFitsSystemWindows(window, !isFullscreen)
             if (isFullscreen) {
                 controller.hide(WindowInsetsCompat.Type.systemBars())
                 controller.systemBarsBehavior =
@@ -93,6 +103,7 @@ private fun WatchWindowEffect(isFullscreen: Boolean) {
         onDispose {
             if (window != null) {
                 WindowCompat.getInsetsController(window, view).show(WindowInsetsCompat.Type.systemBars())
+                WindowCompat.setDecorFitsSystemWindows(window, true)
             }
         }
     }
@@ -119,17 +130,35 @@ internal fun WatchScreen(
     val playerSettings by viewModel.playerSettings.collectAsState()
     val effectiveMaxHeight by viewModel.effectiveMaxHeight.collectAsState()
     val settingsReady by viewModel.settingsReady.collectAsState()
+    // The Activity handles configChanges itself, so rotation does not recreate the
+    // player; LocalConfiguration still updates and drives the fullscreen flag.
+    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     var isFullscreen by remember { mutableStateOf(false) }
     val scrollState = rememberScrollState()
 
-    WatchWindowEffect(isFullscreen = isFullscreen)
+    WatchWindowEffect(isFullscreen = isFullscreen, isLandscape = isLandscape)
+
+    // Landscape is the fullscreen gesture surface: the player fills the screen,
+    // the bars are hidden and brightness/volume swipes are live there. Portrait
+    // restores the normal scrolling page. A manual fullscreen choice in portrait
+    // survives until the orientation changes.
+    LaunchedEffect(isLandscape) {
+        isFullscreen = isLandscape
+    }
 
     // Wait for the persisted cap to be seeded before fetching, so the highlighted
     // quality and the applied playback cap can never disagree after a cold start.
     LaunchedEffect(videoId, settingsReady) {
         if (!settingsReady) return@LaunchedEffect
-        isFullscreen = false
+        isFullscreen = isLandscape
         viewModel.load(videoId, effectiveMaxHeight)
+    }
+
+    // Persist the cap that actually plays, including a stream-error fallback to
+    // «Авто», so a rejected quality is not restored on the next launch.
+    LaunchedEffect(effectiveMaxHeight, settingsReady) {
+        if (!settingsReady) return@LaunchedEffect
+        viewModel.onPlayerSetting("max_height", effectiveMaxHeight)
     }
 
     val contentModifier =
@@ -137,7 +166,6 @@ internal fun WatchScreen(
             .fillMaxSize()
             .background(Color.Black)
             .then(if (isFullscreen) Modifier else Modifier.statusBarsPadding())
-            .then(if (isFullscreen) Modifier else Modifier.verticalScroll(scrollState))
     val details = (state as? UiState.Success)?.data
 
     Column(modifier = contentModifier) {
@@ -160,10 +188,7 @@ internal fun WatchScreen(
                         onPosition = { positionMs -> viewModel.savePosition(positionMs) },
                         onFullscreenChange = { fullscreen -> isFullscreen = fullscreen },
                         onMinimize = onBack,
-                        onQualitySelected = { cap ->
-                            viewModel.setQuality(cap)
-                            viewModel.onPlayerSetting("max_height", cap)
-                        },
+                        onQualitySelected = { cap -> viewModel.setQuality(cap) },
                         onError = { error ->
                             isFullscreen = false
                             viewModel.onPlaybackError(error)
@@ -181,36 +206,51 @@ internal fun WatchScreen(
                     }
                 }
             } else {
+                // Only a real load spins. On an error the retryable message lives
+                // in WatchContent below; an endless spinner here reads as "still
+                // loading" and hides the fact that playback actually failed.
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = FTuberGreen)
-                }
-            }
-        }
-
-        // Recommended videos sit immediately below the player, before the title.
-        // Empty related data renders nothing; each card reuses the Home VideoCard.
-        if (!isFullscreen && details != null && details.related.isNotEmpty()) {
-            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
-                Text(
-                    text = stringResource(R.string.watch_related),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = Color.White,
-                )
-                Spacer(Modifier.height(8.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    details.related.forEach { related ->
-                        VideoCard(video = related, onClick = { onRelatedClick(related.id) })
+                    if (state is UiState.Loading) {
+                        CircularProgressIndicator(color = FTuberGreen)
                     }
                 }
             }
         }
 
+        // Only the info/list column scrolls; the player Box above stays pinned
+        // to the top of the screen while the title, channel and related list move.
         if (!isFullscreen) {
-            WatchContent(
-                state = state,
-                onRetry = viewModel::retryStream,
-                onChannelClick = onChannelClick,
-            )
+            Column(
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .verticalScroll(scrollState),
+            ) {
+                WatchContent(
+                    state = state,
+                    onRetry = viewModel::retryStream,
+                    onChannelClick = onChannelClick,
+                )
+
+                // Recommended videos sit after the title/channel/description so
+                // they no longer bury the video's own details. Empty related data
+                // renders nothing; each card reuses the Home VideoCard.
+                if (details != null && details.related.isNotEmpty()) {
+                    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+                        Text(
+                            text = stringResource(R.string.watch_related),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = Color.White,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            details.related.forEach { related ->
+                                VideoCard(video = related, onClick = { onRelatedClick(related.id) })
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }

@@ -14,19 +14,27 @@ class WatchScreenStructureTest {
     private val root = File(System.getProperty("ftuber.root") ?: ".")
 
     @Test
-    fun relatedShelf_isDirectlyUnderPlayer_andNotDuplicated() {
+    fun relatedShelf_followsDetails_andPlayerStaysPinned() {
         val watch = source("app/src/main/java/com/theioihub/ftuber/ui/watch/WatchScreen.kt")
         val nav = source("app/src/main/java/com/theioihub/ftuber/navigation/AppNavHost.kt")
 
-        // Source order: player -> related shelf -> title/details.
+        // Source order: pinned player -> title/channel/description -> related shelf.
         val player = watch.indexOf("VideoPlayer(")
-        val related = watch.indexOf("VideoCard(")
         val details = watch.indexOf("WatchContent(")
+        val related = watch.indexOf("VideoCard(")
         assertTrue("player must exist", player >= 0)
-        assertTrue("related shelf must exist", related >= 0)
         assertTrue("details content must exist", details >= 0)
-        assertTrue("related shelf must be directly below the player", related > player)
-        assertTrue("related shelf must be above the title/details", related < details)
+        assertTrue("related shelf must exist", related >= 0)
+        assertTrue("details must follow the player", details > player)
+        assertTrue("related shelf must follow the title/channel/description", related > details)
+
+        // Only the info/list column scrolls; the player Box lives outside it.
+        val playerBlock =
+            watch
+                .substringAfter("Column(modifier = contentModifier) {")
+                .substringBefore("// Only the info/list column scrolls")
+        assertFalse("the player must not scroll away with the list", "verticalScroll" in playerBlock)
+        assertTrue("the info/list column must scroll", Regex("""verticalScroll\(scrollState\)""").containsMatchIn(watch))
 
         // Reuse the Home card exactly once; no second list at the bottom.
         assertEquals(
@@ -54,6 +62,32 @@ class WatchScreenStructureTest {
     }
 
     @Test
+    fun landscape_forcesFullscreen_andHidesSystemBars() {
+        val watch = source("app/src/main/java/com/theioihub/ftuber/ui/watch/WatchScreen.kt")
+
+        assertTrue("orientation must be observed", "LocalConfiguration.current" in watch)
+        assertTrue("landscape must be detected", "ORIENTATION_LANDSCAPE" in watch)
+        assertTrue("rotation must drive the fullscreen state", Regex("""LaunchedEffect\(isLandscape\)""").containsMatchIn(watch))
+        assertTrue("landscape enters fullscreen, portrait leaves it", "isFullscreen = isLandscape" in watch)
+        assertTrue(
+            "the window effect must re-apply on rotation",
+            "WatchWindowEffect(isFullscreen = isFullscreen, isLandscape = isLandscape)" in watch,
+        )
+        assertTrue(
+            "fullscreen must draw edge-to-edge instead of leaving a status-bar gap",
+            "WindowCompat.setDecorFitsSystemWindows(window, !isFullscreen)" in watch,
+        )
+        assertTrue(
+            "fullscreen must hide the system bars",
+            "controller.hide(WindowInsetsCompat.Type.systemBars())" in watch,
+        )
+        assertTrue(
+            "the player must fill the screen in fullscreen",
+            Regex("""if \(isFullscreen\) \{\s*\n\s*Modifier\.fillMaxSize\(\)""").containsMatchIn(watch),
+        )
+    }
+
+    @Test
     fun rotation_doesNotRecreateThePlayerHost() {
         val manifest = source("app/src/main/AndroidManifest.xml")
         assertTrue(
@@ -64,6 +98,30 @@ class WatchScreenStructureTest {
         assertTrue(
             "the player instance must not be keyed by quality or source",
             "remember { createExoPlayer(context.applicationContext) }" in player,
+        )
+    }
+
+    @Test
+    fun errorState_doesNotShowAnEndlessSpinnerInThePlayerBox() {
+        val watch = source("app/src/main/java/com/theioihub/ftuber/ui/watch/WatchScreen.kt")
+        val playerBox =
+            watch
+                .substringAfter("val details = (state as? UiState.Success)?.data")
+                .substringBefore("// Recommended videos")
+
+        assertTrue("the player box must exist", playerBox.isNotBlank())
+        assertTrue(
+            "the spinner must only run while loading, not forever on an error",
+            "state is UiState.Loading" in playerBox,
+        )
+    }
+
+    @Test
+    fun appliedQuality_isPersistedSoAFailedCapIsNotRestoredOnNextLaunch() {
+        val watch = source("app/src/main/java/com/theioihub/ftuber/ui/watch/WatchScreen.kt")
+        assertTrue(
+            "the applied cap must be persisted whenever it changes, including a stream-error fallback to Авто",
+            Regex("""LaunchedEffect\(effectiveMaxHeight[^)]*\)""").containsMatchIn(watch),
         )
     }
 
