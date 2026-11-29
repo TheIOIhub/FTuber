@@ -1,0 +1,129 @@
+{
+  "contents": {
+    "tvBrowseRenderer": {
+      "content": {
+        "gridRenderer": {
+          "items": [
+            {
+              "tileRenderer": {
+                "contentId": "video_ok",
+                "contentType": "VIDEO",
+                "header": {
+                  "tileHeaderRenderer": {
+                    "thumbnail": { "thumbnails": [{ "url": "https://i.ytimg.test/video_ok/hqdefault.jpg" }] }
+                  }
+                },
+                "metadata": {
+                  "tileMetadataRenderer": {
+                    "title": { "simpleText": "Відео" },
+                    "lines": []
+                  }
+                },
+                "onSelectCommand": { "watchEndpoint": { "videoId": "video_ok" } }
+              }
+            },
+            {
+              "tileRenderer": {
+                "contentId": "UC_NOT_A_VIDEO",
+                "contentType": "CHANNEL",
+                "header": {
+                  "tileHeaderRenderer": {
+                    "thumbnail": { "thumbnails": [{ "url": "https://i.ytimg.test/UC_NOT_A_VIDEO/avatar.jpg" }] }
+                  }
+                },
+                "metadata": {
+                  "tileMetadataRenderer": {
+                    "title": { "simpleText": "Канал без відео" },
+                    "lines": []
+                  }
+                },
+                "onLongPressCommand": {
+                  "showMenuCommand": {
+                    "contentId": "UC_NOT_A_VIDEO",
+                    "menu": {
+                      "menuRenderer": {
+                        "items": [
+                          {
+                            "menuNavigationItemRenderer": {
+                              "navigationEndpoint": { "watchEndpoint": { "videoId": "MENU_UNRELATED_VIDEO" } }
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                },
+                "onSelectCommand": { "browseEndpoint": { "browseId": "UC_NOT_A_VIDEO" } }
+              }
+            },
+            {
+              "tileRenderer": {
+                "contentType": "REEL",
+                "header": {
+                  "tileHeaderRenderer": {
+                    "thumbnail": { "thumbnails": [{ "url": "https://i.ytimg.test/reel_ok/hqdefault.jpg" }] }
+                  }
+                },
+                "metadata": {
+                  "tileMetadataRenderer": {
+                    "title": { "simpleText": "Коротке" },
+                    "lines": []
+                  }
+                },
+                "onSelectCommand": { "reelWatchEndpoint": { "videoId": "reel_ok" } }
+              }
+            },
+            {
+              "tileRenderer": {
+                "contentType": "VIDEO",
+                "header": {
+                  "tileHeaderRenderer": {
+                    "thumbnail": { "thumbnails": [{ "url": "https://i.ytimg.test/menu_only/avatar.jpg" }] }
+                  }
+                },
+                "metadata": {
+                  "tileMetadataRenderer": {
+                    "title": { "simpleText": "Тільки меню" },
+                    "lines": []
+                  }
+                },
+                "onLongPressCommand": {
+                  "showMenuCommand": {
+                    "menu": {
+                      "menuRenderer": {
+                        "items": [
+                          {
+                            "menuNavigationItemRenderer": {
+                              "navigationEndpoint": { "watchEndpoint": { "videoId": "MENU_ONLY_UNRELATED" } }
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "tileRenderer": {
+                "contentId": "endpoint_ok",
+                "header": {
+                  "tileHeaderRenderer": {
+                    "thumbnail": { "thumbnails": [{ "url": "https://i.ytimg.test/endpoint_ok/hqdefault.jpg" }] }
+                  }
+                },
+                "metadata": {
+                  "tileMetadataRenderer": {
+                    "title": { "simpleText": "Відео без contentType" },
+                    "lines": []
+                  }
+                },
+                "onSelectCommand": { "watchEndpoint": { "videoId": "endpoint_ok" } }
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

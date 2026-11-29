@@ -212,42 +212,34 @@ object RendererParser {
     }
 
     /**
-     * TV browse feeds no longer put `videoId` on the renderer itself. The id lives
-     * in a watch/reel endpoint or in the tile's `contentId`; both are public
-     * InnerTube shapes observed on the account feeds.
+     * TV browse feeds no longer put `videoId` on the renderer itself. An explicit
+     * watch/reel endpoint is authoritative; a tile's `contentId` is only a video
+     * id when the tile is a VIDEO/REEL. Menu items can navigate to unrelated
+     * videos, so they are never used as an id source.
      */
     private fun videoIdFrom(renderer: JSONObject): String {
+        val direct = renderer.optString("videoId")
+        if (direct.isNotBlank()) return direct
         val select = renderer.optJSONObject("onSelectCommand")
-        val menuCommand = renderer.optJSONObject("onLongPressCommand")?.optJSONObject("showMenuCommand")
-        return listOf(
-            renderer.optString("videoId"),
-            select?.optJSONObject("watchEndpoint")?.optString("videoId").orEmpty(),
-            select?.optJSONObject("reelWatchEndpoint")?.optString("videoId").orEmpty(),
-            renderer.optString("contentId"),
-            menuCommand?.optString("contentId").orEmpty(),
-            menuVideoId(menuCommand),
-        ).firstOrNull { it.isNotBlank() }.orEmpty()
-    }
-
-    private fun menuVideoId(menuCommand: JSONObject?): String {
-        val items =
-            menuCommand
-                ?.optJSONObject("menu")
-                ?.optJSONObject("menuRenderer")
-                ?.optJSONArray("items")
-                ?: return ""
-        for (index in 0 until items.length()) {
-            val id =
-                items
-                    .optJSONObject(index)
-                    ?.optJSONObject("menuNavigationItemRenderer")
-                    ?.optJSONObject("navigationEndpoint")
-                    ?.optJSONObject("watchEndpoint")
-                    ?.optString("videoId")
-                    .orEmpty()
-            if (id.isNotBlank()) return id
+        val endpointId =
+            listOf(
+                select?.optJSONObject("watchEndpoint")?.optString("videoId").orEmpty(),
+                select?.optJSONObject("reelWatchEndpoint")?.optString("videoId").orEmpty(),
+            ).firstOrNull { it.isNotBlank() }.orEmpty()
+        if (endpointId.isNotBlank()) return endpointId
+        val contentType = renderer.optString("contentType")
+        if (!contentType.equals("VIDEO", ignoreCase = true) &&
+            !contentType.equals("REEL", ignoreCase = true)
+        ) {
+            return ""
         }
-        return ""
+        return renderer.optString("contentId").ifBlank {
+            renderer
+                .optJSONObject("onLongPressCommand")
+                ?.optJSONObject("showMenuCommand")
+                ?.optString("contentId")
+                .orEmpty()
+        }
     }
 
     private fun videoFrom(renderer: JSONObject): Video? {

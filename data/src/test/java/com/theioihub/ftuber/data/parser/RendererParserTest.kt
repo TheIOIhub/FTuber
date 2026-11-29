@@ -75,6 +75,13 @@ class RendererParserTest {
     }
 
     @Test
+    fun parseAccountFeed_skipsNonVideoTiles() {
+        val page = RendererParser.parseAccountFeed(fixture("account_feed_non_video_tiles.json"))
+
+        assertEquals(listOf("video_ok", "reel_ok", "endpoint_ok"), page.items.map { it.id })
+    }
+
+    @Test
     fun parseShorts_readsReelItems() {
         val page = RendererParser.parseShorts(fixture("shorts.json"))
 
