@@ -7,6 +7,9 @@ package com.theioihub.ftuber.domain.model
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.DARK,
     val maxHeight: Int? = null,
+    /** Persisted side names (LEFT / RIGHT / OFF); parsed by :player, never by :domain. */
+    val brightnessGestureSide: String = "LEFT",
+    val volumeGestureSide: String = "RIGHT",
     val videoFormat: MediaFormat = MediaFormat.WEBM,
     val audioFormat: MediaFormat = MediaFormat.WEBM,
     val holdHint: Boolean = true,

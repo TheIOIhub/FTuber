@@ -61,6 +61,8 @@ object SettingsRows {
             "default_resolution" to Copy("Роздільна здатність за замовчуванням", R.string.settings_default_resolution),
             "stream_resolution" to Copy("Роздільна здатність спливаючого відео", R.string.settings_stream_resolution),
             "limit_resolution" to Copy("Обмеження роздільності", R.string.settings_limit_resolution),
+            "brightness_gesture_side" to Copy("Жест яскравості", R.string.settings_brightness_gesture_side),
+            "volume_gesture_side" to Copy("Жест гучності", R.string.settings_volume_gesture_side),
             "show_higher_resolution" to Copy("Показати вищу роздільність", R.string.settings_show_higher_resolution),
             "video_format" to Copy("Формат відео за замовчуванням", R.string.settings_video_format),
             "audio_format" to Copy("Формат аудіо за замовчуванням", R.string.settings_audio_format),
@@ -106,6 +108,10 @@ object SettingsRows {
             "default_resolution" to Copy("Якість відео за замовчуванням", R.string.settings_default_resolution_detail),
             "show_higher_resolution" to
                 Copy("Лише деякі пристрої можуть відтворювати 2K/4K", R.string.settings_show_higher_resolution_detail),
+            "brightness_gesture_side" to
+                Copy("Ліва або права сторона; «Вимкнено» вимикає жест", R.string.settings_brightness_gesture_side_detail),
+            "volume_gesture_side" to
+                Copy("Ліва або права сторона; «Вимкнено» вимикає жест", R.string.settings_volume_gesture_side_detail),
             "hold_hint" to Copy("Підказка під час натискання фону або кнопки", R.string.settings_hold_hint_detail),
             "subtitles" to Copy("Потрібен перезапуск застосунку", R.string.settings_subtitles_detail),
             "record_watch_history" to Copy("Відстежувати переглянуті відео", R.string.settings_record_watch_history_detail),
@@ -137,6 +143,9 @@ object SettingsRows {
             "DARK" to Copy("Темна", R.string.settings_theme_dark),
             "LIGHT" to Copy("Світла", R.string.settings_theme_light),
             "auto" to Copy("Авто", R.string.settings_auto),
+            "LEFT" to Copy("Ліва", R.string.settings_gesture_side_left),
+            "RIGHT" to Copy("Права", R.string.settings_gesture_side_right),
+            "OFF" to Copy("Вимкнено", R.string.settings_gesture_side_off),
         )
 
     fun label(key: String): String = TITLES[key]?.text ?: key
@@ -155,6 +164,7 @@ object SettingsRows {
         when (key) {
             "theme" -> listOf("SYSTEM", "DARK", "LIGHT")
             "default_resolution" -> listOf("auto", "240", "360", "480", "720", "1080")
+            "brightness_gesture_side", "volume_gesture_side" -> listOf("LEFT", "RIGHT", "OFF")
             else -> emptyList()
         }
 
@@ -166,6 +176,8 @@ object SettingsRows {
             VIDEO_AUDIO ->
                 listOf(
                     choice("default_resolution", settings),
+                    choice("brightness_gesture_side", settings),
+                    choice("volume_gesture_side", settings),
                     unavailable("stream_resolution"),
                     unavailable("limit_resolution"),
                     unavailable("show_higher_resolution"),
@@ -251,6 +263,10 @@ object SettingsRows {
                     themeMode = runCatching { ThemeMode.valueOf(value) }.getOrDefault(settings.themeMode),
                 )
             "default_resolution" -> settings.copy(maxHeight = value.toIntOrNull())
+            "brightness_gesture_side" ->
+                if (value in listOf("LEFT", "RIGHT", "OFF")) settings.copy(brightnessGestureSide = value) else settings
+            "volume_gesture_side" ->
+                if (value in listOf("LEFT", "RIGHT", "OFF")) settings.copy(volumeGestureSide = value) else settings
             else -> settings
         }
 
@@ -262,6 +278,8 @@ object SettingsRows {
             when (key) {
                 "theme" -> settings.themeMode.name
                 "default_resolution" -> settings.maxHeight?.toString() ?: "auto"
+                "brightness_gesture_side" -> settings.brightnessGestureSide
+                "volume_gesture_side" -> settings.volumeGestureSide
                 else -> ""
             }
         return SettingRow.Choice(key, label(key), value, optionValues(key))

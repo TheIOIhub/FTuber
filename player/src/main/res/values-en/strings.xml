@@ -42,6 +42,8 @@
     <string name="player_settings_cast">Cast</string>
     <string name="player_settings_browser">Browser</string>
     <string name="player_settings_subtitles">Subtitles</string>
+    <string name="player_indicator_brightness">Brightness: %1$d%%</string>
+    <string name="player_indicator_volume">Volume: %1$d%%</string>
 
     <string-array name="player_language_codes">
         <item>uk</item>

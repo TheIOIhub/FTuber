@@ -40,6 +40,7 @@ import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.MergingMediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
+import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.theioihub.ftuber.domain.model.AppSettings
 import com.theioihub.ftuber.domain.model.PlaybackSource
@@ -180,6 +181,16 @@ fun VideoPlayer(
     var showSettingsSheet by remember(source) { mutableStateOf(false) }
     // Per-video settings outlive the sheet: they reset only when the source changes.
     var videoSettings by remember(source) { mutableStateOf(PlayerVideoSettings()) }
+    // AppSettings stores side names (:player owns the enum); OFF disables a gesture.
+    val gestureSides =
+        remember(settings.brightnessGestureSide, settings.volumeGestureSide) {
+            PlayerGestures.mapGestureSides(
+                brightness = PlayerGestures.gestureSide(settings.brightnessGestureSide, GestureSide.LEFT),
+                volume = PlayerGestures.gestureSide(settings.volumeGestureSide, GestureSide.RIGHT),
+            )
+        }
+    // Screen mode is per video, so the sheet and a pinch share one source of truth.
+    val screenMode = ScreenMode.entries.getOrElse(videoSettings.screenMode) { ScreenMode.FIT }
     var controlsVisible by remember { mutableStateOf(true) }
     var interactionTick by remember { mutableIntStateOf(0) }
     var isPlaying by remember { mutableStateOf(false) }
@@ -255,7 +266,15 @@ fun VideoPlayer(
                         )
                 }
             },
-            update = { it.player = exoPlayer },
+            update = { view ->
+                view.player = exoPlayer
+                view.resizeMode =
+                    when (screenMode) {
+                        ScreenMode.FIT -> AspectRatioFrameLayout.RESIZE_MODE_FIT
+                        ScreenMode.FILL -> AspectRatioFrameLayout.RESIZE_MODE_FILL
+                        ScreenMode.ZOOM -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                    }
+            },
         )
 
         PlayerGestureOverlay(
@@ -264,6 +283,7 @@ fun VideoPlayer(
             durationMs = { durationMs },
             onSeek = { exoPlayer.seekTo(it) },
             onBrightness = { applyBrightness(context, it) },
+            onScreenMode = { mode -> videoSettings = videoSettings.copy(screenMode = mode.ordinal) },
             onVolume = { normalized ->
                 val target =
                     (normalized * maxStreamVolume).toInt().coerceIn(0, maxStreamVolume)
@@ -271,6 +291,7 @@ fun VideoPlayer(
             },
             onMinimize = onMinimize,
             onInteract = { interactionTick += 1 },
+            gestureSides = gestureSides,
             initialBrightness = initialBrightness,
             initialVolume = initialVolume,
         )

@@ -58,6 +58,8 @@ class SettingsDataStore internal constructor(
             val updated = transform(toSettings(preferences))
             preferences[THEME_MODE_KEY] = updated.themeMode.name
             writeInt(preferences, MAX_HEIGHT_KEY, updated.maxHeight)
+            preferences[BRIGHTNESS_GESTURE_SIDE_KEY] = updated.brightnessGestureSide
+            preferences[VOLUME_GESTURE_SIDE_KEY] = updated.volumeGestureSide
             preferences[VIDEO_FORMAT_KEY] = updated.videoFormat.name
             preferences[AUDIO_FORMAT_KEY] = updated.audioFormat.name
             preferences[HOLD_HINT_KEY] = updated.holdHint
@@ -87,6 +89,8 @@ class SettingsDataStore internal constructor(
     private companion object {
         val THEME_MODE_KEY = stringPreferencesKey("theme_mode")
         val MAX_HEIGHT_KEY = intPreferencesKey("max_height")
+        val BRIGHTNESS_GESTURE_SIDE_KEY = stringPreferencesKey("brightness_gesture_side")
+        val VOLUME_GESTURE_SIDE_KEY = stringPreferencesKey("volume_gesture_side")
         val VIDEO_FORMAT_KEY = stringPreferencesKey("video_format")
         val AUDIO_FORMAT_KEY = stringPreferencesKey("audio_format")
         val HOLD_HINT_KEY = booleanPreferencesKey("hold_hint")
@@ -110,6 +114,10 @@ class SettingsDataStore internal constructor(
                 themeMode =
                     preferences[THEME_MODE_KEY]?.let(::themeModeOrNull) ?: defaults.themeMode,
                 maxHeight = preferences[MAX_HEIGHT_KEY] ?: defaults.maxHeight,
+                brightnessGestureSide =
+                    preferences[BRIGHTNESS_GESTURE_SIDE_KEY] ?: defaults.brightnessGestureSide,
+                volumeGestureSide =
+                    preferences[VOLUME_GESTURE_SIDE_KEY] ?: defaults.volumeGestureSide,
                 videoFormat =
                     preferences[VIDEO_FORMAT_KEY]?.let(::mediaFormatOrNull) ?: defaults.videoFormat,
                 audioFormat =

@@ -1,5 +1,19 @@
 package com.theioihub.ftuber.player
 
+/** Physical side a vertical gesture is bound to; [OFF] disables that gesture. */
+enum class GestureSide {
+    LEFT,
+    RIGHT,
+    OFF,
+}
+
+/** Resize mode produced by a pinch: shrink to fit, neutral fill, spread to zoom. */
+enum class ScreenMode {
+    FIT,
+    FILL,
+    ZOOM,
+}
+
 /**
  * Pure, Android-free gesture math for the player. The caller converts dp to the
  * coordinate space of the touched view before passing [edgeDp]; the default 48f
@@ -9,6 +23,56 @@ object PlayerGestures {
     private const val MIN_BRIGHTNESS = 0.05f
     private const val MAX_BRIGHTNESS = 1f
     private const val DEFAULT_EDGE = 48f
+    private const val PINCH_FIT_FACTOR = 0.85f
+    private const val PINCH_ZOOM_FACTOR = 1.15f
+
+    /**
+     * Resolves the two configured gesture sides into `(brightnessSide, volumeSide)`.
+     * Both gestures cannot own the same physical side: brightness keeps it and
+     * volume is disabled ([GestureSide.OFF]). [GestureSide.OFF] inputs pass through.
+     */
+    fun mapGestureSides(
+        brightness: GestureSide,
+        volume: GestureSide,
+    ): Pair<GestureSide, GestureSide> =
+        if (brightness != GestureSide.OFF && brightness == volume) {
+            brightness to GestureSide.OFF
+        } else {
+            brightness to volume
+        }
+
+    /** Parses a persisted side name, falling back when the value is unknown or absent. */
+    fun gestureSide(
+        value: String,
+        fallback: GestureSide,
+    ): GestureSide = GestureSide.entries.firstOrNull { it.name.equals(value, ignoreCase = true) } ?: fallback
+
+    /** True when [x] lies on the requested half of a view of [width]. */
+    fun isOnSide(
+        x: Float,
+        width: Float,
+        side: GestureSide,
+    ): Boolean {
+        if (width <= 0f || side == GestureSide.OFF) return false
+        return if (x < width / 2f) side == GestureSide.LEFT else side == GestureSide.RIGHT
+    }
+
+    /**
+     * Pinch resize with a ±15 % dead zone: spreading by at least 15 % zooms,
+     * pinching by at least 15 % fits, anything in between (and degenerate
+     * distances) stays neutral [ScreenMode.FILL].
+     */
+    fun pinchScaleToScreenMode(
+        startDistance: Float,
+        currentDistance: Float,
+    ): ScreenMode {
+        if (startDistance <= 0f || currentDistance <= 0f) return ScreenMode.FILL
+        return when {
+            currentDistance >= startDistance * PINCH_ZOOM_FACTOR -> ScreenMode.ZOOM
+            currentDistance <= startDistance * PINCH_FIT_FACTOR -> ScreenMode.FIT
+            else -> ScreenMode.FILL
+        }
+    }
 
     /** True when the gesture began in a system edge, which must stay unconsumed. */
     fun isEdgeStart(
@@ -85,6 +149,14 @@ object PlayerGestures {
         if (height <= 0f) return current.coerceIn(MIN_BRIGHTNESS, MAX_BRIGHTNESS)
         return (current - deltaY / height).coerceIn(MIN_BRIGHTNESS, MAX_BRIGHTNESS)
     }
+
+    /** Side-aware brightness: [GestureSide.OFF] leaves the current value untouched. */
+    fun brightnessValue(
+        side: GestureSide,
+        current: Float,
+        deltaY: Float,
+        height: Float,
+    ): Float = if (side == GestureSide.OFF) current.coerceIn(MIN_BRIGHTNESS, MAX_BRIGHTNESS) else brightnessValue(current, deltaY, height)
 
     /**
      * Drag up returns a positive volume change (down negative), never larger in

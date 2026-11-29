@@ -99,6 +99,13 @@
     <string name="settings_limit_resolution">Обмеження роздільності</string>
     <string name="settings_show_higher_resolution">Показати вищу роздільність</string>
     <string name="settings_show_higher_resolution_detail">Лише деякі пристрої можуть відтворювати відео 2K/4K</string>
+    <string name="settings_brightness_gesture_side">Жест яскравості</string>
+    <string name="settings_brightness_gesture_side_detail">Ліва або права сторона; «Вимкнено» вимикає жест</string>
+    <string name="settings_volume_gesture_side">Жест гучності</string>
+    <string name="settings_volume_gesture_side_detail">Ліва або права сторона; «Вимкнено» вимикає жест</string>
+    <string name="settings_gesture_side_left">Ліва</string>
+    <string name="settings_gesture_side_right">Права</string>
+    <string name="settings_gesture_side_off">Вимкнено</string>
     <string name="settings_video_format">Формат відео за замовчуванням</string>
     <string name="settings_audio_format">Формат аудіо за замовчуванням</string>
     <string name="settings_preview_thumbnails">Мініатюри в пошуку</string>

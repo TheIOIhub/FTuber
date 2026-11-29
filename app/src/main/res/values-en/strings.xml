@@ -99,6 +99,13 @@
     <string name="settings_limit_resolution">Limit resolution when using mobile data</string>
     <string name="settings_show_higher_resolution">Show higher resolution</string>
     <string name="settings_show_higher_resolution_detail">Only some devices can play 2K/4K video</string>
+    <string name="settings_brightness_gesture_side">Brightness gesture</string>
+    <string name="settings_brightness_gesture_side_detail">Left or right side; Off disables the gesture</string>
+    <string name="settings_volume_gesture_side">Volume gesture</string>
+    <string name="settings_volume_gesture_side_detail">Left or right side; Off disables the gesture</string>
+    <string name="settings_gesture_side_left">Left</string>
+    <string name="settings_gesture_side_right">Right</string>
+    <string name="settings_gesture_side_off">Off</string>
     <string name="settings_video_format">Default video format</string>
     <string name="settings_audio_format">Default audio format</string>
     <string name="settings_preview_thumbnails">Search panel thumbnails</string>
