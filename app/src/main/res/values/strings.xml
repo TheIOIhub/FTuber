@@ -66,4 +66,18 @@
     <string name="profile_sign_out_message">Токен доступу буде видалено з пристрою.</string>
     <string name="profile_sign_out_confirm">Вийти</string>
     <string name="profile_expired">Сеанс закінчився. Увійдіть знову.</string>
+
+    <string name="history_title">Історія</string>
+    <string name="history_youtube_subtitle">Історія YouTube</string>
+    <string name="history_local_source">Локальна</string>
+    <string name="history_remote_source">YouTube</string>
+    <string name="history_empty">Історія порожня</string>
+    <string name="history_fallback">Не вдалося завантажити історію YouTube. Показано локальну історію.</string>
+    <string name="subscriptions_empty">Підписок немає</string>
+    <string name="notifications_empty">Сповіщень немає</string>
+    <string name="account_history">Історія переглядів</string>
+    <string name="account_notifications">Сповіщення</string>
+    <string name="sign_in_required_history">Увійдіть в Google, щоб переглядати історію YouTube.</string>
+    <string name="sign_in_required_subscriptions">Увійдіть в Google, щоб переглядати підписки.</string>
+    <string name="sign_in_required_notifications">Увійдіть в Google, щоб переглядати сповіщення.</string>
 </resources>

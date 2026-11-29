@@ -62,6 +62,7 @@ import com.theioihub.ftuber.ui.theme.FTuberGreen
 internal fun HomeScreen(
     onVideoClick: (String) -> Unit,
     onShortClick: (String) -> Unit,
+    onNotifications: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val viewModel: HomeViewModel = hiltViewModel()
@@ -88,7 +89,7 @@ internal fun HomeScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { padding ->
         Column(modifier = Modifier.padding(padding).fillMaxSize()) {
-            HomeTopBar()
+            HomeTopBar(onNotifications = onNotifications)
             CategoryChips(selected = selectedCategory) { category -> viewModel.select(category) }
             when (val state = uiState) {
                 UiState.Loading -> FeedSkeleton()
@@ -129,7 +130,7 @@ internal fun HomeScreen(
 }
 
 @Composable
-private fun HomeTopBar() {
+private fun HomeTopBar(onNotifications: () -> Unit) {
     Row(
         modifier =
             Modifier
@@ -144,7 +145,7 @@ private fun HomeTopBar() {
             color = FTuberGreen,
         )
         Spacer(Modifier.weight(1f))
-        IconButton(onClick = {}, enabled = false) {
+        IconButton(onClick = onNotifications) {
             Icon(
                 imageVector = Icons.Filled.NotificationsNone,
                 contentDescription = stringResource(R.string.notifications),

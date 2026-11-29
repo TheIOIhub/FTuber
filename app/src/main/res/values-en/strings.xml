@@ -66,4 +66,18 @@
     <string name="profile_sign_out_message">The access token will be removed from this device.</string>
     <string name="profile_sign_out_confirm">Sign out</string>
     <string name="profile_expired">Your session expired. Please sign in again.</string>
+
+    <string name="history_title">History</string>
+    <string name="history_youtube_subtitle">YouTube history</string>
+    <string name="history_local_source">Local</string>
+    <string name="history_remote_source">YouTube</string>
+    <string name="history_empty">Your history is empty</string>
+    <string name="history_fallback">Could not load YouTube history. Showing local history.</string>
+    <string name="subscriptions_empty">No subscriptions</string>
+    <string name="notifications_empty">No notifications</string>
+    <string name="account_history">Watch history</string>
+    <string name="account_notifications">Notifications</string>
+    <string name="sign_in_required_history">Sign in with Google to view your YouTube history.</string>
+    <string name="sign_in_required_subscriptions">Sign in with Google to view your subscriptions.</string>
+    <string name="sign_in_required_notifications">Sign in with Google to view your notifications.</string>
 </resources>

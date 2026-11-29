@@ -312,6 +312,12 @@ class HomeViewModelTest {
             videoId: String,
             maxHeight: Int?,
         ): Result<VideoDetails> = Result.failure(UnsupportedOperationException())
+
+        override suspend fun accountHistory(continuation: String?): Result<FeedPage> = Result.success(FeedPage(emptyList(), null))
+
+        override suspend fun subscriptions(continuation: String?): Result<FeedPage> = Result.success(FeedPage(emptyList(), null))
+
+        override suspend fun notifications(): Result<List<Video>> = Result.success(emptyList())
     }
 
     private class FakeVideoDao(

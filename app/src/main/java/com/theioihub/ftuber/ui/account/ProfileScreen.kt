@@ -47,7 +47,11 @@ import com.theioihub.ftuber.ui.theme.FTuberGreen
 /** Profile tab is the Step 2 Акаунт section: identity header plus sign-in / sign-out. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun ProfileScreen(onSignIn: () -> Unit) {
+internal fun ProfileScreen(
+    onSignIn: () -> Unit,
+    onHistory: () -> Unit,
+    onNotifications: () -> Unit,
+) {
     val viewModel: ProfileViewModel = hiltViewModel()
     val state by viewModel.state.collectAsState()
     val needsSignIn by viewModel.needsSignIn.collectAsState()
@@ -120,6 +124,13 @@ internal fun ProfileScreen(onSignIn: () -> Unit) {
                             onClick = { confirmSignOut = true },
                         )
                     }
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+                    AccountRow(label = stringResource(R.string.account_history), onClick = onHistory)
+                    AccountRow(label = stringResource(R.string.account_notifications), onClick = onNotifications)
                 }
             }
         }

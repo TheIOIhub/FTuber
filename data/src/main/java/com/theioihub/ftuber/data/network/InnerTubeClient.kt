@@ -94,6 +94,9 @@ open class InnerTubeClient(
         clientName: String,
         accessToken: String? = null,
     ): JSONObject {
+        // Explicit read-only allow-list: no write/delete endpoint can be reached
+        // through this transport, even if a future caller passes a new path.
+        require(endpoint in READ_ENDPOINTS) { "Unsupported read endpoint: $endpoint" }
         val builder =
             Request.Builder()
                 .url("https://www.youtube.com/youtubei/v1/$endpoint")
@@ -138,6 +141,7 @@ open class InnerTubeClient(
         const val ENDPOINT_BROWSE = "browse"
         const val ENDPOINT_SEARCH = "search"
         const val ENDPOINT_PLAYER = "player"
+        val READ_ENDPOINTS = setOf("browse", "search", "player", "next")
         const val ACCOUNT_HL = "uk"
         const val ACCOUNT_GL = "UA"
         val JSON_MEDIA_TYPE = "application/json".toMediaType()

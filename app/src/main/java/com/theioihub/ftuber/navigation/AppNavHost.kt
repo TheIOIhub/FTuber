@@ -39,8 +39,11 @@ import androidx.navigation.navArgument
 import com.theioihub.ftuber.R
 import com.theioihub.ftuber.ui.account.LoginScreen
 import com.theioihub.ftuber.ui.account.ProfileScreen
+import com.theioihub.ftuber.ui.history.HistoryScreen
 import com.theioihub.ftuber.ui.home.HomeScreen
+import com.theioihub.ftuber.ui.notifications.NotificationsScreen
 import com.theioihub.ftuber.ui.shorts.ShortsScreen
+import com.theioihub.ftuber.ui.subscriptions.SubscriptionsScreen
 import com.theioihub.ftuber.ui.theme.FTuberGreen
 import com.theioihub.ftuber.ui.watch.WatchScreen
 
@@ -50,6 +53,8 @@ private const val ROUTE_WATCH = "watch/{videoId}"
 private const val ROUTE_MUSIC = "music"
 private const val ROUTE_SUBSCRIPTIONS = "subscriptions"
 private const val ROUTE_PROFILE = "profile"
+private const val ROUTE_HISTORY = "history"
+private const val ROUTE_NOTIFICATIONS = "notifications"
 private const val ROUTE_LOGIN = "login"
 
 private val tabRoutes =
@@ -87,6 +92,7 @@ fun AppNavHost() {
                 HomeScreen(
                     onVideoClick = { videoId -> navController.navigate("watch/$videoId") },
                     onShortClick = { videoId -> navController.navigate("shorts?videoId=$videoId") },
+                    onNotifications = { navController.navigate(ROUTE_NOTIFICATIONS) },
                 )
             }
             composable(
@@ -118,10 +124,31 @@ fun AppNavHost() {
                 UnavailableScreen(stringResource(R.string.tab_music))
             }
             composable(ROUTE_SUBSCRIPTIONS) {
-                UnavailableScreen(stringResource(R.string.tab_subscriptions))
+                SubscriptionsScreen(
+                    onSignIn = { navController.navigate(ROUTE_LOGIN) },
+                    onVideoClick = { videoId -> navController.navigate("watch/$videoId") },
+                )
             }
             composable(ROUTE_PROFILE) {
-                ProfileScreen(onSignIn = { navController.navigate(ROUTE_LOGIN) })
+                ProfileScreen(
+                    onSignIn = { navController.navigate(ROUTE_LOGIN) },
+                    onHistory = { navController.navigate(ROUTE_HISTORY) },
+                    onNotifications = { navController.navigate(ROUTE_NOTIFICATIONS) },
+                )
+            }
+            composable(ROUTE_HISTORY) {
+                HistoryScreen(
+                    onSignIn = { navController.navigate(ROUTE_LOGIN) },
+                    onVideoClick = { videoId -> navController.navigate("watch/$videoId") },
+                    onBack = { navController.popBackStack() },
+                )
+            }
+            composable(ROUTE_NOTIFICATIONS) {
+                NotificationsScreen(
+                    onSignIn = { navController.navigate(ROUTE_LOGIN) },
+                    onVideoClick = { videoId -> navController.navigate("watch/$videoId") },
+                    onBack = { navController.popBackStack() },
+                )
             }
             composable(ROUTE_LOGIN) {
                 LoginScreen(onBack = { navController.popBackStack() })

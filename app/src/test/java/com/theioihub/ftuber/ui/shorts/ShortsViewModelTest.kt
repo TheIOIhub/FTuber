@@ -280,6 +280,12 @@ class ShortsViewModelTest {
             return videoDetailsResult(videoId)
         }
 
+        override suspend fun accountHistory(continuation: String?): Result<FeedPage> = Result.success(FeedPage(emptyList(), null))
+
+        override suspend fun subscriptions(continuation: String?): Result<FeedPage> = Result.success(FeedPage(emptyList(), null))
+
+        override suspend fun notifications(): Result<List<Video>> = Result.success(emptyList())
+
         companion object {
             private fun fakeDetails(videoId: String) =
                 VideoDetails(
