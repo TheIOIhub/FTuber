@@ -60,6 +60,7 @@
 
     <string name="profile_account">Акаунт</string>
     <string name="profile_guest">Ви не увійшли в акаунт</string>
+    <string name="profile_signed_in">Увійшли в акаунт</string>
     <string name="profile_sign_in">Увійти в Google</string>
     <string name="profile_sign_out">Вийти з акаунта</string>
     <string name="profile_sign_out_title">Вийти з акаунта?</string>

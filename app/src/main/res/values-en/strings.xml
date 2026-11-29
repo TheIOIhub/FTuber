@@ -60,6 +60,7 @@
 
     <string name="profile_account">Account</string>
     <string name="profile_guest">You are not signed in</string>
+    <string name="profile_signed_in">Signed in</string>
     <string name="profile_sign_in">Sign in with Google</string>
     <string name="profile_sign_out">Sign out</string>
     <string name="profile_sign_out_title">Sign out?</string>

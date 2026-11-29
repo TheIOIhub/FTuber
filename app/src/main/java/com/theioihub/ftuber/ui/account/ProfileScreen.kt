@@ -105,12 +105,12 @@ internal fun ProfileScreen(
                                 style = MaterialTheme.typography.bodyMedium,
                             )
                             Spacer(Modifier.height(12.dp))
-                            ProfileIdentity(current.account)
+                            ProfileIdentity(current.account, current)
                             Spacer(Modifier.height(12.dp))
                         }
 
                         is AccountState.SignedIn -> {
-                            ProfileIdentity(current.account)
+                            ProfileIdentity(current.account, current)
                             Spacer(Modifier.height(12.dp))
                         }
                     }
@@ -138,7 +138,10 @@ internal fun ProfileScreen(
 }
 
 @Composable
-private fun ProfileIdentity(account: Account) {
+private fun ProfileIdentity(
+    account: Account,
+    state: AccountState,
+) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         val avatarUrl = account.avatarUrl
         if (avatarUrl.isNullOrEmpty()) {
@@ -157,7 +160,15 @@ private fun ProfileIdentity(account: Account) {
         }
         Spacer(Modifier.size(16.dp))
         Column {
-            Text(account.name ?: account.email ?: stringResource(R.string.profile_guest), style = MaterialTheme.typography.titleMedium)
+            Text(
+                profileDisplayName(
+                    state,
+                    account,
+                    stringResource(R.string.profile_signed_in),
+                    stringResource(R.string.profile_guest),
+                ),
+                style = MaterialTheme.typography.titleMedium,
+            )
             account.email?.let {
                 Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
