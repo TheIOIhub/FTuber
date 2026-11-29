@@ -24,6 +24,10 @@ class AccountRepositoryImpl(
     private val stateFlow = MutableStateFlow<AccountState>(AccountState.SignedOut)
     private val loadMutex = Mutex()
     private val refreshMutex = Mutex()
+    private val mutationMutex = Mutex()
+
+    /** Bumped by sign-out and login so an in-flight refresh cannot resurrect stale tokens. */
+    @Volatile private var generation = 0L
     private var tokens: StoredTokens? = null
     private var loaded = false
 
@@ -49,66 +53,90 @@ class AccountRepositoryImpl(
 
     override suspend fun completeLogin(deviceCode: String): Result<Account> {
         ensureLoaded()
+        val generationAtStart = generation
         while (true) {
             when (val poll = api.pollToken(deviceCode)) {
-                is TokenPoll.Pending -> delay(maxOf(1L, poll.intervalSeconds) * 1_000L)
+                is TokenPoll.Pending -> delay(poll.intervalSeconds.coerceAtLeast(0L) * 1_000L)
                 is TokenPoll.Failure -> return Result.failure(poll.error)
-                is TokenPoll.Success -> return Result.success(persistLogin(poll.tokens))
+                is TokenPoll.Success -> {
+                    val account =
+                        api.profile(poll.tokens.accessToken).getOrDefault(Account(null, null, null))
+                    return mutationMutex.withLock {
+                        if (generationAtStart != generation) {
+                            Result.failure(IOException("Account changed during login"))
+                        } else {
+                            generation++
+                            val stored =
+                                StoredTokens(
+                                    accessToken = poll.tokens.accessToken,
+                                    refreshToken = poll.tokens.refreshToken,
+                                    expiresAtMillis =
+                                        clock() + poll.tokens.expiresInSeconds * 1_000L,
+                                    account = account,
+                                )
+                            withContext(ioDispatcher) { store.save(stored, account) }
+                            tokens = stored
+                            stateFlow.value = AccountState.SignedIn(account)
+                            Result.success(account)
+                        }
+                    }
+                }
             }
         }
     }
 
     override suspend fun signOut() {
         ensureLoaded()
-        val current = tokens
-        tokens = null
-        stateFlow.value = AccountState.SignedOut
-        withContext(ioDispatcher) {
-            current?.let { runCatching { api.revoke(it.accessToken) } }
-            store.clear()
+        mutationMutex.withLock {
+            generation++
+            val current = tokens
+            tokens = null
+            stateFlow.value = AccountState.SignedOut
+            withContext(ioDispatcher) {
+                current?.let { runCatching { api.revoke(it.accessToken) } }
+                store.clear()
+            }
         }
     }
 
-    private suspend fun persistLogin(fresh: OAuthTokens): Account {
-        val account = api.profile(fresh.accessToken).getOrDefault(Account(null, null, null))
-        val stored =
-            StoredTokens(
-                accessToken = fresh.accessToken,
-                refreshToken = fresh.refreshToken,
-                expiresAtMillis = clock() + fresh.expiresInSeconds * 1_000L,
-                account = account,
-            )
-        withContext(ioDispatcher) { store.save(stored, account) }
-        tokens = stored
-        stateFlow.value = AccountState.SignedIn(account)
-        return account
-    }
-
     private suspend fun refresh(current: StoredTokens): Result<String> {
+        val generationAtStart = generation
         return api.refresh(current.refreshToken).fold(
             onSuccess = { fresh ->
-                val account = current.account ?: Account(null, null, null)
-                val stored =
-                    StoredTokens(
-                        accessToken = fresh.accessToken,
-                        refreshToken = fresh.refreshToken,
-                        expiresAtMillis = clock() + fresh.expiresInSeconds * 1_000L,
-                        account = account,
-                    )
-                withContext(ioDispatcher) { store.save(stored, account) }
-                tokens = stored
-                stateFlow.value = AccountState.SignedIn(account)
-                Result.success(stored.accessToken)
+                mutationMutex.withLock {
+                    if (generationAtStart != generation) {
+                        Result.failure(IOException("Account changed during refresh"))
+                    } else {
+                        val account = current.account ?: Account(null, null, null)
+                        val stored =
+                            StoredTokens(
+                                accessToken = fresh.accessToken,
+                                refreshToken = fresh.refreshToken,
+                                expiresAtMillis = clock() + fresh.expiresInSeconds * 1_000L,
+                                account = account,
+                            )
+                        withContext(ioDispatcher) { store.save(stored, account) }
+                        tokens = stored
+                        stateFlow.value = AccountState.SignedIn(account)
+                        Result.success(stored.accessToken)
+                    }
+                }
             },
             onFailure = { error ->
-                if (isInvalidGrant(error)) {
-                    withContext(ioDispatcher) { store.clear() }
-                    tokens = null
-                    stateFlow.value = AccountState.SignedOut
-                } else {
-                    current.account?.let { stateFlow.value = AccountState.Expired(it) }
+                mutationMutex.withLock {
+                    if (generationAtStart != generation) {
+                        Result.failure(IOException("Account changed during refresh"))
+                    } else {
+                        if (isInvalidGrant(error)) {
+                            withContext(ioDispatcher) { store.clear() }
+                            tokens = null
+                            stateFlow.value = AccountState.SignedOut
+                        } else {
+                            current.account?.let { stateFlow.value = AccountState.Expired(it) }
+                        }
+                        Result.failure(error)
+                    }
                 }
-                Result.failure(error)
             },
         )
     }

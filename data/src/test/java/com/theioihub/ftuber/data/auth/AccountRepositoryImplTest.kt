@@ -2,6 +2,8 @@ package com.theioihub.ftuber.data.auth
 
 import com.theioihub.ftuber.domain.model.Account
 import com.theioihub.ftuber.domain.model.AccountState
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.first
@@ -134,6 +136,63 @@ class AccountRepositoryImplTest {
             assertEquals(AccountState.SignedOut, repository.state.first())
         }
 
+    /** Round 1/5 Important: a refresh resumed after sign-out must not resurrect the account. */
+    @Test
+    fun signOut_dropsInFlightRefresh() =
+        runTest {
+            val gate = CompletableDeferred<Unit>()
+            val api =
+                FakeOAuthApi(
+                    refreshResult =
+                        Result.success(OAuthTokens("fake-new-access", "fake-new-refresh", 3_600L)),
+                    refreshGate = gate,
+                )
+            val store =
+                InMemoryTokenStore(
+                    StoredTokens("fake-expiring", "fake-refresh", now + 30_000L),
+                    Account("Олена", null, null),
+                )
+            val repository = AccountRepositoryImpl(api, store, clock = { now })
+
+            val refresh = async { repository.accessToken() }
+            api.refreshStarted.await()
+
+            repository.signOut()
+
+            assertNull(store.load())
+            assertEquals(AccountState.SignedOut, repository.state.first())
+
+            gate.complete(Unit)
+
+            assertTrue(refresh.await().isFailure)
+            assertNull(store.load())
+            assertEquals(AccountState.SignedOut, repository.state.first())
+            assertEquals(0, store.saveCalls)
+            assertEquals(1, store.clearCalls)
+        }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun completeLogin_honorsAuthoritativePendingInterval() =
+        runTest {
+            val pollTimes = mutableListOf<Long>()
+            val api =
+                FakeOAuthApi(
+                    polls =
+                        listOf(
+                            TokenPoll.Pending(5L),
+                            TokenPoll.Pending(0L),
+                            TokenPoll.Success(OAuthTokens("fake-access", "fake-refresh", 3_600L)),
+                        ),
+                    onPoll = { pollTimes += testScheduler.currentTime },
+                )
+            val repository = AccountRepositoryImpl(api, InMemoryTokenStore(), clock = { now })
+
+            repository.completeLogin("fake-device-code").getOrThrow()
+
+            assertEquals(listOf(0L, 5_000L, 5_000L), pollTimes)
+        }
+
     @Test
     fun coldStart_emitsStoredAccountOrSignedOut() =
         runTest {
@@ -181,6 +240,8 @@ class AccountRepositoryImplTest {
         private val refreshResult: Result<OAuthTokens> =
             Result.failure(IOException("refresh not configured")),
         private val profileResult: Result<Account> = Result.success(Account(null, null, null)),
+        private val refreshGate: CompletableDeferred<Unit>? = null,
+        private val onPoll: (() -> Unit)? = null,
     ) : YouTubeOAuthApi() {
         private val polls = polls.toMutableList()
         var pollCalls = 0
@@ -189,14 +250,18 @@ class AccountRepositoryImplTest {
             private set
         val revokeCalls = mutableListOf<String>()
         val profileCalls = mutableListOf<String>()
+        val refreshStarted = CompletableDeferred<Unit>()
 
         override suspend fun pollToken(deviceCode: String): TokenPoll {
+            onPoll?.invoke()
             pollCalls++
             return polls.removeAt(0)
         }
 
         override suspend fun refresh(refreshToken: String): Result<OAuthTokens> {
             refreshCalls++
+            refreshStarted.complete(Unit)
+            refreshGate?.await()
             return refreshResult
         }
 
