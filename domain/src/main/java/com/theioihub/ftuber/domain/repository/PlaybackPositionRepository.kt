@@ -7,4 +7,6 @@ interface PlaybackPositionRepository {
         videoId: String,
         positionMs: Long,
     )
+
+    suspend fun clearAll()
 }
