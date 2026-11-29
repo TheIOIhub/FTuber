@@ -149,6 +149,19 @@ class RendererParserTest {
         assertEquals("NEXT_PAGE", RendererParser.parseChannel(json).continuation)
     }
 
+    @Test
+    fun parseChannel_prefersVideosTabOverUnrelatedContinuation() {
+        val json = fixture("channel_competing_continuations.json")
+
+        // The generic token is real and present, but belongs to another shelf.
+        assertEquals("FEATURED_SHELF_TOKEN", RendererParser.extractContinuation(json))
+        val details = RendererParser.parseChannel(json)
+        assertEquals("UC_STEP", details.info.id)
+        assertEquals("Канал", details.info.name)
+        assertEquals(listOf("upload_one"), details.videos.map { it.id })
+        assertEquals("VIDEOS_TAB_TOKEN", details.continuation)
+    }
+
     /** TV browse feeds keep the id in a watch/reel endpoint or `contentId`. */
     @Test
     fun parseAccountFeed_readsObservedRenderers() {

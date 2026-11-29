@@ -172,10 +172,11 @@ object RendererParser {
      * `continuationItemRenderer`, the ANDROID_VR Videos-tab reload token, or a
      * `nextContinuationData` token on a continuation response. The Videos tab is
      * preferred over the other reload tokens (Home/Playlists/About) so load-more
-     * never silently re-fetches the first page.
+     * never silently re-fetches the first page. A generic `continuationItemRenderer`
+     * token is only the final fallback: an unrelated shelf's token must never win
+     * over the uploads token found on the Videos tab.
      */
     private fun channelContinuation(json: JSONObject): String? {
-        extractContinuation(json)?.takeIf { it.isNotBlank() }?.let { return it }
         var videosTab: String? = null
         var nextPage: String? = null
         var firstReload: String? = null
@@ -210,7 +211,10 @@ object RendererParser {
                 }
             }
         }
-        return videosTab ?: nextPage ?: firstReload
+        return videosTab
+            ?: nextPage
+            ?: firstReload
+            ?: extractContinuation(json)?.takeIf { it.isNotBlank() }
     }
 
     fun extractStreams(
