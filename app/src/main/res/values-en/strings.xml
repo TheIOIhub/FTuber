@@ -39,6 +39,14 @@
     <string name="watch_subscribe_unavailable">Subscribe · Unavailable</string>
     <string name="watch_stream_unavailable">Video stream unavailable</string>
 
+    <!-- Channel navigation: English fallback for the Ukrainian defaults. -->
+    <string name="channel_title">Channel</string>
+    <string name="channel_back">Back</string>
+    <string name="channel_uploads">Channel videos</string>
+    <string name="channel_empty">No channel videos available</string>
+    <string name="channel_subscribers_unavailable">Subscriber count unavailable</string>
+    <string name="channel_description_unavailable">No channel description available</string>
+
     <string name="shorts_back">Back</string>
     <string name="shorts_refresh">Refresh</string>
     <string name="shorts_empty">No short videos available</string>

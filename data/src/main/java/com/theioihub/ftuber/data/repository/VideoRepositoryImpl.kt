@@ -3,6 +3,7 @@ package com.theioihub.ftuber.data.repository
 import com.theioihub.ftuber.data.network.AccountUnauthorizedException
 import com.theioihub.ftuber.data.network.InnerTubeClient
 import com.theioihub.ftuber.data.parser.RendererParser
+import com.theioihub.ftuber.domain.model.ChannelDetails
 import com.theioihub.ftuber.domain.model.FeedPage
 import com.theioihub.ftuber.domain.model.HomeCategory
 import com.theioihub.ftuber.domain.model.ShortsPage
@@ -90,6 +91,19 @@ class VideoRepositoryImpl(
     override suspend fun notifications(): Result<List<Video>> =
         result {
             parser.parseNotifications(browseAccountWithRefresh(NOTIFICATIONS_BROWSE_ID))
+        }
+
+    /** Public channel reads use the same unauthenticated browse transport as feeds. */
+    override suspend fun channel(
+        channelId: String,
+        continuation: String?,
+    ): Result<ChannelDetails> =
+        result {
+            val details = parser.parseChannel(client.browse(channelId, continuation))
+            details.copy(
+                info = details.info.copy(id = channelId.ifBlank { details.info.id }),
+                videos = details.videos.distinctBy { it.id },
+            )
         }
 
     /** Resolve the Bearer token first; a failed token must never cause a network call. */

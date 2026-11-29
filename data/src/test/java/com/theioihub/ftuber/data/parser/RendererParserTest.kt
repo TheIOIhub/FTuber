@@ -58,6 +58,97 @@ class RendererParserTest {
         assertEquals("NEXT_PAGE_TOKEN", page.continuation)
     }
 
+    @Test
+    fun parseChannel_readsHeaderAndUploadsAndContinuation() {
+        val details = RendererParser.parseChannel(fixture("channel.json"))
+
+        assertEquals("UC_STEP", details.info.id)
+        assertEquals("Канал «Степ»", details.info.name)
+        assertEquals("12 тисяч підписників", details.info.subscriberCountText)
+        assertEquals("Відео про спорт та природу", details.info.description)
+        assertEquals("https://i.ytimg.test/UC_STEP/avatar.jpg", details.info.avatarUrl)
+        assertEquals(listOf("channel_one", "channel_two"), details.videos.map { it.id })
+        assertEquals("Перше відео каналу", details.videos.first().title)
+        assertEquals("https://i.ytimg.test/channel_one/hqdefault.jpg", details.videos.first().thumbnailUrl)
+        assertEquals("CHANNEL_NEXT", details.continuation)
+    }
+
+    /** ANDROID_VR channel browse uses a c4 header and compact video tiles. */
+    @Test
+    fun parseChannel_readsC4TabbedHeader() {
+        val json =
+            JSONObject(
+                """
+                {
+                  "header": {
+                    "c4TabbedHeaderRenderer": {
+                      "channelId": "UC_C4",
+                      "title": "Канал C4",
+                      "avatar": {"thumbnails": [
+                        {"url": "https://i.ytimg.test/UC_C4/avatar.jpg"}
+                      ]},
+                      "subscriberCountText": {"runs": [{"text": "1,2 тисячі підписників"}]}
+                    }
+                  },
+                  "contents": {
+                    "singleColumnBrowseResultsRenderer": {
+                      "tabs": [{"tabRenderer": {"content": {"sectionListRenderer": {
+                        "contents": [{"itemSectionRenderer": {"contents": [
+                          {"compactVideoRenderer": {
+                            "videoId": "c4_video",
+                            "title": {"simpleText": "Відео C4"},
+                            "authorId": "UC_C4"
+                          }}
+                        ]}}]
+                      }}}}]
+                    }
+                  }
+                }
+                """.trimIndent(),
+            )
+
+        val details = RendererParser.parseChannel(json)
+
+        assertEquals("UC_C4", details.info.id)
+        assertEquals("Канал C4", details.info.name)
+        assertEquals("1,2 тисячі підписників", details.info.subscriberCountText)
+        assertEquals("https://i.ytimg.test/UC_C4/avatar.jpg", details.info.avatarUrl)
+        assertEquals(null, details.info.description)
+        assertEquals(listOf("c4_video"), details.videos.map { it.id })
+    }
+
+    @Test
+    fun parseChannel_prefersVideosTabReloadContinuation() {
+        val json =
+            JSONObject(
+                """
+                {"contents":{"singleColumnBrowseResultsRenderer":{"tabs":[
+                  {"tabRenderer":{"endpoint":{"browseEndpoint":{"params":"other"}},
+                    "content":{"sectionListRenderer":{"continuations":[
+                      {"reloadContinuationData":{"continuation":"HOME_RELOAD"}}]}}}},
+                  {"tabRenderer":{"endpoint":{"browseEndpoint":{"params":"EgZ2aWRlb3PyBgQKAjoA"}},
+                    "content":{"sectionListRenderer":{"continuations":[
+                      {"reloadContinuationData":{"continuation":"VIDEOS_RELOAD"}}]}}}}
+                ]}}}
+                """.trimIndent(),
+            )
+
+        assertEquals("VIDEOS_RELOAD", RendererParser.parseChannel(json).continuation)
+    }
+
+    @Test
+    fun parseChannel_readsNextContinuationFromContinuationPage() {
+        val json =
+            JSONObject(
+                """
+                {"contents":{"sectionListRenderer":{"continuations":[
+                  {"nextContinuationData":{"continuation":"NEXT_PAGE"}}]}}}
+                """.trimIndent(),
+            )
+
+        assertEquals("NEXT_PAGE", RendererParser.parseChannel(json).continuation)
+    }
+
     /** TV browse feeds keep the id in a watch/reel endpoint or `contentId`. */
     @Test
     fun parseAccountFeed_readsObservedRenderers() {

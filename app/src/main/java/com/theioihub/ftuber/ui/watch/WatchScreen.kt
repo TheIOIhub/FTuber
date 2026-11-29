@@ -103,7 +103,7 @@ internal fun WatchScreen(
     videoId: String,
     onBack: () -> Unit,
 ) {
-    WatchScreen(videoId = videoId, onBack = onBack, onRelatedClick = {})
+    WatchScreen(videoId = videoId, onBack = onBack, onRelatedClick = {}, onChannelClick = {})
 }
 
 @Composable
@@ -111,6 +111,7 @@ internal fun WatchScreen(
     videoId: String,
     onBack: () -> Unit,
     onRelatedClick: (String) -> Unit,
+    onChannelClick: (String) -> Unit,
 ) {
     val viewModel: WatchViewModel = hiltViewModel()
     val state by viewModel.state.collectAsState()
@@ -207,6 +208,7 @@ internal fun WatchScreen(
             WatchContent(
                 state = state,
                 onRetry = viewModel::retryStream,
+                onChannelClick = onChannelClick,
             )
         }
     }
@@ -216,6 +218,7 @@ internal fun WatchScreen(
 private fun WatchContent(
     state: UiState<VideoDetails>,
     onRetry: () -> Unit,
+    onChannelClick: (String) -> Unit,
 ) {
     when (state) {
         UiState.Loading -> Unit
@@ -229,12 +232,15 @@ private fun WatchContent(
                 Button(onClick = onRetry) { Text(stringResource(R.string.retry)) }
             }
         }
-        is UiState.Success -> WatchDetails(details = state.data)
+        is UiState.Success -> WatchDetails(details = state.data, onChannelClick = onChannelClick)
     }
 }
 
 @Composable
-private fun WatchDetails(details: VideoDetails) {
+private fun WatchDetails(
+    details: VideoDetails,
+    onChannelClick: (String) -> Unit,
+) {
     val video = details.video
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
         Text(
@@ -253,7 +259,11 @@ private fun WatchDetails(details: VideoDetails) {
         )
 
         Spacer(Modifier.height(14.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier =
+                if (video.channelId.isNotBlank()) Modifier.clickable { onChannelClick(video.channelId) } else Modifier,
+        ) {
             AsyncImage(
                 model = video.channelAvatarUrl,
                 contentDescription = null,

@@ -102,6 +102,48 @@ class VideoRepositoryImplTest {
         }
 
     @Test
+    fun channelRepository_dedupesUploadsAndForwardsContinuation() =
+        runBlocking {
+            val json =
+                JSONObject(
+                    """
+                    {
+                      "contents": {
+                        "sectionListRenderer": {
+                          "contents": [
+                            {"channelHeaderRenderer": {
+                              "title": {"simpleText": "Канал"},
+                              "navigationEndpoint": {"browseEndpoint": {"browseId": "UC_TEST"}}
+                            }},
+                            {"videoRenderer": {"videoId": "dup", "title": {"simpleText": "Перше"}}},
+                            {"videoRenderer": {"videoId": "dup", "title": {"simpleText": "Друге"}}},
+                            {"videoRenderer": {"videoId": "other", "title": {"simpleText": "Інше"}}},
+                            {"continuationItemRenderer": {
+                              "continuationEndpoint": {"continuationCommand": {"token": "CHANNEL_TOKEN"}}
+                            }}
+                          ]
+                        }
+                      }
+                    }
+                    """.trimIndent(),
+                )
+            val client = FakeClient(browseJson = json)
+            val repository = VideoRepositoryImpl(client, FakeAccountRepository())
+
+            val first = repository.channel("UC_TEST").getOrThrow()
+            val next = repository.channel("UC_TEST", first.continuation).getOrThrow()
+
+            assertEquals("UC_TEST", first.info.id)
+            assertEquals("Канал", first.info.name)
+            assertEquals(listOf("dup", "other"), first.videos.map { it.id })
+            assertEquals("Перше", first.videos.first().title)
+            assertEquals("CHANNEL_TOKEN", first.continuation)
+            assertEquals("CHANNEL_TOKEN", next.continuation)
+            assertEquals(listOf("UC_TEST" to null, "UC_TEST" to "CHANNEL_TOKEN"), client.browseCalls)
+            assertTrue(client.searchCalls.isEmpty())
+        }
+
+    @Test
     fun shorts_mapsFixturesToShortsPage() =
         runBlocking {
             val client = FakeClient(browseJson = fixture("shorts.json"))

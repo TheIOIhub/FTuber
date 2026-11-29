@@ -1,0 +1,92 @@
+{
+  "contents": {
+    "twoColumnBrowseResultsRenderer": {
+      "tabs": [
+        {
+          "tabRenderer": {
+            "title": "Головна",
+            "content": {
+              "sectionListRenderer": {
+                "contents": [
+                  {
+                    "itemSectionRenderer": {
+                      "contents": [
+                        {
+                          "channelHeaderRenderer": {
+                            "title": { "simpleText": "Канал «Степ»" },
+                            "subscriberCountText": { "simpleText": "12 тисяч підписників" },
+                            "description": { "simpleText": "Відео про спорт та природу" },
+                            "thumbnail": {
+                              "thumbnails": [
+                                { "url": "https://i.ytimg.test/UC_STEP/avatar.jpg", "width": 68, "height": 68 },
+                                { "url": "https://i.ytimg.test/UC_STEP/avatar_176.jpg", "width": 176, "height": 176 }
+                              ]
+                            },
+                            "navigationEndpoint": {
+                              "browseEndpoint": { "browseId": "UC_STEP" }
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "tabRenderer": {
+            "title": "Відео",
+            "content": {
+              "richGridRenderer": {
+                "contents": [
+                  {
+                    "videoRenderer": {
+                      "videoId": "channel_one",
+                      "title": { "runs": [{ "text": "Перше відео каналу" }] },
+                      "ownerText": { "runs": [{ "text": "Канал «Степ»" }] },
+                      "authorId": "UC_STEP",
+                      "viewCountText": { "simpleText": "2,1 тисячі переглядів" },
+                      "publishedTimeText": { "simpleText": "3 дні тому" },
+                      "lengthText": { "simpleText": "8:12" },
+                      "approxDurationMs": "492000",
+                      "thumbnail": {
+                        "thumbnails": [
+                          { "url": "https://i.ytimg.test/channel_one/hqdefault.jpg", "width": 480, "height": 360 }
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "videoRenderer": {
+                      "videoId": "channel_two",
+                      "title": { "simpleText": "Друге відео каналу" },
+                      "ownerText": { "runs": [{ "text": "Канал «Степ»" }] },
+                      "authorId": "UC_STEP",
+                      "viewCountText": { "simpleText": "540 переглядів" },
+                      "publishedTimeText": { "simpleText": "1 тиждень тому" },
+                      "lengthSeconds": "125",
+                      "thumbnail": {
+                        "thumbnails": [
+                          { "url": "https://i.ytimg.test/channel_two/mqdefault.jpg", "width": 320, "height": 180 }
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "continuationItemRenderer": {
+                      "continuationEndpoint": {
+                        "continuationCommand": { "token": "CHANNEL_NEXT" }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

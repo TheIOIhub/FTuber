@@ -39,6 +39,14 @@
     <string name="watch_subscribe_unavailable">Підписка · Недоступно</string>
     <string name="watch_stream_unavailable">Відеопотік недоступний</string>
 
+    <!-- Channel navigation: Ukrainian default, English fallback in values-en. -->
+    <string name="channel_title">Канал</string>
+    <string name="channel_back">Назад</string>
+    <string name="channel_uploads">Відео каналу</string>
+    <string name="channel_empty">Відео каналу недоступні</string>
+    <string name="channel_subscribers_unavailable">Кількість підписників недоступна</string>
+    <string name="channel_description_unavailable">Опис каналу недоступний</string>
+
     <string name="shorts_back">Назад</string>
     <string name="shorts_refresh">Оновити</string>
     <string name="shorts_empty">Короткі відео недоступні</string>

@@ -1,6 +1,8 @@
 package com.theioihub.ftuber.data.parser
 
 import com.theioihub.ftuber.domain.model.AudioTrack
+import com.theioihub.ftuber.domain.model.ChannelDetails
+import com.theioihub.ftuber.domain.model.ChannelInfo
 import com.theioihub.ftuber.domain.model.FeedPage
 import com.theioihub.ftuber.domain.model.PlaybackSource
 import com.theioihub.ftuber.domain.model.Short
@@ -15,9 +17,19 @@ object RendererParser {
         setOf("videoRenderer", "compactVideoRenderer", "reelItemRenderer", "tileRenderer")
     private val relatedRenderers = feedRenderers + "compactVideoRenderer"
     private val notificationRenderers = setOf("notificationRenderer")
+    private val channelHeaderKeys =
+        setOf(
+            "c4TabbedHeaderRenderer",
+            "channelHeaderRenderer",
+            "channelHeaderViewModel",
+            "channelNameRenderer",
+        )
     private val heightLabel = Regex("""(\d+)[pP]""")
     private const val MIN_SHORT_MILLIS = 1_000L
     private const val MAX_SHORT_MILLIS = 180_000L
+
+    /** ANDROID_VR marks the channel's Videos tab with this browse params prefix. */
+    private const val VIDEOS_TAB_PARAMS = "EgZ2aWRlb3"
 
     fun parseHome(json: JSONObject): FeedPage =
         runCatching {
@@ -30,6 +42,49 @@ object RendererParser {
 
     /** History and subscriptions browse feeds reuse the same tolerant renderer walk. */
     fun parseAccountFeed(json: JSONObject): FeedPage = parseHome(json)
+
+    /**
+     * Public channel browse pages: the header is read from whatever header
+     * renderer the payload carries, uploads use the same tolerant renderer walk,
+     * and a missing field stays null/blank instead of being invented.
+     */
+    fun parseChannel(json: JSONObject): ChannelDetails =
+        runCatching {
+            val header = findFirst(json, channelHeaderKeys) ?: JSONObject()
+            val avatar =
+                thumbnailsFrom(header.optJSONObject("thumbnail"))
+                    .firstOrNull()
+                    .orEmpty()
+                    .ifBlank { avatarFrom(header) }
+                    .ifBlank { avatarFrom(findFirst(json, setOf("channelThumbnailSupportedRenderers")) ?: JSONObject()) }
+            val info =
+                ChannelInfo(
+                    id =
+                        header.optString("channelId")
+                            .ifBlank { header.optString("externalId") }
+                            .ifBlank {
+                                header
+                                    .optJSONObject("navigationEndpoint")
+                                    ?.optJSONObject("browseEndpoint")
+                                    ?.optString("browseId")
+                                    .orEmpty()
+                            }
+                            .ifBlank { channelIdFromNavigation(header) },
+                    name = textFrom(header, "title", "name"),
+                    subscriberCountText =
+                        textFrom(header, "subscriberCountText", "subscriberCount", "subscribersCountText")
+                            .takeIf { it.isNotBlank() },
+                    description =
+                        textFrom(header, "description", "descriptionText", "descriptionBodyText")
+                            .takeIf { it.isNotBlank() },
+                    avatarUrl = avatar.takeIf { it.isNotBlank() },
+                )
+            ChannelDetails(
+                info = info,
+                videos = collectRenderers(json, feedRenderers).mapNotNull { videoFrom(it) },
+                continuation = channelContinuation(json),
+            )
+        }.getOrElse { ChannelDetails(ChannelInfo("", "", null, null, null), emptyList(), null) }
 
     /** Notifications put the video id inline and use message runs as text. */
     fun parseNotifications(json: JSONObject): List<Video> =
@@ -111,6 +166,52 @@ object RendererParser {
             }
             token
         }.getOrNull()
+
+    /**
+     * Channel uploads are paginated three ways in the wild: a standard
+     * `continuationItemRenderer`, the ANDROID_VR Videos-tab reload token, or a
+     * `nextContinuationData` token on a continuation response. The Videos tab is
+     * preferred over the other reload tokens (Home/Playlists/About) so load-more
+     * never silently re-fetches the first page.
+     */
+    private fun channelContinuation(json: JSONObject): String? {
+        extractContinuation(json)?.takeIf { it.isNotBlank() }?.let { return it }
+        var videosTab: String? = null
+        var nextPage: String? = null
+        var firstReload: String? = null
+        visit(json) { key, value ->
+            if (value !is JSONObject) return@visit
+            when (key) {
+                "nextContinuationData" ->
+                    if (nextPage == null) {
+                        nextPage = value.optString("continuation").takeIf { it.isNotBlank() }
+                    }
+                "reloadContinuationData" ->
+                    if (firstReload == null) {
+                        firstReload = value.optString("continuation").takeIf { it.isNotBlank() }
+                    }
+                "tabRenderer" -> {
+                    val params =
+                        value.optJSONObject("endpoint")
+                            ?.optJSONObject("browseEndpoint")
+                            ?.optString("params")
+                            .orEmpty()
+                    if (params.contains(VIDEOS_TAB_PARAMS, ignoreCase = true)) {
+                        val token =
+                            value.optJSONObject("content")
+                                ?.optJSONObject("sectionListRenderer")
+                                ?.optJSONArray("continuations")
+                                ?.optJSONObject(0)
+                                ?.optJSONObject("reloadContinuationData")
+                                ?.optString("continuation")
+                                .orEmpty()
+                        if (token.isNotBlank()) videosTab = token
+                    }
+                }
+            }
+        }
+        return videosTab ?: nextPage ?: firstReload
+    }
 
     fun extractStreams(
         json: JSONObject,
@@ -195,6 +296,18 @@ object RendererParser {
             if (key in keys && value is JSONObject && videoIdFrom(value).isNotBlank()) {
                 found += value
             }
+        }
+        return found
+    }
+
+    /** First object stored under any of [keys], found through the renderer walk. */
+    private fun findFirst(
+        root: JSONObject,
+        keys: Set<String>,
+    ): JSONObject? {
+        var found: JSONObject? = null
+        visit(root) { key, value ->
+            if (found == null && key in keys && value is JSONObject) found = value
         }
         return found
     }

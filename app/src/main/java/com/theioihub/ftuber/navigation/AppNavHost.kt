@@ -42,6 +42,7 @@ import androidx.navigation.navArgument
 import com.theioihub.ftuber.R
 import com.theioihub.ftuber.ui.account.LoginScreen
 import com.theioihub.ftuber.ui.account.ProfileScreen
+import com.theioihub.ftuber.ui.channel.ChannelScreen
 import com.theioihub.ftuber.ui.history.HistoryScreen
 import com.theioihub.ftuber.ui.home.HomeScreen
 import com.theioihub.ftuber.ui.notifications.NotificationsScreen
@@ -57,6 +58,7 @@ import com.theioihub.ftuber.ui.watch.WatchScreen
 private const val ROUTE_HOME = "home"
 private const val ROUTE_SHORTS = "shorts?videoId={videoId}"
 private const val ROUTE_WATCH = "watch/{videoId}"
+private const val ROUTE_CHANNEL = "channel/{channelId}"
 private const val ROUTE_MUSIC = "music"
 private const val ROUTE_SUBSCRIPTIONS = "subscriptions"
 private const val ROUTE_PROFILE = "profile"
@@ -132,6 +134,17 @@ fun AppNavHost() {
                     videoId = entry.arguments?.getString("videoId").orEmpty(),
                     onBack = { navController.popBackStack() },
                     onRelatedClick = { videoId -> navController.navigate("watch/$videoId") },
+                    onChannelClick = { channelId -> navController.navigate("channel/$channelId") },
+                )
+            }
+            composable(
+                route = ROUTE_CHANNEL,
+                arguments = listOf(navArgument("channelId") { type = NavType.StringType }),
+            ) { entry ->
+                ChannelScreen(
+                    channelId = entry.arguments?.getString("channelId").orEmpty(),
+                    onBack = { navController.popBackStack() },
+                    onVideoClick = { videoId -> navController.navigate("watch/$videoId") },
                 )
             }
             composable(ROUTE_MUSIC) {
