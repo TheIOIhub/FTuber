@@ -253,6 +253,10 @@ class WatchViewModelTest {
         ) {
             saved[videoId] = positionMs
         }
+
+        override suspend fun clearAll() {
+            saved.clear()
+        }
     }
 }
 

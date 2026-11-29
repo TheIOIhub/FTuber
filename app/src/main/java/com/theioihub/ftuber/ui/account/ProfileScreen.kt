@@ -51,6 +51,7 @@ internal fun ProfileScreen(
     onSignIn: () -> Unit,
     onHistory: () -> Unit,
     onNotifications: () -> Unit,
+    onSettings: () -> Unit,
 ) {
     val viewModel: ProfileViewModel = hiltViewModel()
     val state by viewModel.state.collectAsState()
@@ -131,6 +132,7 @@ internal fun ProfileScreen(
                 Column(modifier = Modifier.padding(horizontal = 16.dp)) {
                     AccountRow(label = stringResource(R.string.account_history), onClick = onHistory)
                     AccountRow(label = stringResource(R.string.account_notifications), onClick = onNotifications)
+                    AccountRow(label = stringResource(R.string.settings_title), onClick = onSettings)
                 }
             }
         }

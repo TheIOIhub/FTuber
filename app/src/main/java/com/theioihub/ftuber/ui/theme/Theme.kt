@@ -1,11 +1,13 @@
 package com.theioihub.ftuber.ui.theme
 
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import com.theioihub.ftuber.domain.model.ThemeMode
 
 val FTuberDarkColorScheme: ColorScheme =
     darkColorScheme(
@@ -42,13 +44,24 @@ const val FTUBER_DARK_DEFAULT = true
 
 internal fun colorSchemeFor(darkTheme: Boolean): ColorScheme = if (darkTheme) FTuberDarkColorScheme else FTuberLightColorScheme
 
+/** Pure mapping so the three modes can be pinned without a Compose test rule. */
+internal fun darkThemeFor(
+    themeMode: ThemeMode,
+    systemInDarkTheme: Boolean,
+): Boolean =
+    when (themeMode) {
+        ThemeMode.SYSTEM -> systemInDarkTheme
+        ThemeMode.DARK -> true
+        ThemeMode.LIGHT -> false
+    }
+
 @Composable
 @Suppress("FunctionName")
 fun FTuberTheme(
-    darkTheme: Boolean = FTUBER_DARK_DEFAULT,
+    themeMode: ThemeMode = ThemeMode.DARK,
     content: @Composable () -> Unit,
 ) {
-    val colorScheme = colorSchemeFor(darkTheme)
+    val colorScheme = colorSchemeFor(darkThemeFor(themeMode, isSystemInDarkTheme()))
     MaterialTheme(
         colorScheme = colorScheme,
         typography = FTuberTypography,

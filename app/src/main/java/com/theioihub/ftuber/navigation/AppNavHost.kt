@@ -42,6 +42,9 @@ import com.theioihub.ftuber.ui.account.ProfileScreen
 import com.theioihub.ftuber.ui.history.HistoryScreen
 import com.theioihub.ftuber.ui.home.HomeScreen
 import com.theioihub.ftuber.ui.notifications.NotificationsScreen
+import com.theioihub.ftuber.ui.settings.DataSafetyScreen
+import com.theioihub.ftuber.ui.settings.SettingsHomeScreen
+import com.theioihub.ftuber.ui.settings.SettingsSectionScreen
 import com.theioihub.ftuber.ui.shorts.ShortsScreen
 import com.theioihub.ftuber.ui.subscriptions.SubscriptionsScreen
 import com.theioihub.ftuber.ui.theme.FTuberGreen
@@ -56,6 +59,9 @@ private const val ROUTE_PROFILE = "profile"
 private const val ROUTE_HISTORY = "history"
 private const val ROUTE_NOTIFICATIONS = "notifications"
 private const val ROUTE_LOGIN = "login"
+private const val ROUTE_SETTINGS = "settings"
+private const val ROUTE_SETTINGS_SECTION = "settings/{section}"
+private const val ROUTE_DATA_SAFETY = "data_safety"
 
 private val tabRoutes =
     setOf(ROUTE_HOME, ROUTE_SHORTS, ROUTE_MUSIC, ROUTE_SUBSCRIPTIONS, ROUTE_PROFILE)
@@ -134,6 +140,7 @@ fun AppNavHost() {
                     onSignIn = { navController.navigate(ROUTE_LOGIN) },
                     onHistory = { navController.navigate(ROUTE_HISTORY) },
                     onNotifications = { navController.navigate(ROUTE_NOTIFICATIONS) },
+                    onSettings = { navController.navigate(ROUTE_SETTINGS) },
                 )
             }
             composable(ROUTE_HISTORY) {
@@ -152,6 +159,24 @@ fun AppNavHost() {
             }
             composable(ROUTE_LOGIN) {
                 LoginScreen(onBack = { navController.popBackStack() })
+            }
+            composable(ROUTE_SETTINGS) {
+                SettingsHomeScreen(
+                    onSection = { section -> navController.navigate("settings/$section") },
+                    onBack = { navController.popBackStack() },
+                )
+            }
+            composable(
+                route = ROUTE_SETTINGS_SECTION,
+                arguments = listOf(navArgument("section") { type = NavType.StringType }),
+            ) { entry ->
+                SettingsSectionScreen(
+                    section = entry.arguments?.getString("section").orEmpty(),
+                    onBack = { navController.popBackStack() },
+                )
+            }
+            composable(ROUTE_DATA_SAFETY) {
+                DataSafetyScreen(onBack = { navController.popBackStack() })
             }
         }
     }

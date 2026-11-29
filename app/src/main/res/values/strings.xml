@@ -81,4 +81,101 @@
     <string name="sign_in_required_history">Увійдіть в Google, щоб переглядати історію YouTube.</string>
     <string name="sign_in_required_subscriptions">Увійдіть в Google, щоб переглядати підписки.</string>
     <string name="sign_in_required_notifications">Увійдіть в Google, щоб переглядати сповіщення.</string>
+
+    <!-- Step 3 settings: Ukrainian default. -->
+    <string name="settings_title">Налаштування</string>
+    <string name="settings_video_audio">Відео та аудіо</string>
+    <string name="settings_appearance">Зовнішній вигляд</string>
+    <string name="settings_history_cache">Історія та кеш</string>
+    <string name="settings_content">Контент</string>
+    <string name="settings_notifications">Повідомлення</string>
+    <string name="settings_download">Завантажити</string>
+    <string name="settings_back">Назад</string>
+    <string name="settings_data_safety">Заява про безпеку даних</string>
+
+    <string name="settings_default_resolution">Роздільна здатність за замовчуванням</string>
+    <string name="settings_default_resolution_detail">Якість відео за замовчуванням</string>
+    <string name="settings_stream_resolution">Роздільна здатність спливаючого відео</string>
+    <string name="settings_limit_resolution">Обмеження роздільності</string>
+    <string name="settings_show_higher_resolution">Показати вищу роздільність</string>
+    <string name="settings_show_higher_resolution_detail">Лише деякі пристрої можуть відтворювати відео 2K/4K</string>
+    <string name="settings_video_format">Формат відео за замовчуванням</string>
+    <string name="settings_audio_format">Формат аудіо за замовчуванням</string>
+    <string name="settings_preview_thumbnails">Мініатюри в пошуку</string>
+    <string name="settings_behavior_header">Поведінка</string>
+
+    <string name="settings_theme">Тема</string>
+    <string name="settings_theme_system">Системна</string>
+    <string name="settings_theme_dark">Темна</string>
+    <string name="settings_theme_light">Світла</string>
+    <string name="settings_auto">Авто</string>
+    <string name="settings_hold_hint">Показати підказку «Утримуй…»</string>
+    <string name="settings_hold_hint_detail">Підказка під час натискання фону або кнопки у відео</string>
+    <string name="settings_subtitles">Підписи</string>
+    <string name="settings_subtitles_detail">Потрібен перезапуск застосунку, щоб зміни набули чинності</string>
+    <string name="settings_tablet_mode">Режим планшета</string>
+
+    <string name="settings_record_watch_history">Історія переглядів</string>
+    <string name="settings_record_watch_history_detail">Відстежувати переглянуті відео</string>
+    <string name="settings_resume_playback">Відновити відтворення</string>
+    <string name="settings_resume_playback_detail">Відновити останню позицію відтворення</string>
+    <string name="settings_positions_in_lists">Позиції в списках</string>
+    <string name="settings_positions_in_lists_detail">Відображати індикатори позицій у списках</string>
+    <string name="settings_search_history">Історія пошуку</string>
+    <string name="settings_search_history_detail">Зберігати пошукові запити локально</string>
+    <string name="settings_clear_data_header">Очистити дані</string>
+    <string name="settings_clear_cached_metadata">Видалити кеш метаданих</string>
+    <string name="settings_clear_cached_metadata_detail">Видалити всі завантажені дані сторінок</string>
+    <string name="settings_clear_watch_history">Очистити історію переглядів</string>
+    <string name="settings_clear_watch_history_detail">Видалення історії відтворених потоків і позицій</string>
+    <string name="settings_clear_playback_positions">Видалити позиції відтворення</string>
+    <string name="settings_clear_playback_positions_detail">Видалення всіх позицій відтворення</string>
+    <string name="settings_clear_confirm_title">Очистити дані?</string>
+    <string name="settings_clear_confirm_message">Дію застосовано лише до локальних даних на цьому пристрої.</string>
+    <string name="settings_clear_confirm_button">Очистити</string>
+
+    <string name="settings_app_language">Мова додатка</string>
+    <string name="settings_original_audio">Надавати перевагу оригінальній аудіодоріжці</string>
+    <string name="settings_content_language">Мова контента за замовчуванням</string>
+    <string name="settings_content_country">Країна контента за замовчуванням</string>
+    <string name="settings_age_restricted_content">Контент із віковими обмеженнями</string>
+    <string name="settings_age_restricted_content_detail">Показувати контент, який може бути не для дітей</string>
+    <string name="settings_safe_mode">«Безпечний режим»</string>
+    <string name="settings_safe_mode_detail">Приховує потенційно дорослий контент</string>
+    <string name="settings_search_suggestions">Пропозиції пошуку</string>
+    <string name="settings_search_suggestions_detail">Показувати пропозиції під час пошуку</string>
+
+    <string name="settings_new_notifications">Нове повідомлення</string>
+    <string name="settings_popular_videos">Популярні відео</string>
+    <string name="settings_quick_search_bar">Панель швидкого пошуку</string>
+    <string name="settings_notification_actions_hint">Відредагуйте кожну дію сповіщення нижче, натиснувши її. Виберіть до трьох дій.</string>
+    <string name="settings_notification_action_1">Перша кнопка дії</string>
+    <string name="settings_notification_action_1_detail">Перемотати назад • Назад</string>
+    <string name="settings_notification_action_2">Друга кнопка дії</string>
+    <string name="settings_notification_action_2_detail">Відтворити • Призупинити</string>
+    <string name="settings_notification_action_3">Третя кнопка дії</string>
+    <string name="settings_notification_action_3_detail">Перемотати вперед • Далі</string>
+    <string name="settings_notification_action_4">Четверта кнопка дії</string>
+    <string name="settings_notification_action_4_detail">Повторити</string>
+    <string name="settings_notification_action_5">П\'ята кнопка дії</string>
+    <string name="settings_notification_action_5_detail">Закрити</string>
+
+    <string name="settings_download_banner">Завантаження недоступні у цій версії застосунку.</string>
+    <string name="settings_ask_where_to_download">Запитувати, куди завантажити</string>
+    <string name="settings_ask_where_to_download_detail">Запитувати для кожного завантаження</string>
+    <string name="settings_download_picker">Використовувати засіб вибору</string>
+    <string name="settings_download_picker_detail">Підтримується починаючи з Android 10</string>
+    <string name="settings_download_video_format">Формат завантаженого відео</string>
+    <string name="settings_download_video_folder">Папка для завантаження відео</string>
+    <string name="settings_download_video_folder_detail">Локальна папка на пристрої</string>
+    <string name="settings_download_audio_folder">Папка для завантаження аудіо</string>
+    <string name="settings_download_audio_folder_detail">Локальна папка на пристрої</string>
+    <string name="settings_download_filename_symbols">Символи в іменах файлів</string>
+    <string name="settings_download_filename_symbols_detail">Дозволені спеціальні символи</string>
+    <string name="settings_download_replacement_symbol">Символ заміни</string>
+    <string name="settings_download_replacement_symbol_detail">Заміна недійсних символів</string>
+
+    <string name="data_safety_storage">Налаштування, локальна історія та позиції відтворення зберігаються лише на цьому пристрої.</string>
+    <string name="data_safety_token">Токен доступу зберігається у захищеному сховищі пристрою. Екран налаштувань не показує ім\'я акаунта, адресу пошти, коди чи токени.</string>
+    <string name="data_safety_remote">Дані читаються безпосередньо з YouTube. Застосунок не надсилає їх третім сторонам.</string>
 </resources>

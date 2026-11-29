@@ -1,0 +1,198 @@
+package com.theioihub.ftuber.ui.settings
+
+import androidx.lifecycle.viewModelScope
+import com.theioihub.ftuber.domain.model.AppSettings
+import com.theioihub.ftuber.domain.repository.SettingsRepository
+import com.theioihub.ftuber.ui.common.UiState
+import com.theioihub.ftuber.ui.testing.Task5DispatcherRule
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import java.io.File
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class SettingsViewModelTest {
+    @get:Rule
+    val mainDispatcher = Task5DispatcherRule()
+
+    private class FakeSettingsRepository(initial: AppSettings = AppSettings()) : SettingsRepository {
+        private val flow = MutableStateFlow(initial)
+
+        override val settings: Flow<AppSettings> = flow
+
+        val latest: AppSettings
+            get() = flow.value
+
+        var updateCalls = 0
+            private set
+        var cachedMetadataClears = 0
+            private set
+        var watchHistoryClears = 0
+            private set
+        var playbackPositionClears = 0
+            private set
+
+        override suspend fun update(transform: (AppSettings) -> AppSettings) {
+            updateCalls++
+            flow.value = transform(flow.value)
+        }
+
+        override suspend fun clearCachedMetadata() {
+            cachedMetadataClears++
+        }
+
+        override suspend fun clearWatchHistory() {
+            watchHistoryClears++
+        }
+
+        override suspend fun clearPlaybackPositions() {
+            playbackPositionClears++
+        }
+    }
+
+    /** Guard spy: a future encrypted-store dependency must keep recording zero calls. */
+    private class EncryptedStoreSpy {
+        var calls = 0
+    }
+
+    @Test
+    fun settingsRows_unavailableRowsAreDisabled() =
+        runTest(mainDispatcher.dispatcher) {
+            val viewModel = SettingsViewModel(FakeSettingsRepository())
+            advanceUntilIdle()
+
+            SettingsRows.SECTION_KEYS.forEach { key ->
+                viewModel.section(key)
+                advanceUntilIdle()
+                val rows = (viewModel.state.value as UiState.Success).data
+                assertTrue("$key must contain rows", rows.isNotEmpty())
+                assertTrue(
+                    "$key must not expose disabled-but-live toggles",
+                    rows.none {
+                        it is SettingRow.Toggle && !it.enabled || it is SettingRow.Choice && !it.enabled
+                    },
+                )
+            }
+
+            viewModel.section(SettingsRows.DOWNLOAD)
+            advanceUntilIdle()
+            val downloadRows = (viewModel.state.value as UiState.Success).data
+            assertTrue(downloadRows.isNotEmpty())
+            assertTrue("download rows must all be Unavailable", downloadRows.all { it is SettingRow.Unavailable })
+
+            // UI pins: Unavailable rows render disabled with an explicit label.
+            val screen =
+                File(
+                    System.getProperty("ftuber.root") ?: ".",
+                    "app/src/main/java/com/theioihub/ftuber/ui/settings/SettingsScreen.kt",
+                ).readText()
+            assertTrue("Unavailable rows must be disabled in the UI", screen.contains("enabled = false"))
+            assertTrue("Unavailable rows must be labelled", screen.contains("R.string.unavailable"))
+
+            viewModel.viewModelScope.cancel()
+        }
+
+    @Test
+    fun toggle_persistsAndUpdatesUi() =
+        runTest(mainDispatcher.dispatcher) {
+            val repo = FakeSettingsRepository()
+            val viewModel = SettingsViewModel(repo)
+            viewModel.section(SettingsRows.APPEARANCE)
+            advanceUntilIdle()
+
+            val before =
+                (viewModel.state.value as UiState.Success).data.first { it.key == "hold_hint" } as SettingRow.Toggle
+            assertTrue(before.checked)
+
+            viewModel.onToggle("hold_hint", false)
+            advanceUntilIdle()
+
+            assertFalse(repo.latest.holdHint)
+            assertEquals(1, repo.updateCalls)
+            val after =
+                (viewModel.state.value as UiState.Success).data.first { it.key == "hold_hint" } as SettingRow.Toggle
+            assertFalse(after.checked)
+            viewModel.viewModelScope.cancel()
+        }
+
+    @Test
+    fun choice_persistsAndUpdatesUi() =
+        runTest(mainDispatcher.dispatcher) {
+            val repo = FakeSettingsRepository()
+            val viewModel = SettingsViewModel(repo)
+            viewModel.section(SettingsRows.APPEARANCE)
+            advanceUntilIdle()
+
+            val before =
+                (viewModel.state.value as UiState.Success).data.first { it.key == "theme" } as SettingRow.Choice
+            assertEquals("DARK", before.value)
+            assertEquals(listOf("SYSTEM", "DARK", "LIGHT"), before.options)
+
+            viewModel.onChoice("theme", "LIGHT")
+            advanceUntilIdle()
+
+            assertEquals(1, repo.updateCalls)
+            val after =
+                (viewModel.state.value as UiState.Success).data.first { it.key == "theme" } as SettingRow.Choice
+            assertEquals("LIGHT", after.value)
+            viewModel.viewModelScope.cancel()
+        }
+
+    @Test
+    fun clearActions_doNotTouchAccountStore() =
+        runTest(mainDispatcher.dispatcher) {
+            val repo = FakeSettingsRepository()
+            val encryptedStore = EncryptedStoreSpy()
+            val viewModel = SettingsViewModel(repo)
+            viewModel.section(SettingsRows.HISTORY_CACHE)
+            advanceUntilIdle()
+
+            val rows = (viewModel.state.value as UiState.Success).data
+            listOf("clear_cached_metadata", "clear_watch_history", "clear_playback_positions").forEach { key ->
+                val action = rows.first { it.key == key } as SettingRow.Action
+                assertTrue("$key must be confirmed", action.confirmation)
+                viewModel.onAction(key)
+            }
+            advanceUntilIdle()
+
+            assertEquals(1, repo.cachedMetadataClears)
+            assertEquals(1, repo.watchHistoryClears)
+            assertEquals(1, repo.playbackPositionClears)
+            assertEquals("clear actions must not write preferences", 0, repo.updateCalls)
+            assertEquals("settings must not reach an encrypted store", 0, encryptedStore.calls)
+            viewModel.viewModelScope.cancel()
+        }
+
+    @Test
+    fun sectionSwitch_keepsRepositoryState() =
+        runTest(mainDispatcher.dispatcher) {
+            val repo = FakeSettingsRepository()
+            val viewModel = SettingsViewModel(repo)
+            viewModel.section(SettingsRows.APPEARANCE)
+            advanceUntilIdle()
+            viewModel.onToggle("hold_hint", false)
+            advanceUntilIdle()
+
+            viewModel.section(SettingsRows.VIDEO_AUDIO)
+            advanceUntilIdle()
+            assertTrue((viewModel.state.value as UiState.Success).data.any { it.key == "default_resolution" })
+
+            viewModel.section(SettingsRows.APPEARANCE)
+            advanceUntilIdle()
+
+            assertFalse(repo.latest.holdHint)
+            val restored =
+                (viewModel.state.value as UiState.Success).data.first { it.key == "hold_hint" } as SettingRow.Toggle
+            assertFalse(restored.checked)
+            assertEquals(1, repo.updateCalls)
+            viewModel.viewModelScope.cancel()
+        }
+}

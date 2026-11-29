@@ -339,6 +339,10 @@ class HomeViewModelTest {
             } else {
                 cacheDao.entries.map { it[key] }
             }
+
+        override suspend fun clearAll() {
+            videos.value = emptyList()
+        }
     }
 
     private class FakeFeedCacheDao : FeedCacheDao {
@@ -348,6 +352,10 @@ class HomeViewModelTest {
 
         override suspend fun upsert(entry: FeedCacheEntity) {
             entries.value = entries.value + (entry.key to entry)
+        }
+
+        override suspend fun clearAll() {
+            entries.value = emptyMap()
         }
     }
 }
