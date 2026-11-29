@@ -65,6 +65,11 @@ internal fun DataSafetyScreen(onBack: () -> Unit) {
                 text = stringResource(R.string.data_safety_remote),
                 style = MaterialTheme.typography.bodyMedium,
             )
+            Spacer(Modifier.height(16.dp))
+            Text(
+                text = stringResource(R.string.data_safety_read_only),
+                style = MaterialTheme.typography.bodyMedium,
+            )
         }
     }
 }

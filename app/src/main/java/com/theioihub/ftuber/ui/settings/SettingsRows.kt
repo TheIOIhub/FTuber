@@ -7,17 +7,18 @@ import com.theioihub.ftuber.domain.model.ThemeMode
 /** One rendered preference. Unavailable rows are a distinct type, never a live-looking toggle. */
 sealed interface SettingRow {
     val key: String
+    val title: String
 
     data class Toggle(
         override val key: String,
-        val title: String,
+        override val title: String,
         val checked: Boolean,
         val enabled: Boolean = true,
     ) : SettingRow
 
     data class Choice(
         override val key: String,
-        val title: String,
+        override val title: String,
         val value: String,
         val options: List<String>,
         val enabled: Boolean = true,
@@ -25,15 +26,26 @@ sealed interface SettingRow {
 
     data class Action(
         override val key: String,
-        val title: String,
+        override val title: String,
         val confirmation: Boolean = false,
+        val enabled: Boolean = true,
     ) : SettingRow
 
     data class Unavailable(
         override val key: String,
-        val title: String,
+        override val title: String,
     ) : SettingRow
 }
+
+/** Explicit availability flag for every row, including the always-disabled [SettingRow.Unavailable]. */
+val SettingRow.isEnabled: Boolean
+    get() =
+        when (this) {
+            is SettingRow.Toggle -> enabled
+            is SettingRow.Choice -> enabled
+            is SettingRow.Action -> enabled
+            is SettingRow.Unavailable -> false
+        }
 
 /**
  * Pure catalog of the six sections. A row is real only when it persists a value
@@ -306,4 +318,42 @@ object SettingsRows {
     private fun action(key: String): SettingRow.Action = SettingRow.Action(key, label(key), confirmation = true)
 
     private fun unavailable(key: String): SettingRow.Unavailable = SettingRow.Unavailable(key, label(key))
+}
+
+/**
+ * Pure catalog of the Profile utility rows. Only the Android share sheet and
+ * the local data-safety screen are real; every other row is explicitly
+ * unavailable so no fake store, contact address or update check is implied.
+ */
+object ProfileRows {
+    const val SHARE = "profile_share"
+    const val DATA_SAFETY = "profile_data_safety"
+    const val RATE_US = "profile_rate_us"
+    const val SUBSCRIBE = "profile_subscribe"
+    const val CONTACT = "profile_contact"
+    const val CHECK_UPDATES = "profile_check_updates"
+
+    fun rows(): List<SettingRow> =
+        listOf(
+            SettingRow.Action(SHARE, "Поділитися"),
+            SettingRow.Action(DATA_SAFETY, "Заява про безпеку даних"),
+            SettingRow.Unavailable(RATE_US, "Оцініть нас"),
+            SettingRow.Unavailable(SUBSCRIBE, "Підпишіться на нас"),
+            SettingRow.Unavailable(CONTACT, "Зв'язатися з розробником"),
+            SettingRow.Unavailable(CHECK_UPDATES, "Перевірити оновлення"),
+        )
+
+    fun titleRes(key: String): Int? =
+        when (key) {
+            SHARE -> R.string.profile_share
+            DATA_SAFETY -> R.string.settings_data_safety
+            RATE_US -> R.string.profile_rate_us
+            SUBSCRIBE -> R.string.profile_subscribe
+            CONTACT -> R.string.profile_contact
+            CHECK_UPDATES -> R.string.profile_check_updates
+            else -> null
+        }
+
+    /** Pass-through keeps the share payload pinned to the app name: no URL, email or account data. */
+    fun shareText(appName: String): String = appName
 }

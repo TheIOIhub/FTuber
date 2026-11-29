@@ -149,6 +149,7 @@ fun AppNavHost() {
                     onHistory = { navController.navigate(ROUTE_HISTORY) },
                     onNotifications = { navController.navigate(ROUTE_NOTIFICATIONS) },
                     onSettings = { navController.navigate(ROUTE_SETTINGS) },
+                    onDataSafety = { navController.navigate(ROUTE_DATA_SAFETY) },
                 )
             }
             composable(ROUTE_HISTORY) {

@@ -67,6 +67,11 @@
     <string name="profile_sign_out_message">Токен доступу буде видалено з пристрою.</string>
     <string name="profile_sign_out_confirm">Вийти</string>
     <string name="profile_expired">Сеанс закінчився. Увійдіть знову.</string>
+    <string name="profile_share">Поділитися</string>
+    <string name="profile_rate_us">Оцініть нас</string>
+    <string name="profile_subscribe">Підпишіться на нас</string>
+    <string name="profile_contact">Зв\'язатися з розробником</string>
+    <string name="profile_check_updates">Перевірити оновлення</string>
 
     <string name="history_title">Історія</string>
     <string name="history_youtube_subtitle">Історія YouTube</string>
@@ -183,6 +188,7 @@
     <string name="settings_download_replacement_symbol_detail">Заміна недійсних символів</string>
 
     <string name="data_safety_storage">Налаштування, локальна історія та позиції відтворення зберігаються лише на цьому пристрої.</string>
-    <string name="data_safety_token">Токен доступу зберігається у захищеному сховищі пристрою. Екран налаштувань не показує ім\'я акаунта, адресу пошти, коди чи токени.</string>
+    <string name="data_safety_token">Токен доступу зберігається у зашифрованому сховищі пристрою. Налаштування не показують ім\'я акаунта, адресу пошти, коди чи токени.</string>
     <string name="data_safety_remote">Дані читаються безпосередньо з YouTube. Застосунок не надсилає їх третім сторонам.</string>
+    <string name="data_safety_read_only">Доступ до даних акаунта лише для читання: застосунок не змінює й не видаляє дані на сервері.</string>
 </resources>
