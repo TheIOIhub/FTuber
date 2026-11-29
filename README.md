@@ -4,6 +4,20 @@ FTuber — власний Android-застосунок для комфортно
 Інтерфейс українською, власний плеер із жестами, налаштування якості й зручна навігація.
 Увесь код і ресурси створені з нуля.
 
+## Скріншоти
+
+<table>
+  <tr>
+    <td align="center"><img src="screenshots/01-home.png" width="200" alt="Головна стрічка"><br><b>Головна</b></td>
+    <td align="center"><img src="screenshots/02-watch.png" width="200" alt="Сторінка відео"><br><b>Відео</b></td>
+    <td align="center"><img src="screenshots/04-shorts.png" width="200" alt="Shorts"><br><b>Shorts</b></td>
+  </tr>
+  <tr>
+    <td align="center" colspan="2"><img src="screenshots/03-fullscreen-landscape.png" width="400" alt="Повний екран у горизонтальному режимі"><br><b>Повний екран</b></td>
+    <td align="center"><img src="screenshots/05-settings.png" width="200" alt="Налаштування"><br><b>Налаштування</b></td>
+  </tr>
+</table>
+
 ## Середовище збірки
 
 - JDK 17
