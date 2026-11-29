@@ -41,6 +41,7 @@ import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.MergingMediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.ui.PlayerView
+import com.theioihub.ftuber.domain.model.AppSettings
 import com.theioihub.ftuber.domain.model.PlaybackSource
 import kotlinx.coroutines.delay
 import okhttp3.OkHttpClient
@@ -155,6 +156,8 @@ fun VideoPlayer(
     onQualitySelected: (Int?) -> Unit,
     onError: (Throwable) -> Unit,
     maxHeight: Int? = null,
+    settings: AppSettings = AppSettings(),
+    onSetting: (String, Any) -> Unit = { _, _ -> Unit },
 ) {
     val context = LocalContext.current
     val exoPlayer = remember { createExoPlayer(context.applicationContext, maxHeight) }
@@ -174,6 +177,7 @@ fun VideoPlayer(
     var resumeAtMs by remember(source) { mutableLongStateOf(startPositionMs) }
     var showTrackSelector by remember(source) { mutableStateOf(false) }
     var showQualitySelector by remember(source) { mutableStateOf(false) }
+    var showSettingsSheet by remember(source) { mutableStateOf(false) }
     var controlsVisible by remember { mutableStateOf(true) }
     var interactionTick by remember { mutableIntStateOf(0) }
     var isPlaying by remember { mutableStateOf(false) }
@@ -298,6 +302,10 @@ fun VideoPlayer(
                     showQualitySelector = true
                     interactionTick += 1
                 },
+                onOpenSettings = {
+                    showSettingsSheet = true
+                    interactionTick += 1
+                },
             )
         }
 
@@ -331,6 +339,24 @@ fun VideoPlayer(
                     },
                 )
             }
+        }
+
+        if (showSettingsSheet) {
+            PlayerSettingsSheet(
+                settings = settings,
+                onSetting = onSetting,
+                onAudioTracks = {
+                    showSettingsSheet = false
+                    showTrackSelector = true
+                    interactionTick += 1
+                },
+                onQuality = {
+                    showSettingsSheet = false
+                    showQualitySelector = true
+                    interactionTick += 1
+                },
+                onDismiss = { showSettingsSheet = false },
+            )
         }
     }
 }

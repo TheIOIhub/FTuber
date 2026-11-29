@@ -2,9 +2,12 @@ package com.theioihub.ftuber.ui.watch
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.theioihub.ftuber.domain.model.AppSettings
 import com.theioihub.ftuber.domain.model.VideoDetails
 import com.theioihub.ftuber.domain.repository.PlaybackPositionRepository
+import com.theioihub.ftuber.domain.repository.SettingsRepository
 import com.theioihub.ftuber.domain.repository.VideoRepository
+import com.theioihub.ftuber.player.PlayerSettingsRows
 import com.theioihub.ftuber.ui.common.UiState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -24,9 +27,19 @@ class WatchViewModel
     constructor(
         private val repo: VideoRepository,
         private val positions: PlaybackPositionRepository,
+        private val settingsRepository: SettingsRepository,
     ) : ViewModel() {
         private val _state = MutableStateFlow<UiState<VideoDetails>>(UiState.Loading)
         val state: StateFlow<UiState<VideoDetails>> = _state.asStateFlow()
+
+        private val _playerSettings = MutableStateFlow(AppSettings())
+        val playerSettings: StateFlow<AppSettings> = _playerSettings.asStateFlow()
+
+        init {
+            viewModelScope.launch {
+                settingsRepository.settings.collect { settings -> _playerSettings.value = settings }
+            }
+        }
 
         /** `null` until the stored position has been read for the current video. */
         private val _startPositionMs = MutableStateFlow<Long?>(null)
@@ -66,6 +79,20 @@ class WatchViewModel
         /** A failed media URL (HTTP 403, expired signature) becomes the same retryable error state. */
         fun onPlaybackError(error: Throwable) {
             _state.value = UiState.Error(error)
+        }
+
+        /**
+         * Player sheet callback. Only the catalog's global ids reach the repository;
+         * repeat, screen mode and gesture toggles remain local to the video/player.
+         */
+        fun onPlayerSetting(
+            id: String,
+            value: Any?,
+        ) {
+            if (id !in PlayerSettingsRows.globalIds) return
+            viewModelScope.launch {
+                settingsRepository.update { current -> PlayerSettingsRows.applyGlobalSetting(current, id, value) }
+            }
         }
 
         /**

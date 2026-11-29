@@ -15,6 +15,34 @@
     <string name="player_fullscreen">Повний екран</string>
     <string name="player_unknown_track">Невідома доріжка</string>
 
+    <!-- Player settings sheet: Ukrainian first, English fallback in values-en. -->
+    <string name="player_settings_open">Налаштування плеєра</string>
+    <string name="player_settings_unknown">Невідомо</string>
+    <string name="player_settings_unavailable">Недоступно</string>
+    <string name="player_settings_on">Увімкнено</string>
+    <string name="player_settings_off">Вимкнено</string>
+    <string name="player_settings_group_playback">Відтворення</string>
+    <string name="player_settings_group_image">Зображення</string>
+    <string name="player_settings_group_other">Інше</string>
+    <string name="player_settings_quality">Якість</string>
+    <string name="player_settings_audio_track">Аудіодоріжка</string>
+    <string name="player_settings_repeat">Повторювати</string>
+    <string name="player_settings_screen_mode">Режим екрана</string>
+    <string name="player_settings_screen_fit">Вмістити</string>
+    <string name="player_settings_screen_fill">Заповнити</string>
+    <string name="player_settings_screen_zoom">Масштаб</string>
+    <string name="player_settings_brightness_gesture">Жест яскравості</string>
+    <string name="player_settings_volume_gesture">Жест гучності</string>
+    <string name="player_settings_lock_screen">Блокування екрана</string>
+    <string name="player_settings_speed">Швидкість</string>
+    <string name="player_settings_timer">Таймер сну</string>
+    <string name="player_settings_sound">Звук</string>
+    <string name="player_settings_original_audio">Оригінальна аудіодоріжка</string>
+    <string name="player_settings_content_language">Мова контента</string>
+    <string name="player_settings_cast">Трансляція</string>
+    <string name="player_settings_browser">Переглядач</string>
+    <string name="player_settings_subtitles">Субтитри</string>
+
     <!-- Same order as player_language_codes; consumed by Formatters.audioTrackLabel. -->
     <string-array name="player_language_codes">
         <item>uk</item>

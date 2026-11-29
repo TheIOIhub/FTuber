@@ -128,6 +128,7 @@ internal fun WatchScreen(
     val viewModel: WatchViewModel = hiltViewModel()
     val state by viewModel.state.collectAsState()
     val startPositionMs by viewModel.startPositionMs.collectAsState()
+    val playerSettings by viewModel.playerSettings.collectAsState()
     val context = LocalContext.current
     val settings =
         remember(context) {
@@ -177,12 +178,15 @@ internal fun WatchScreen(
                         onQualitySelected = { cap ->
                             maxHeight = cap
                             viewModel.setQuality(cap)
+                            viewModel.onPlayerSetting("max_height", cap)
                         },
                         onError = { error ->
                             isFullscreen = false
                             viewModel.onPlaybackError(error)
                         },
                         maxHeight = maxHeight,
+                        settings = playerSettings,
+                        onSetting = viewModel::onPlayerSetting,
                     )
                 } else {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

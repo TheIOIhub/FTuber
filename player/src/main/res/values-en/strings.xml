@@ -15,6 +15,34 @@
     <string name="player_fullscreen">Full screen</string>
     <string name="player_unknown_track">Unknown track</string>
 
+    <!-- Player settings sheet. -->
+    <string name="player_settings_open">Player settings</string>
+    <string name="player_settings_unknown">Unknown</string>
+    <string name="player_settings_unavailable">Unavailable</string>
+    <string name="player_settings_on">On</string>
+    <string name="player_settings_off">Off</string>
+    <string name="player_settings_group_playback">Playback</string>
+    <string name="player_settings_group_image">Image</string>
+    <string name="player_settings_group_other">Other</string>
+    <string name="player_settings_quality">Quality</string>
+    <string name="player_settings_audio_track">Audio track</string>
+    <string name="player_settings_repeat">Repeat</string>
+    <string name="player_settings_screen_mode">Screen mode</string>
+    <string name="player_settings_screen_fit">Fit</string>
+    <string name="player_settings_screen_fill">Fill</string>
+    <string name="player_settings_screen_zoom">Zoom</string>
+    <string name="player_settings_brightness_gesture">Brightness gesture</string>
+    <string name="player_settings_volume_gesture">Volume gesture</string>
+    <string name="player_settings_lock_screen">Screen lock</string>
+    <string name="player_settings_speed">Speed</string>
+    <string name="player_settings_timer">Sleep timer</string>
+    <string name="player_settings_sound">Sound</string>
+    <string name="player_settings_original_audio">Original audio track</string>
+    <string name="player_settings_content_language">Content language</string>
+    <string name="player_settings_cast">Cast</string>
+    <string name="player_settings_browser">Browser</string>
+    <string name="player_settings_subtitles">Subtitles</string>
+
     <string-array name="player_language_codes">
         <item>uk</item>
         <item>en</item>

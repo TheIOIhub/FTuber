@@ -1,6 +1,7 @@
 package com.theioihub.ftuber.ui.watch
 
 import androidx.lifecycle.viewModelScope
+import com.theioihub.ftuber.domain.model.AppSettings
 import com.theioihub.ftuber.domain.model.FeedPage
 import com.theioihub.ftuber.domain.model.HomeCategory
 import com.theioihub.ftuber.domain.model.PlaybackSource
@@ -8,11 +9,14 @@ import com.theioihub.ftuber.domain.model.ShortsPage
 import com.theioihub.ftuber.domain.model.Video
 import com.theioihub.ftuber.domain.model.VideoDetails
 import com.theioihub.ftuber.domain.repository.PlaybackPositionRepository
+import com.theioihub.ftuber.domain.repository.SettingsRepository
 import com.theioihub.ftuber.domain.repository.VideoRepository
 import com.theioihub.ftuber.ui.common.UiState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -37,7 +41,7 @@ class WatchViewModelTest {
         runTest(mainDispatcher.dispatcher) {
             val details = details()
             val repo = FakeVideoRepository(responses = mutableListOf({ _, _ -> Result.success(details) }))
-            val viewModel = WatchViewModel(repo, FakePositions())
+            val viewModel = WatchViewModel(repo, FakePositions(), FakeSettingsRepository())
 
             viewModel.load("vid-1")
             advanceUntilIdle()
@@ -56,6 +60,7 @@ class WatchViewModelTest {
                 WatchViewModel(
                     FakeVideoRepository(responses = mutableListOf({ _, _ -> Result.success(details()) })),
                     positions,
+                    FakeSettingsRepository(),
                 )
             viewModel.load("vid-1")
             advanceUntilIdle()
@@ -79,7 +84,7 @@ class WatchViewModelTest {
                             { _, _ -> Result.success(details) },
                         ),
                 )
-            val viewModel = WatchViewModel(repo, FakePositions())
+            val viewModel = WatchViewModel(repo, FakePositions(), FakeSettingsRepository())
 
             viewModel.load("vid-1")
             advanceUntilIdle()
@@ -106,7 +111,7 @@ class WatchViewModelTest {
                             { _, _ -> Result.success(details) },
                         ),
                 )
-            val viewModel = WatchViewModel(repo, positions)
+            val viewModel = WatchViewModel(repo, positions, FakeSettingsRepository())
 
             viewModel.load("vid-1", 1080)
             advanceUntilIdle()
@@ -134,6 +139,7 @@ class WatchViewModelTest {
                 WatchViewModel(
                     FakeVideoRepository(responses = mutableListOf({ _, _ -> Result.success(details()) })),
                     positions,
+                    FakeSettingsRepository(),
                 )
 
             viewModel.load("vid-1")
@@ -149,7 +155,7 @@ class WatchViewModelTest {
             val details = details()
             val positions = FakePositions(initial = mapOf("vid-1" to 42_000L))
             val repo = FakeVideoRepository(responses = mutableListOf({ _, _ -> Result.success(details) }))
-            val viewModel = WatchViewModel(repo, positions)
+            val viewModel = WatchViewModel(repo, positions, FakeSettingsRepository())
 
             viewModel.load("vid-1")
             advanceUntilIdle()
@@ -166,6 +172,48 @@ class WatchViewModelTest {
 
             assertEquals(listOf("vid-1" to null, "vid-1" to 720, "vid-1" to null), repo.calls)
             assertEquals(42_000L, viewModel.startPositionMs.value)
+            viewModel.viewModelScope.cancel()
+        }
+
+    @Test
+    fun globalPlayerSettings_persistViaSettingsRepository() =
+        runTest(mainDispatcher.dispatcher) {
+            val settings = FakeSettingsRepository()
+            val viewModel =
+                WatchViewModel(
+                    FakeVideoRepository(responses = mutableListOf({ _, _ -> Result.success(details()) })),
+                    FakePositions(),
+                    settings,
+                )
+
+            viewModel.onPlayerSetting("original_audio", true)
+            viewModel.onPlayerSetting("max_height", 720)
+            advanceUntilIdle()
+
+            assertTrue(settings.latest.preferredOriginalAudio)
+            assertEquals(720, settings.latest.maxHeight)
+            assertEquals(2, settings.updateCalls)
+            viewModel.viewModelScope.cancel()
+        }
+
+    @Test
+    fun perVideoPlayerSettings_doNotPersist() =
+        runTest(mainDispatcher.dispatcher) {
+            val settings = FakeSettingsRepository()
+            val viewModel =
+                WatchViewModel(
+                    FakeVideoRepository(responses = mutableListOf({ _, _ -> Result.success(details()) })),
+                    FakePositions(),
+                    settings,
+                )
+
+            viewModel.onPlayerSetting("repeat", true)
+            viewModel.onPlayerSetting("screen_mode", "fill")
+            viewModel.onPlayerSetting("brightness_gesture", false)
+            advanceUntilIdle()
+
+            assertEquals(0, settings.updateCalls)
+            assertEquals(AppSettings(), settings.latest)
             viewModel.viewModelScope.cancel()
         }
 
@@ -188,6 +236,29 @@ class WatchViewModelTest {
             streams = listOf(PlaybackSource.Progressive("https://example.test/v.mp4", "video/mp4", 720)),
             related = emptyList(),
         )
+
+    private class FakeSettingsRepository(initial: AppSettings = AppSettings()) : SettingsRepository {
+        private val flow = MutableStateFlow(initial)
+
+        override val settings: Flow<AppSettings> = flow
+
+        val latest: AppSettings
+            get() = flow.value
+
+        var updateCalls = 0
+            private set
+
+        override suspend fun update(transform: (AppSettings) -> AppSettings) {
+            updateCalls++
+            flow.value = transform(flow.value)
+        }
+
+        override suspend fun clearCachedMetadata() = Unit
+
+        override suspend fun clearWatchHistory() = Unit
+
+        override suspend fun clearPlaybackPositions() = Unit
+    }
 
     private class FakeVideoRepository(
         private val responses: MutableList<(String, Int?) -> Result<VideoDetails>> =

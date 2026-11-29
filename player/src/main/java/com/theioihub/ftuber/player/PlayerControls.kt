@@ -16,6 +16,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Audiotrack
 import androidx.compose.material.icons.filled.HighQuality
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.RadioButton
@@ -34,7 +35,7 @@ import androidx.compose.ui.unit.sp
 import com.theioihub.ftuber.domain.model.AudioTrack
 import com.theioihub.ftuber.domain.util.Formatters
 
-private val AccentGreen = Color(0xFF35D07F)
+internal val AccentGreen = Color(0xFF35D07F)
 private val BarBackground = Color.Black.copy(alpha = 0.45f)
 
 /** Pure lookup used both by the selector and by the Media3 source rebuild. */
@@ -182,6 +183,7 @@ fun PlayerControls(
     onToggleFullscreen: () -> Unit,
     onOpenAudioTracks: () -> Unit,
     onOpenQuality: () -> Unit,
+    onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
@@ -213,6 +215,13 @@ fun PlayerControls(
                 Icon(
                     Icons.Default.HighQuality,
                     contentDescription = stringResource(R.string.player_audio_video_quality),
+                    tint = Color.White,
+                )
+            }
+            IconButton(onClick = onOpenSettings) {
+                Icon(
+                    Icons.Filled.Settings,
+                    contentDescription = stringResource(R.string.player_settings_open),
                     tint = Color.White,
                 )
             }

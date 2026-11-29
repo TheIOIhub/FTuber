@@ -1,0 +1,82 @@
+package com.theioihub.ftuber.player
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+class PlayerSettingsSheetTest {
+    @Test
+    fun playerSheet_reusesPlayerSelectors() {
+        val sheet = source("player/src/main/java/com/theioihub/ftuber/player/PlayerSettingsSheet.kt")
+        val player = source("player/src/main/java/com/theioihub/ftuber/player/VideoPlayer.kt")
+        val controls = source("player/src/main/java/com/theioihub/ftuber/player/PlayerControls.kt")
+        val watch = source("app/src/main/java/com/theioihub/ftuber/ui/watch/WatchScreen.kt")
+
+        assertTrue("sheet must delegate audio tracks to the existing selector", "onAudioTracks()" in sheet)
+        assertTrue("sheet must delegate quality to the existing selector", "onQuality()" in sheet)
+        assertFalse("sheet must not copy the quality ladder", "144p" in sheet)
+        assertFalse("sheet must not copy the top quality", "2160p" in sheet)
+        assertFalse("sheet must not duplicate audio-track label formatting", "audioTrackLabel" in sheet)
+
+        assertTrue("player must reuse AudioTrackSelector", "AudioTrackSelector(" in player)
+        assertTrue("player must reuse QualitySelector", "QualitySelector(" in player)
+        assertTrue("sheet gear must open both selectors", "onAudioTracks = " in player && "onQuality = " in player)
+        assertTrue("player must host the sheet", "PlayerSettingsSheet(" in player)
+        assertTrue("top bar must expose a gear", "Icons.Filled.Settings" in controls || "Icons.Default.Settings" in controls)
+
+        assertFalse("watch screen must not duplicate the audio menu", "AudioTrackSelector" in watch)
+        assertFalse("watch screen must not duplicate the quality menu", "QualitySelector" in watch)
+    }
+
+    @Test
+    fun playerSettingsRows_exactIdsAndLabels() {
+        val expected =
+            listOf(
+                "quality" to "Якість",
+                "audio_track" to "Аудіодоріжка",
+                "repeat" to "Повторювати",
+                "screen_mode" to "Режим екрана",
+                "brightness_gesture" to "Жест яскравості",
+                "volume_gesture" to "Жест гучності",
+                "lock_screen" to "Блокування екрана",
+                "speed" to "Швидкість",
+                "timer" to "Таймер сну",
+                "sound" to "Звук",
+                "original_audio" to "Оригінальна аудіодоріжка",
+                "content_language" to "Мова контента",
+                "cast" to "Трансляція",
+                "browser" to "Переглядач",
+                "subtitles" to "Субтитри",
+            )
+        assertEquals(expected.map { it.first }, PlayerSettingsRows.ids)
+        expected.forEach { (id, label) -> assertEquals(label, PlayerSettingsRows.label(id)) }
+        assertEquals("unknown_id", PlayerSettingsRows.label("unknown_id"))
+        assertEquals(
+            listOf("Відтворення", "Зображення", "Інше"),
+            PlayerSettingsRows.groups,
+        )
+        assertEquals(
+            PlayerSettingsRows.ids.toSet(),
+            PlayerSettingsRows.groups.flatMap { PlayerSettingsRows.idsInGroup(it) }.toSet(),
+        )
+    }
+
+    @Test
+    fun playerSettingsRows_unavailableRowsMarked() {
+        val required = listOf("lock_screen", "timer", "cast", "browser", "subtitles")
+        assertTrue(required.all { it in PlayerSettingsRows.unavailableIds })
+        assertTrue(PlayerSettingsRows.unavailableIds.all { it in PlayerSettingsRows.ids })
+
+        val sheet = source("player/src/main/java/com/theioihub/ftuber/player/PlayerSettingsSheet.kt")
+        assertTrue("unavailable rows need an explicit label", "R.string.player_settings_unavailable" in sheet)
+        assertTrue("unavailable rows must be disabled", "enabled = !unavailable" in sheet)
+        assertTrue("current values must use the accent color", "AccentGreen" in sheet)
+    }
+
+    private fun source(relativePath: String): String {
+        val root = System.getProperty("ftuber.root") ?: "."
+        return File(root, relativePath).readText()
+    }
+}
