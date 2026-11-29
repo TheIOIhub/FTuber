@@ -49,6 +49,7 @@
 
     <string name="shorts_back">Назад</string>
     <string name="shorts_refresh">Оновити</string>
+    <string name="home_refresh">Оновити</string>
     <string name="shorts_empty">Короткі відео недоступні</string>
 
     <string name="cancel">Скасувати</string>

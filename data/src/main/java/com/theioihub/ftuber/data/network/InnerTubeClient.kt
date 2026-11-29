@@ -67,6 +67,15 @@ open class InnerTubeClient(
         return post(ENDPOINT_PLAYER, body, config.playerClient)
     }
 
+    /** Watch-page read: the related list now arrives here, not in the player response. */
+    open suspend fun next(videoId: String): JSONObject {
+        val body =
+            JSONObject()
+                .put("context", context(config.browseClient))
+                .put("videoId", videoId)
+        return post(ENDPOINT_NEXT, body, config.browseClient)
+    }
+
     private fun context(clientName: String): JSONObject =
         JSONObject().put(
             "client",
@@ -144,6 +153,7 @@ open class InnerTubeClient(
         const val ENDPOINT_BROWSE = "browse"
         const val ENDPOINT_SEARCH = "search"
         const val ENDPOINT_PLAYER = "player"
+        const val ENDPOINT_NEXT = "next"
         const val HTTP_UNAUTHORIZED = 401
         val READ_ENDPOINTS = setOf("browse", "search", "player", "next")
         const val ACCOUNT_HL = "uk"

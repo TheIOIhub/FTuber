@@ -17,6 +17,9 @@ object RendererParser {
         setOf("videoRenderer", "compactVideoRenderer", "reelItemRenderer", "tileRenderer")
     private val relatedRenderers = feedRenderers + "compactVideoRenderer"
     private val notificationRenderers = setOf("notificationRenderer")
+    private val relatedNodeKeys =
+        setOf("elementRenderer", "lockupViewModel", "videoRenderer", "compactVideoRenderer")
+    private val watchUrlVideoId = Regex("""[?&]v=([A-Za-z0-9_-]+)""")
     private val channelHeaderKeys =
         setOf(
             "c4TabbedHeaderRenderer",
@@ -27,6 +30,7 @@ object RendererParser {
     private val heightLabel = Regex("""(\d+)[pP]""")
     private const val MIN_SHORT_MILLIS = 1_000L
     private const val MAX_SHORT_MILLIS = 180_000L
+    private const val RELATED_THUMBNAIL_MAX_WIDTH = 176
 
     /** ANDROID_VR marks the channel's Videos tab with this browse params prefix. */
     private const val VIDEOS_TAB_PARAMS = "EgZ2aWRlb3"
@@ -149,6 +153,163 @@ object RendererParser {
                 related = collectRenderers(json, relatedRenderers).mapNotNull { videoFrom(it) },
             )
         }.getOrElse { VideoDetails(emptyVideo, "", emptyList(), emptyList()) }
+
+    /**
+     * Watch-page related videos moved from the player's `videoRenderer` keys to
+     * `elementRenderer`/`lockupViewModel` nodes in the `next` response. The walk
+     * is tolerant: unknown shapes contribute nothing, a node without an id is
+     * skipped, duplicates are removed, and absent fields stay blank.
+     */
+    fun parseRelated(json: JSONObject): List<Video> =
+        runCatching {
+            val nodes = mutableListOf<JSONObject>()
+            visit(json) { key, value ->
+                if (key in relatedNodeKeys && value is JSONObject) nodes += value
+            }
+            nodes.mapNotNull(::relatedFrom).distinctBy { it.id }
+        }.getOrDefault(emptyList())
+
+    private fun relatedFrom(node: JSONObject): Video? {
+        val id = relatedVideoIdFrom(node)
+        if (id.isBlank()) return null
+        val metadata = findFirst(node, setOf("lockupMetadataViewModel")) ?: node
+        val contentMetadata = findFirst(node, setOf("contentMetadataViewModel"))
+        return Video(
+            id = id,
+            title = textContent(metadata, "title").ifBlank { textFrom(node, "title", "headline") },
+            channelId = channelIdFromRelated(node, contentMetadata),
+            channelName =
+                channelFromRows(contentMetadata)
+                    .ifBlank {
+                        textFrom(node, "ownerText", "longBylineText", "shortBylineText", "headline", "channelName")
+                    },
+            channelAvatarUrl = avatarFrom(node),
+            durationMillis = relatedDuration(node),
+            viewCountText = textFrom(node, "viewCountText", "shortViewCountText", "viewCount"),
+            publishedText = textFrom(node, "publishedTimeText", "dateText"),
+            isLive = isLive(node),
+            thumbnailUrl =
+                thumbnailUrlFrom(findFirst(node, setOf("thumbnailViewModel")))
+                    .ifBlank { thumbnailsFrom(node.optJSONObject("thumbnail")).lastOrNull().orEmpty() },
+        )
+    }
+
+    private fun relatedVideoIdFrom(node: JSONObject): String {
+        // Legacy renderers keep the id on the renderer itself.
+        val direct = videoIdFrom(node)
+        if (direct.isNotBlank()) return direct
+        var id = ""
+        visit(node) { key, value ->
+            if (id.isBlank() && key == "watchEndpoint" && value is JSONObject) {
+                id = value.optString("videoId").ifBlank { id }
+            }
+            if (id.isBlank() && key == "dragAndDropUrl" && value is String) {
+                id = watchUrlVideoId.find(value)?.groupValues?.get(1).orEmpty().ifBlank { id }
+            }
+        }
+        return id
+    }
+
+    private fun channelFromRows(contentMetadata: JSONObject?): String {
+        val rows = contentMetadata?.optJSONArray("metadataRows") ?: return ""
+        for (index in 0 until rows.length()) {
+            val row = rows.optJSONObject(index) ?: continue
+            val parts = row.optJSONArray("metadataParts")
+            if (parts == null) {
+                val text = textContent(row, "text")
+                if (text.isNotBlank()) return text
+                continue
+            }
+            for (partIndex in 0 until parts.length()) {
+                val text = textContent(parts.optJSONObject(partIndex), "text", "content")
+                if (text.isNotBlank()) return text
+            }
+        }
+        return ""
+    }
+
+    private fun channelIdFromRelated(
+        node: JSONObject,
+        contentMetadata: JSONObject?,
+    ): String {
+        val ids = mutableListOf<String>()
+
+        fun collect(root: JSONObject?) {
+            if (root == null) return
+            visit(root) { key, value ->
+                if (key == "browseEndpoint" && value is JSONObject) {
+                    val id = value.optString("browseId")
+                    if (id.isNotBlank()) ids += id
+                }
+            }
+        }
+        collect(contentMetadata)
+        collect(node)
+        return ids.firstOrNull { it.startsWith("UC") } ?: ids.firstOrNull().orEmpty()
+    }
+
+    private fun thumbnailUrlFrom(viewModel: JSONObject?): String {
+        val sources =
+            viewModel?.optJSONObject("image")?.optJSONArray("sources")
+                ?: viewModel?.optJSONArray("sources")
+                ?: return ""
+        val candidates =
+            (0 until sources.length()).mapNotNull { index ->
+                val source = sources.optJSONObject(index) ?: return@mapNotNull null
+                val url = source.optString("url").takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                Triple(url, source.optInt("width", 0), source.optInt("height", 0))
+            }
+        if (candidates.isEmpty()) return ""
+        val bounded =
+            candidates.filter { (_, width, height) ->
+                width in 1..RELATED_THUMBNAIL_MAX_WIDTH && height in 1..RELATED_THUMBNAIL_MAX_WIDTH
+            }
+        return bounded
+            .maxByOrNull { (_, width, height) -> maxOf(width, height) }
+            ?.first
+            ?: candidates.minByOrNull { (_, width, height) -> maxOf(width, height) }?.first.orEmpty()
+    }
+
+    private fun relatedDuration(node: JSONObject): Long {
+        var overlayText = ""
+        visit(node) { key, value ->
+            if (overlayText.isBlank() &&
+                (key == "thumbnailOverlayTimeStatusRenderer" || key == "thumbnailOverlayTimeStatusViewModel") &&
+                value is JSONObject
+            ) {
+                overlayText = textContent(value, "text").ifBlank { textFrom(value, "text") }
+            }
+        }
+        return parseClock(overlayText).takeIf { it > 0L } ?: durationFrom(node)
+    }
+
+    private fun textContent(
+        obj: JSONObject?,
+        vararg keys: String,
+    ): String {
+        if (obj == null) return ""
+        for (key in keys) {
+            val value = obj.opt(key) ?: continue
+            val text =
+                when (value) {
+                    is JSONObject ->
+                        value
+                            .optString("content")
+                            .ifBlank { value.optString("simpleText") }
+                            .ifBlank {
+                                val runs = value.optJSONArray("runs") ?: return@ifBlank ""
+                                (0 until runs.length()).joinToString("") { index ->
+                                    runs.optJSONObject(index)?.optString("text").orEmpty()
+                                }
+                            }
+                    is String -> value
+                    is Number -> value.toString()
+                    else -> ""
+                }
+            if (text.isNotBlank()) return text
+        }
+        return ""
+    }
 
     fun extractContinuation(json: JSONObject): String? =
         runCatching {

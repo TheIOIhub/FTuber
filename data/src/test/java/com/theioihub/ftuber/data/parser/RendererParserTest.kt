@@ -248,6 +248,40 @@ class RendererParserTest {
     }
 
     @Test
+    fun parseRelated_readsLockupViewModelShape() {
+        val related = RendererParser.parseRelated(fixture("next_related.json"))
+
+        assertEquals(
+            listOf("next_alpha", "next_beta", "next_gamma", "legacy_delta"),
+            related.map { it.id },
+        )
+        val first = related[0]
+        assertEquals("Синтетичний ролик А", first.title)
+        assertEquals("Канал Синт А", first.channelName)
+        assertEquals("UC_NEXT_A", first.channelId)
+        assertEquals("https://i.ytimg.test/next_alpha/168.jpg", first.thumbnailUrl)
+        assertEquals(201_000L, first.durationMillis)
+
+        val second = related[1]
+        assertEquals("Синтетичний ролик Б", second.title)
+        assertEquals("Канал Синт Б", second.channelName)
+        assertEquals("UC_NEXT_B", second.channelId)
+        assertEquals("https://i.ytimg.test/next_beta/176.jpg", second.thumbnailUrl)
+        assertEquals(754_000L, second.durationMillis)
+
+        // A watch?v= drag-and-drop URL is enough; missing fields stay blank.
+        assertEquals("", related[2].title)
+        assertEquals("", related[2].thumbnailUrl)
+        assertEquals("Легасі відео", related[3].title)
+        assertEquals(
+            "legacy renderers must keep their thumbnail too",
+            "https://i.ytimg.test/legacy_delta/hq.jpg",
+            related[3].thumbnailUrl,
+        )
+        assertTrue(RendererParser.parseRelated(JSONObject()).isEmpty())
+    }
+
+    @Test
     fun extractStreams_prefersProgressive_thenMerged_thenHls() {
         val json = fixture("player.json")
 

@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.NotificationsNone
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
@@ -89,7 +90,7 @@ internal fun HomeScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { padding ->
         Column(modifier = Modifier.padding(padding).fillMaxSize()) {
-            HomeTopBar(onNotifications = onNotifications)
+            HomeTopBar(onNotifications = onNotifications, onRefresh = viewModel::refresh)
             CategoryChips(selected = selectedCategory) { category -> viewModel.select(category) }
             when (val state = uiState) {
                 UiState.Loading -> FeedSkeleton()
@@ -130,7 +131,10 @@ internal fun HomeScreen(
 }
 
 @Composable
-private fun HomeTopBar(onNotifications: () -> Unit) {
+private fun HomeTopBar(
+    onNotifications: () -> Unit,
+    onRefresh: () -> Unit,
+) {
     Row(
         modifier =
             Modifier
@@ -145,6 +149,12 @@ private fun HomeTopBar(onNotifications: () -> Unit) {
             color = FTuberGreen,
         )
         Spacer(Modifier.weight(1f))
+        IconButton(onClick = onRefresh) {
+            Icon(
+                imageVector = Icons.Filled.Refresh,
+                contentDescription = stringResource(R.string.home_refresh),
+            )
+        }
         IconButton(onClick = onNotifications) {
             Icon(
                 imageVector = Icons.Filled.NotificationsNone,

@@ -49,6 +49,7 @@
 
     <string name="shorts_back">Back</string>
     <string name="shorts_refresh">Refresh</string>
+    <string name="home_refresh">Refresh</string>
     <string name="shorts_empty">No short videos available</string>
 
     <string name="cancel">Cancel</string>
