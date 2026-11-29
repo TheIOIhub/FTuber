@@ -8,6 +8,10 @@ import android.content.ContextWrapper
 import android.media.AudioManager
 import android.view.ViewGroup
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -296,7 +300,11 @@ fun VideoPlayer(
             initialVolume = initialVolume,
         )
 
-        if (controlsVisible) {
+        AnimatedVisibility(
+            visible = controlsVisible,
+            enter = fadeIn(animationSpec = tween(MotionSpec.CONTROL_FADE_MS)),
+            exit = fadeOut(animationSpec = tween(MotionSpec.CONTROL_FADE_MS)),
+        ) {
             PlayerControls(
                 modifier = Modifier.fillMaxSize(),
                 isPlaying = isPlaying,
@@ -333,18 +341,23 @@ fun VideoPlayer(
         }
 
         if (showTrackSelector) {
-            ModalBottomSheet(onDismissRequest = { showTrackSelector = false }) {
-                AudioTrackSelector(
-                    tracks = tracks,
-                    selectedIndex = selectedTrackIndex,
-                    onSelect = { index ->
-                        if (selectAudioTrack(tracks, index) != null) {
-                            resumeAtMs = exoPlayer.currentPosition
-                            selectedTrackIndex = index
-                        }
-                        showTrackSelector = false
-                    },
-                )
+            ModalBottomSheet(
+                onDismissRequest = { showTrackSelector = false },
+                dragHandle = { PlayerSheetDragHandle() },
+            ) {
+                AnimatedSheetContent {
+                    AudioTrackSelector(
+                        tracks = tracks,
+                        selectedIndex = selectedTrackIndex,
+                        onSelect = { index ->
+                            if (selectAudioTrack(tracks, index) != null) {
+                                resumeAtMs = exoPlayer.currentPosition
+                                selectedTrackIndex = index
+                            }
+                            showTrackSelector = false
+                        },
+                    )
+                }
             }
         }
 
@@ -353,14 +366,17 @@ fun VideoPlayer(
             ModalBottomSheet(
                 onDismissRequest = { showQualitySelector = false },
                 sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+                dragHandle = { PlayerSheetDragHandle() },
             ) {
-                QualitySelector(
-                    selectedMaxHeight = maxHeight,
-                    onSelect = { cap ->
-                        showQualitySelector = false
-                        onQualitySelected(cap)
-                    },
-                )
+                AnimatedSheetContent {
+                    QualitySelector(
+                        selectedMaxHeight = maxHeight,
+                        onSelect = { cap ->
+                            showQualitySelector = false
+                            onQualitySelected(cap)
+                        },
+                    )
+                }
             }
         }
 

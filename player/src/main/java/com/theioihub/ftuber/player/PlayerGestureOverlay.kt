@@ -37,9 +37,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 
-// Step 5 pins the final durations; these are deliberately short and Compose-only.
-private const val INDICATOR_DURATION_MS = 900L
-private const val INDICATOR_FADE_MS = 140
+// Step 5 pins both the visible lifetime and the fade to the same duration.
+private val INDICATOR_DURATION_MS = MotionSpec.GESTURE_INDICATOR_MS.toLong()
 
 private sealed interface GestureIndicator {
     data class Brightness(val value: Float) : GestureIndicator
@@ -89,7 +88,7 @@ fun PlayerGestureOverlay(
     val indicatorAlpha by
         animateFloatAsState(
             targetValue = if (indicatorVisible) 1f else 0f,
-            animationSpec = tween(INDICATOR_FADE_MS),
+            animationSpec = tween(MotionSpec.GESTURE_INDICATOR_MS),
             label = "gesture_indicator",
         )
 

@@ -2,18 +2,14 @@
 
 package com.theioihub.ftuber.player
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -24,7 +20,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -199,86 +194,80 @@ fun PlayerSettingsSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        dragHandle = { PlayerSheetDragHandle() },
     ) {
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(bottom = 32.dp),
-        ) {
-            Box(
+        AnimatedSheetContent {
+            Column(
                 modifier =
                     Modifier
-                        .align(Alignment.CenterHorizontally)
-                        .width(32.dp)
-                        .height(4.dp)
-                        .clip(RoundedCornerShape(2.dp))
-                        .background(Color.White.copy(alpha = 0.35f)),
-            )
-            Spacer(modifier = Modifier.height(12.dp))
-            PlayerSettingsRows.groups.forEach { group ->
-                Text(
-                    text = stringResource(PlayerSettingsRows.groupLabelRes(group)),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = AccentGreen,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-                )
-                PlayerSettingsRows.idsInGroup(group).forEach { id ->
-                    val unavailable = PlayerSettingsRows.isUnavailable(id)
-                    val value =
-                        when (id) {
-                            "quality" ->
-                                when (appliedMaxHeight) {
-                                    null -> stringResource(R.string.player_quality_auto)
-                                    else ->
-                                        qualityOptions
-                                            .firstOrNull { it.maxHeight == appliedMaxHeight }
-                                            ?.label ?: "${appliedMaxHeight}p"
-                                }
-                            "audio_track" -> null
-                            "repeat" -> stringResource(booleanLabel(videoSettings.repeat))
-                            "screen_mode" -> stringResource(screenModeLabel(videoSettings.screenMode))
-                            "brightness_gesture" -> stringResource(booleanLabel(videoSettings.brightnessGesture))
-                            "volume_gesture" -> stringResource(booleanLabel(videoSettings.volumeGesture))
-                            "original_audio" -> stringResource(booleanLabel(settings.preferredOriginalAudio))
-                            else -> null
-                        }
-                    PlayerSettingsRow(
-                        label = stringResource(PlayerSettingsRows.labelRes(id)),
-                        value = value,
-                        unavailable = unavailable,
-                        onClick = {
-                            when (id) {
-                                "quality" -> onQuality()
-                                "audio_track" -> onAudioTracks()
-                                "repeat" -> {
-                                    val next = videoSettings.toggleRepeat()
-                                    onVideoSettings(next)
-                                    onSetting(id, next.repeat)
-                                }
-                                "screen_mode" -> {
-                                    val next = videoSettings.nextScreenMode()
-                                    onVideoSettings(next)
-                                    onSetting(id, screenModeValue(next.screenMode))
-                                }
-                                "brightness_gesture" -> {
-                                    val next = videoSettings.toggleBrightnessGesture()
-                                    onVideoSettings(next)
-                                    onSetting(id, next.brightnessGesture)
-                                }
-                                "volume_gesture" -> {
-                                    val next = videoSettings.toggleVolumeGesture()
-                                    onVideoSettings(next)
-                                    onSetting(id, next.volumeGesture)
-                                }
-                                "original_audio" -> onSetting(id, !settings.preferredOriginalAudio)
-                                else -> Unit
-                            }
-                        },
-                    )
-                }
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(bottom = 32.dp),
+            ) {
                 Spacer(modifier = Modifier.height(8.dp))
+                PlayerSettingsRows.groups.forEach { group ->
+                    Text(
+                        text = stringResource(PlayerSettingsRows.groupLabelRes(group)),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = AccentGreen,
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                    )
+                    PlayerSettingsRows.idsInGroup(group).forEach { id ->
+                        val unavailable = PlayerSettingsRows.isUnavailable(id)
+                        val value =
+                            when (id) {
+                                "quality" ->
+                                    when (appliedMaxHeight) {
+                                        null -> stringResource(R.string.player_quality_auto)
+                                        else ->
+                                            qualityOptions
+                                                .firstOrNull { it.maxHeight == appliedMaxHeight }
+                                                ?.label ?: "${appliedMaxHeight}p"
+                                    }
+                                "audio_track" -> null
+                                "repeat" -> stringResource(booleanLabel(videoSettings.repeat))
+                                "screen_mode" -> stringResource(screenModeLabel(videoSettings.screenMode))
+                                "brightness_gesture" -> stringResource(booleanLabel(videoSettings.brightnessGesture))
+                                "volume_gesture" -> stringResource(booleanLabel(videoSettings.volumeGesture))
+                                "original_audio" -> stringResource(booleanLabel(settings.preferredOriginalAudio))
+                                else -> null
+                            }
+                        PlayerSettingsRow(
+                            label = stringResource(PlayerSettingsRows.labelRes(id)),
+                            value = value,
+                            unavailable = unavailable,
+                            onClick = {
+                                when (id) {
+                                    "quality" -> onQuality()
+                                    "audio_track" -> onAudioTracks()
+                                    "repeat" -> {
+                                        val next = videoSettings.toggleRepeat()
+                                        onVideoSettings(next)
+                                        onSetting(id, next.repeat)
+                                    }
+                                    "screen_mode" -> {
+                                        val next = videoSettings.nextScreenMode()
+                                        onVideoSettings(next)
+                                        onSetting(id, screenModeValue(next.screenMode))
+                                    }
+                                    "brightness_gesture" -> {
+                                        val next = videoSettings.toggleBrightnessGesture()
+                                        onVideoSettings(next)
+                                        onSetting(id, next.brightnessGesture)
+                                    }
+                                    "volume_gesture" -> {
+                                        val next = videoSettings.toggleVolumeGesture()
+                                        onVideoSettings(next)
+                                        onSetting(id, next.volumeGesture)
+                                    }
+                                    "original_audio" -> onSetting(id, !settings.preferredOriginalAudio)
+                                    else -> Unit
+                                }
+                            },
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                }
             }
         }
     }

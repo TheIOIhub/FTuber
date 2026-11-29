@@ -2,6 +2,9 @@
 
 package com.theioihub.ftuber.navigation
 
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -48,6 +51,7 @@ import com.theioihub.ftuber.ui.settings.SettingsSectionScreen
 import com.theioihub.ftuber.ui.shorts.ShortsScreen
 import com.theioihub.ftuber.ui.subscriptions.SubscriptionsScreen
 import com.theioihub.ftuber.ui.theme.FTuberGreen
+import com.theioihub.ftuber.ui.theme.MotionSpec
 import com.theioihub.ftuber.ui.watch.WatchScreen
 
 private const val ROUTE_HOME = "home"
@@ -93,6 +97,10 @@ fun AppNavHost() {
             startDestination = ROUTE_HOME,
             // Watch owns its own insets so fullscreen can cover the system bars.
             modifier = if (route == ROUTE_WATCH) Modifier else Modifier.padding(padding),
+            enterTransition = { fadeIn(animationSpec = tween(MotionSpec.TAB_TRANSITION_MS)) },
+            exitTransition = { fadeOut(animationSpec = tween(MotionSpec.TAB_TRANSITION_MS)) },
+            popEnterTransition = { fadeIn(animationSpec = tween(MotionSpec.TAB_TRANSITION_MS)) },
+            popExitTransition = { fadeOut(animationSpec = tween(MotionSpec.TAB_TRANSITION_MS)) },
         ) {
             composable(ROUTE_HOME) {
                 HomeScreen(
