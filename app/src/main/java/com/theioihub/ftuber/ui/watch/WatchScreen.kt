@@ -45,7 +45,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -57,24 +56,12 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import coil.compose.AsyncImage
 import com.theioihub.ftuber.R
-import com.theioihub.ftuber.data.datastore.SettingsDataStore
 import com.theioihub.ftuber.domain.model.VideoDetails
 import com.theioihub.ftuber.player.VideoPlayer
 import com.theioihub.ftuber.ui.common.UiState
 import com.theioihub.ftuber.ui.home.VideoCard
 import com.theioihub.ftuber.ui.theme.FTuberGreen
 import com.theioihub.ftuber.ui.theme.FTuberSurfaceMuted
-import dagger.hilt.EntryPoint
-import dagger.hilt.InstallIn
-import dagger.hilt.android.EntryPointAccessors
-import dagger.hilt.components.SingletonComponent
-import kotlinx.coroutines.flow.first
-
-@EntryPoint
-@InstallIn(SingletonComponent::class)
-private interface WatchSettingsEntryPoint {
-    fun settingsDataStore(): SettingsDataStore
-}
 
 private tailrec fun Context.findActivity(): Activity? =
     when (this) {
@@ -129,23 +116,19 @@ internal fun WatchScreen(
     val state by viewModel.state.collectAsState()
     val startPositionMs by viewModel.startPositionMs.collectAsState()
     val playerSettings by viewModel.playerSettings.collectAsState()
-    val context = LocalContext.current
-    val settings =
-        remember(context) {
-            EntryPointAccessors
-                .fromApplication(context.applicationContext, WatchSettingsEntryPoint::class.java)
-                .settingsDataStore()
-        }
-    var maxHeight by remember { mutableStateOf<Int?>(null) }
+    val effectiveMaxHeight by viewModel.effectiveMaxHeight.collectAsState()
+    val settingsReady by viewModel.settingsReady.collectAsState()
     var isFullscreen by remember { mutableStateOf(false) }
     val scrollState = rememberScrollState()
 
     WatchWindowEffect(isFullscreen = isFullscreen)
 
-    LaunchedEffect(videoId) {
+    // Wait for the persisted cap to be seeded before fetching, so the highlighted
+    // quality and the applied playback cap can never disagree after a cold start.
+    LaunchedEffect(videoId, settingsReady) {
+        if (!settingsReady) return@LaunchedEffect
         isFullscreen = false
-        maxHeight = runCatching { settings.maxHeight.first() }.getOrNull()
-        viewModel.load(videoId, maxHeight)
+        viewModel.load(videoId, effectiveMaxHeight)
     }
 
     val contentModifier =
@@ -176,7 +159,6 @@ internal fun WatchScreen(
                         onFullscreenChange = { fullscreen -> isFullscreen = fullscreen },
                         onMinimize = onBack,
                         onQualitySelected = { cap ->
-                            maxHeight = cap
                             viewModel.setQuality(cap)
                             viewModel.onPlayerSetting("max_height", cap)
                         },
@@ -184,7 +166,7 @@ internal fun WatchScreen(
                             isFullscreen = false
                             viewModel.onPlaybackError(error)
                         },
-                        maxHeight = maxHeight,
+                        maxHeight = effectiveMaxHeight,
                         settings = playerSettings,
                         onSetting = viewModel::onPlayerSetting,
                     )

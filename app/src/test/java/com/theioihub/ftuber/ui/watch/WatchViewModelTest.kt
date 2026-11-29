@@ -217,6 +217,28 @@ class WatchViewModelTest {
             viewModel.viewModelScope.cancel()
         }
 
+    @Test
+    fun qualityCap_isSeededFromPersistedSettingsBeforeLoad() =
+        runTest(mainDispatcher.dispatcher) {
+            val settings = FakeSettingsRepository(AppSettings(maxHeight = 720))
+            val repo = FakeVideoRepository(responses = mutableListOf({ _, _ -> Result.success(details()) }))
+            val viewModel = WatchViewModel(repo, FakePositions(), settings)
+            advanceUntilIdle()
+
+            assertTrue(viewModel.settingsReady.value)
+            assertEquals(720, viewModel.effectiveMaxHeight.value)
+
+            viewModel.load("vid-1", viewModel.effectiveMaxHeight.value)
+            advanceUntilIdle()
+            assertEquals(listOf("vid-1" to 720), repo.calls)
+
+            viewModel.setQuality(360)
+            advanceUntilIdle()
+            assertEquals(360, viewModel.effectiveMaxHeight.value)
+            assertEquals(listOf("vid-1" to 720, "vid-1" to 360), repo.calls)
+            viewModel.viewModelScope.cancel()
+        }
+
     private fun details() =
         VideoDetails(
             video =

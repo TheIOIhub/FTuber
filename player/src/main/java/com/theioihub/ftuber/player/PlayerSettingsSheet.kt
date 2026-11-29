@@ -21,11 +21,6 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -38,6 +33,26 @@ import com.theioihub.ftuber.domain.model.AppSettings
 import com.theioihub.ftuber.player.PlayerSettingsRows.GROUP_IMAGE
 import com.theioihub.ftuber.player.PlayerSettingsRows.GROUP_OTHER
 import com.theioihub.ftuber.player.PlayerSettingsRows.GROUP_PLAYBACK
+
+/**
+ * Per-video player state. It lives in [VideoPlayer], keyed by the current
+ * source, so dismissing the settings sheet never resets it; it is never
+ * written to [AppSettings] or any repository.
+ */
+data class PlayerVideoSettings(
+    val repeat: Boolean = false,
+    val screenMode: Int = 0,
+    val brightnessGesture: Boolean = true,
+    val volumeGesture: Boolean = true,
+) {
+    fun toggleRepeat(): PlayerVideoSettings = copy(repeat = !repeat)
+
+    fun nextScreenMode(): PlayerVideoSettings = copy(screenMode = (screenMode + 1) % 3)
+
+    fun toggleBrightnessGesture(): PlayerVideoSettings = copy(brightnessGesture = !brightnessGesture)
+
+    fun toggleVolumeGesture(): PlayerVideoSettings = copy(volumeGesture = !volumeGesture)
+}
 
 /** Pure catalog of the player sheet. Labels are Ukrainian first; the UI resolves the localized resource. */
 object PlayerSettingsRows {
@@ -177,13 +192,10 @@ fun PlayerSettingsSheet(
     onAudioTracks: () -> Unit,
     onQuality: () -> Unit,
     onDismiss: () -> Unit,
+    videoSettings: PlayerVideoSettings = PlayerVideoSettings(),
+    onVideoSettings: (PlayerVideoSettings) -> Unit = {},
+    appliedMaxHeight: Int? = settings.maxHeight,
 ) {
-    // Per-video rows are deliberately local: they are never written to SettingsRepository.
-    var repeat by remember { mutableStateOf(false) }
-    var screenMode by remember { mutableIntStateOf(0) }
-    var brightnessGesture by remember { mutableStateOf(true) }
-    var volumeGesture by remember { mutableStateOf(true) }
-
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -217,18 +229,18 @@ fun PlayerSettingsSheet(
                     val value =
                         when (id) {
                             "quality" ->
-                                when (settings.maxHeight) {
+                                when (appliedMaxHeight) {
                                     null -> stringResource(R.string.player_quality_auto)
                                     else ->
                                         qualityOptions
-                                            .firstOrNull { it.maxHeight == settings.maxHeight }
-                                            ?.label ?: "${settings.maxHeight}p"
+                                            .firstOrNull { it.maxHeight == appliedMaxHeight }
+                                            ?.label ?: "${appliedMaxHeight}p"
                                 }
                             "audio_track" -> null
-                            "repeat" -> stringResource(booleanLabel(repeat))
-                            "screen_mode" -> stringResource(screenModeLabel(screenMode))
-                            "brightness_gesture" -> stringResource(booleanLabel(brightnessGesture))
-                            "volume_gesture" -> stringResource(booleanLabel(volumeGesture))
+                            "repeat" -> stringResource(booleanLabel(videoSettings.repeat))
+                            "screen_mode" -> stringResource(screenModeLabel(videoSettings.screenMode))
+                            "brightness_gesture" -> stringResource(booleanLabel(videoSettings.brightnessGesture))
+                            "volume_gesture" -> stringResource(booleanLabel(videoSettings.volumeGesture))
                             "original_audio" -> stringResource(booleanLabel(settings.preferredOriginalAudio))
                             else -> null
                         }
@@ -241,20 +253,24 @@ fun PlayerSettingsSheet(
                                 "quality" -> onQuality()
                                 "audio_track" -> onAudioTracks()
                                 "repeat" -> {
-                                    repeat = !repeat
-                                    onSetting(id, repeat)
+                                    val next = videoSettings.toggleRepeat()
+                                    onVideoSettings(next)
+                                    onSetting(id, next.repeat)
                                 }
                                 "screen_mode" -> {
-                                    screenMode = (screenMode + 1) % 3
-                                    onSetting(id, screenModeValue(screenMode))
+                                    val next = videoSettings.nextScreenMode()
+                                    onVideoSettings(next)
+                                    onSetting(id, screenModeValue(next.screenMode))
                                 }
                                 "brightness_gesture" -> {
-                                    brightnessGesture = !brightnessGesture
-                                    onSetting(id, brightnessGesture)
+                                    val next = videoSettings.toggleBrightnessGesture()
+                                    onVideoSettings(next)
+                                    onSetting(id, next.brightnessGesture)
                                 }
                                 "volume_gesture" -> {
-                                    volumeGesture = !volumeGesture
-                                    onSetting(id, volumeGesture)
+                                    val next = videoSettings.toggleVolumeGesture()
+                                    onVideoSettings(next)
+                                    onSetting(id, next.volumeGesture)
                                 }
                                 "original_audio" -> onSetting(id, !settings.preferredOriginalAudio)
                                 else -> Unit

@@ -75,6 +75,41 @@ class PlayerSettingsSheetTest {
         assertTrue("current values must use the accent color", "AccentGreen" in sheet)
     }
 
+    @Test
+    fun perVideoSettingsSurviveSheetDismissal() {
+        // The state object lives in the player, so a dismissed/reopened sheet only re-renders it.
+        var state = PlayerVideoSettings()
+        state = state.toggleRepeat().nextScreenMode().toggleBrightnessGesture().toggleVolumeGesture()
+        assertTrue(state.repeat)
+        assertEquals(1, state.screenMode)
+        assertFalse(state.brightnessGesture)
+        assertFalse(state.volumeGesture)
+
+        val player = source("player/src/main/java/com/theioihub/ftuber/player/VideoPlayer.kt")
+        val sheet = source("player/src/main/java/com/theioihub/ftuber/player/PlayerSettingsSheet.kt")
+        assertTrue(
+            "per-video state must be hoisted into the player and keyed by source",
+            "remember(source) { mutableStateOf(PlayerVideoSettings()) }" in player,
+        )
+        assertTrue("sheet must receive hoisted state", "videoSettings = videoSettings" in player)
+        assertFalse("sheet must not own per-video remembers", "mutableStateOf(false)" in sheet)
+    }
+
+    @Test
+    fun qualityHighlightMatchesAppliedCap() {
+        val player = source("player/src/main/java/com/theioihub/ftuber/player/VideoPlayer.kt")
+        val sheet = source("player/src/main/java/com/theioihub/ftuber/player/PlayerSettingsSheet.kt")
+        assertTrue(
+            "player must pass the cap actually applied to playback into the sheet",
+            "appliedMaxHeight = maxHeight" in player,
+        )
+        assertTrue(
+            "sheet must default to the persisted cap only when no applied cap is supplied",
+            "appliedMaxHeight: Int? = settings.maxHeight" in sheet,
+        )
+        assertTrue("quality value must read the applied cap", "when (appliedMaxHeight)" in sheet)
+    }
+
     private fun source(relativePath: String): String {
         val root = System.getProperty("ftuber.root") ?: "."
         return File(root, relativePath).readText()

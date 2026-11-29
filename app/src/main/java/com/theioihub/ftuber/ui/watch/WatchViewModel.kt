@@ -35,9 +35,25 @@ class WatchViewModel
         private val _playerSettings = MutableStateFlow(AppSettings())
         val playerSettings: StateFlow<AppSettings> = _playerSettings.asStateFlow()
 
+        /** The cap actually applied to the current source; seeded once from persisted settings. */
+        private val _effectiveMaxHeight = MutableStateFlow<Int?>(null)
+        val effectiveMaxHeight: StateFlow<Int?> = _effectiveMaxHeight.asStateFlow()
+
+        private val _settingsReady = MutableStateFlow(false)
+        val settingsReady: StateFlow<Boolean> = _settingsReady.asStateFlow()
+
+        private var capSeeded = false
+
         init {
             viewModelScope.launch {
-                settingsRepository.settings.collect { settings -> _playerSettings.value = settings }
+                settingsRepository.settings.collect { settings ->
+                    _playerSettings.value = settings
+                    if (!capSeeded) {
+                        capSeeded = true
+                        _effectiveMaxHeight.value = settings.maxHeight
+                        _settingsReady.value = true
+                    }
+                }
             }
         }
 
@@ -55,6 +71,7 @@ class WatchViewModel
         ) {
             this.videoId = videoId
             this.maxHeight = maxHeight
+            _effectiveMaxHeight.value = maxHeight
             loadJob?.cancel()
             _state.value = UiState.Loading
             _startPositionMs.value = null
@@ -103,6 +120,7 @@ class WatchViewModel
         fun setQuality(maxHeight: Int?) {
             val id = videoId ?: return
             this.maxHeight = maxHeight
+            _effectiveMaxHeight.value = maxHeight
             reloadPreservingPosition(id)
         }
 

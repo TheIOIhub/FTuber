@@ -178,6 +178,8 @@ fun VideoPlayer(
     var showTrackSelector by remember(source) { mutableStateOf(false) }
     var showQualitySelector by remember(source) { mutableStateOf(false) }
     var showSettingsSheet by remember(source) { mutableStateOf(false) }
+    // Per-video settings outlive the sheet: they reset only when the source changes.
+    var videoSettings by remember(source) { mutableStateOf(PlayerVideoSettings()) }
     var controlsVisible by remember { mutableStateOf(true) }
     var interactionTick by remember { mutableIntStateOf(0) }
     var isPlaying by remember { mutableStateOf(false) }
@@ -345,6 +347,9 @@ fun VideoPlayer(
             PlayerSettingsSheet(
                 settings = settings,
                 onSetting = onSetting,
+                videoSettings = videoSettings,
+                onVideoSettings = { videoSettings = it },
+                appliedMaxHeight = maxHeight,
                 onAudioTracks = {
                     showSettingsSheet = false
                     showTrackSelector = true
