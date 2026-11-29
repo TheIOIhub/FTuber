@@ -1,5 +1,6 @@
 package com.theioihub.ftuber.data.auth
 
+import com.theioihub.ftuber.domain.model.Account
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -79,6 +80,32 @@ open class YouTubeOAuthApi(
                     }
                 }
             }
+        }
+
+    /** Identity-only read for the profile header. Never used for content or logging. */
+    open suspend fun profile(accessToken: String): Result<Account> =
+        runCatching {
+            val request =
+                Request.Builder()
+                    .url(USERINFO_ENDPOINT)
+                    .header("Authorization", "Bearer $accessToken")
+                    .header("User-Agent", TvClientCredentials.USER_AGENT)
+                    .get()
+                    .build()
+            val json =
+                withContext(Dispatchers.IO) {
+                    http.newCall(request).execute().use { response ->
+                        if (!response.isSuccessful) {
+                            throw IOException("HTTP ${response.code} on userinfo")
+                        }
+                        JSONObject(response.body?.string().orEmpty())
+                    }
+                }
+            Account(
+                name = json.optString("name").ifEmpty { null },
+                email = json.optString("email").ifEmpty { null },
+                avatarUrl = json.optString("picture").ifEmpty { null },
+            )
         }
 
     /**
@@ -179,6 +206,7 @@ open class YouTubeOAuthApi(
         const val DEVICE_CODE_ENDPOINT = "o/oauth2/device/code"
         const val TOKEN_ENDPOINT = "o/oauth2/token"
         const val REVOKE_ENDPOINT = "o/oauth2/revoke"
+        const val USERINFO_ENDPOINT = "https://www.googleapis.com/oauth2/v3/userinfo"
         const val TV_REFERER = "https://www.youtube.com/tv"
         const val GRANT_DEVICE_CODE = "urn:ietf:params:oauth:grant-type:device_code"
         const val GRANT_REFRESH_TOKEN = "refresh_token"

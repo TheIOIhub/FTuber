@@ -39,8 +39,10 @@ dependencies {
     implementation(libs.org.json)
     implementation(libs.coroutines.core)
     implementation(libs.datastore.preferences)
+    implementation(libs.security.crypto)
 
     testImplementation(libs.junit)
+    testImplementation(libs.coroutines.test)
     testImplementation(libs.datastore.preferences.core)
 
     androidTestImplementation(libs.junit)
