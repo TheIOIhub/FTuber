@@ -12,8 +12,8 @@ object UserAgent {
     const val ANDROID_VR_CLIENT_VERSION = "1.60.19"
     const val IOS_CLIENT_VERSION = "20.10.4"
 
-    // Public TV HTML5 config (yt-dlp `tv_downgraded`), paired with the TV UA below.
-    const val TV_CLIENT_VERSION = "5.20260707"
+    // Public TV HTML5 client version (YouTube.js constants), paired with the TV UA below.
+    const val TV_CLIENT_VERSION = "7.20260311.12.00"
 
     private const val ANDROID_USER_AGENT =
         "com.google.android.youtube/$ANDROID_CLIENT_VERSION (Linux; U; Android 12; uk-UA; Mobile) gzip"

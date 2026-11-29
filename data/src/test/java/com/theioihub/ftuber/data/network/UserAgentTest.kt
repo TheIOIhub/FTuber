@@ -21,8 +21,8 @@ class UserAgentTest {
     @Test
     fun tvClient_hasItsOwnIdentityAndUserAgent() {
         assertEquals("TVHTML5", UserAgent.TV_CLIENT)
-        assertEquals("5.20260707", UserAgent.TV_CLIENT_VERSION)
-        assertEquals("5.20260707", UserAgent.versionForClient("TVHTML5"))
+        assertEquals("7.20260311.12.00", UserAgent.TV_CLIENT_VERSION)
+        assertEquals("7.20260311.12.00", UserAgent.versionForClient("TVHTML5"))
         assertEquals(
             "Mozilla/5.0 (ChromiumStylePlatform) Cobalt/Version",
             UserAgent.forClient("TVHTML5"),
