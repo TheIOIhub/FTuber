@@ -1,0 +1,57 @@
+package com.theioihub.ftuber.ui.watch
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+/**
+ * JVM-testable structure pins for the Watch related shelf. Compose rendering
+ * and thumbnails are additionally verified on the device.
+ */
+class WatchScreenStructureTest {
+    private val root = File(System.getProperty("ftuber.root") ?: ".")
+
+    @Test
+    fun relatedShelf_isDirectlyUnderPlayer_andNotDuplicated() {
+        val watch = source("app/src/main/java/com/theioihub/ftuber/ui/watch/WatchScreen.kt")
+        val nav = source("app/src/main/java/com/theioihub/ftuber/navigation/AppNavHost.kt")
+
+        // Source order: player -> related shelf -> title/details.
+        val player = watch.indexOf("VideoPlayer(")
+        val related = watch.indexOf("VideoCard(")
+        val details = watch.indexOf("WatchContent(")
+        assertTrue("player must exist", player >= 0)
+        assertTrue("related shelf must exist", related >= 0)
+        assertTrue("details content must exist", details >= 0)
+        assertTrue("related shelf must be directly below the player", related > player)
+        assertTrue("related shelf must be above the title/details", related < details)
+
+        // Reuse the Home card exactly once; no second list at the bottom.
+        assertEquals(
+            "each related video list must be rendered exactly once",
+            1,
+            Regex("""VideoCard\(video = """).findAll(watch).count(),
+        )
+        assertEquals(
+            "the related heading must appear exactly once",
+            1,
+            Regex("""R\.string\.watch_related""").findAll(watch).count(),
+        )
+        assertTrue("reuse the Home card with its thumbnail", Regex("""VideoCard\(video = """).containsMatchIn(watch))
+
+        // Empty related data renders nothing: no fake placeholder.
+        assertTrue("empty related must render nothing", Regex("""related\??\.isNotEmpty\(\)""").containsMatchIn(watch))
+        assertFalse("no fake placeholder", Regex("""watch_related_empty|related_empty""").containsMatchIn(watch))
+
+        // Tapping a card opens that video through the existing watch route.
+        assertTrue("card tap must open that video", Regex("""onRelatedClick\(\w+\.id\)""").containsMatchIn(watch))
+        assertTrue(
+            "watch route must navigate on a related tap",
+            nav.contains("onRelatedClick = { videoId -> navController.navigate(\"watch/\$videoId\") }"),
+        )
+    }
+
+    private fun source(relativePath: String): String = File(root, relativePath).readText()
+}

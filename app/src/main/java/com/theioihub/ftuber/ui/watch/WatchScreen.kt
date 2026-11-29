@@ -137,6 +137,7 @@ internal fun WatchScreen(
             .background(Color.Black)
             .then(if (isFullscreen) Modifier else Modifier.statusBarsPadding())
             .then(if (isFullscreen) Modifier else Modifier.verticalScroll(scrollState))
+    val details = (state as? UiState.Success)?.data
 
     Column(modifier = contentModifier) {
         Box(
@@ -147,7 +148,6 @@ internal fun WatchScreen(
                     Modifier.fillMaxWidth().aspectRatio(16f / 9f)
                 },
         ) {
-            val details = (state as? UiState.Success)?.data
             if (details != null && startPositionMs != null) {
                 val source = details.streams.firstOrNull()
                 if (source != null) {
@@ -185,11 +185,28 @@ internal fun WatchScreen(
             }
         }
 
+        // Recommended videos sit immediately below the player, before the title.
+        // Empty related data renders nothing; each card reuses the Home VideoCard.
+        if (!isFullscreen && details != null && details.related.isNotEmpty()) {
+            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+                Text(
+                    text = stringResource(R.string.watch_related),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = Color.White,
+                )
+                Spacer(Modifier.height(8.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    details.related.forEach { related ->
+                        VideoCard(video = related, onClick = { onRelatedClick(related.id) })
+                    }
+                }
+            }
+        }
+
         if (!isFullscreen) {
             WatchContent(
                 state = state,
                 onRetry = viewModel::retryStream,
-                onRelatedClick = onRelatedClick,
             )
         }
     }
@@ -199,7 +216,6 @@ internal fun WatchScreen(
 private fun WatchContent(
     state: UiState<VideoDetails>,
     onRetry: () -> Unit,
-    onRelatedClick: (String) -> Unit,
 ) {
     when (state) {
         UiState.Loading -> Unit
@@ -213,15 +229,12 @@ private fun WatchContent(
                 Button(onClick = onRetry) { Text(stringResource(R.string.retry)) }
             }
         }
-        is UiState.Success -> WatchDetails(details = state.data, onRelatedClick = onRelatedClick)
+        is UiState.Success -> WatchDetails(details = state.data)
     }
 }
 
 @Composable
-private fun WatchDetails(
-    details: VideoDetails,
-    onRelatedClick: (String) -> Unit,
-) {
+private fun WatchDetails(details: VideoDetails) {
     val video = details.video
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
         Text(
@@ -270,21 +283,6 @@ private fun WatchDetails(
             Icon(Icons.AutoMirrored.Filled.Comment, contentDescription = null)
             Spacer(Modifier.width(8.dp))
             Text(stringResource(R.string.watch_comments_unavailable))
-        }
-
-        if (details.related.isNotEmpty()) {
-            Spacer(Modifier.height(20.dp))
-            Text(
-                text = stringResource(R.string.watch_related),
-                style = MaterialTheme.typography.titleMedium,
-                color = Color.White,
-            )
-            Spacer(Modifier.height(8.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                details.related.forEach { related ->
-                    VideoCard(video = related, onClick = { onRelatedClick(related.id) })
-                }
-            }
         }
     }
 }

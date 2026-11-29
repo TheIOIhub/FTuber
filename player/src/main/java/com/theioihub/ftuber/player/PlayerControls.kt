@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Audiotrack
+import androidx.compose.material.icons.filled.Fullscreen
+import androidx.compose.material.icons.filled.FullscreenExit
 import androidx.compose.material.icons.filled.HighQuality
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Settings
@@ -304,16 +306,16 @@ fun PlayerControls(
                     Text(text = Formatters.duration(durationMs), color = Color.White, fontSize = 12.sp)
                     Spacer(modifier = Modifier.width(8.dp))
                 }
-                Text(
-                    text =
-                        stringResource(
-                            if (isFullscreen) R.string.player_exit_fullscreen else R.string.player_fullscreen,
-                        ),
-                    color = AccentGreen,
-                    fontSize = 12.sp,
-                    modifier =
-                        Modifier.clickable(onClick = onToggleFullscreen).padding(vertical = 8.dp),
-                )
+                IconButton(onClick = onToggleFullscreen) {
+                    Icon(
+                        if (isFullscreen) Icons.Filled.FullscreenExit else Icons.Filled.Fullscreen,
+                        contentDescription =
+                            stringResource(
+                                if (isFullscreen) R.string.player_exit_fullscreen else R.string.player_fullscreen,
+                            ),
+                        tint = AccentGreen,
+                    )
+                }
             }
         }
     }
