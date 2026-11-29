@@ -1,0 +1,39 @@
+{
+  "contents": {
+    "sectionListRenderer": {
+      "contents": [
+        {
+          "itemSectionRenderer": {
+            "contents": [
+              {
+                "notificationRenderer": {
+                  "notification": { "runs": [{ "text": "Канал А" }] },
+                  "shortMessage": { "runs": [{ "text": "Нове відео" }] },
+                  "videoId": "note_one",
+                  "sentTimeText": { "simpleText": "2 дні тому" },
+                  "thumbnail": {
+                    "thumbnails": [
+                      { "url": "https://i.ytimg.test/note_one/hqdefault.jpg" }
+                    ]
+                  }
+                }
+              },
+              {
+                "notificationRenderer": {
+                  "notification": { "runs": [{ "text": "Канал Б" }] },
+                  "shortMessage": { "runs": [{ "text": "Без посилання" }] }
+                }
+              },
+              {
+                "adVideoRenderer": {
+                  "videoId": "note_ad",
+                  "title": { "simpleText": "Реклама" }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

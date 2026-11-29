@@ -1,0 +1,69 @@
+{
+  "contents": {
+    "twoColumnBrowseResultsRenderer": {
+      "tabs": [
+        {
+          "tabRenderer": {
+            "content": {
+              "sectionListRenderer": {
+                "contents": [
+                  {
+                    "itemSectionRenderer": {
+                      "contents": [
+                        {
+                          "videoRenderer": {
+                            "videoId": "hist_one",
+                            "title": { "simpleText": "Переглянуте відео" },
+                            "ownerText": { "runs": [{ "text": "Канал А" }] },
+                            "authorId": "UC_A",
+                            "thumbnail": {
+                              "thumbnails": [
+                                { "url": "https://i.ytimg.test/hist_one/hqdefault.jpg" }
+                              ]
+                            }
+                          }
+                        },
+                        {
+                          "adVideoRenderer": {
+                            "videoId": "ad_1",
+                            "title": { "simpleText": "Реклама" }
+                          }
+                        },
+                        {
+                          "promotedItemRenderer": {
+                            "videoId": "promoted_1",
+                            "title": { "simpleText": "Просуване" }
+                          }
+                        },
+                        {
+                          "videoRenderer": {
+                            "title": { "simpleText": "Відео без ідентифікатора" }
+                          }
+                        },
+                        {
+                          "compactVideoRenderer": {
+                            "videoId": "hist_two",
+                            "title": { "simpleText": "Компактне відео" },
+                            "shortBylineText": { "runs": [{ "text": "Канал Б" }] },
+                            "channelId": "UC_B"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "continuationItemRenderer": {
+                      "continuationEndpoint": {
+                        "continuationCommand": { "token": "ACCOUNT_NEXT" }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

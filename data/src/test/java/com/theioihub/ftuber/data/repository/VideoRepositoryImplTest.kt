@@ -16,7 +16,7 @@ class VideoRepositoryImplTest {
         runBlocking {
             val client = FakeClient(browseJson = fixture("browse_mixed.json"))
 
-            val result = VideoRepositoryImpl(client).home(HomeCategory.FOR_YOU, null)
+            val result = VideoRepositoryImpl(client, FakeAccountRepository()).home(HomeCategory.FOR_YOU, null)
 
             assertTrue(result.isSuccess)
             val page = result.getOrThrow()
@@ -32,7 +32,7 @@ class VideoRepositoryImplTest {
         runBlocking {
             val client = FakeClient(browseJson = fixture("browse_mixed.json"))
 
-            val page = VideoRepositoryImpl(client).home(HomeCategory.FOR_YOU, "NEXT").getOrThrow()
+            val page = VideoRepositoryImpl(client, FakeAccountRepository()).home(HomeCategory.FOR_YOU, "NEXT").getOrThrow()
 
             assertEquals(listOf("vid_alpha", "vid_beta"), page.items.map { it.id })
             assertEquals(listOf("FEwhat_to_watch" to "NEXT"), client.browseCalls)
@@ -54,7 +54,7 @@ class VideoRepositoryImplTest {
             val client = FakeClient(searchJson = fixture("browse_mixed.json"))
 
             expected.forEach { (category, query) ->
-                val page = VideoRepositoryImpl(client).home(category, "NEXT").getOrThrow()
+                val page = VideoRepositoryImpl(client, FakeAccountRepository()).home(category, "NEXT").getOrThrow()
 
                 assertEquals(listOf("vid_alpha", "vid_beta"), page.items.map { it.id })
             }
@@ -84,7 +84,7 @@ class VideoRepositoryImplTest {
                 )
             val client = FakeClient(browseJson = json)
 
-            val page = VideoRepositoryImpl(client).home(HomeCategory.FOR_YOU, null).getOrThrow()
+            val page = VideoRepositoryImpl(client, FakeAccountRepository()).home(HomeCategory.FOR_YOU, null).getOrThrow()
 
             assertEquals(listOf("dup", "other"), page.items.map { it.id })
             assertEquals("Перше", page.items.first().title)
@@ -95,7 +95,7 @@ class VideoRepositoryImplTest {
         runBlocking {
             val client = FakeClient(browseFailures = 1)
 
-            val result = VideoRepositoryImpl(client).home(HomeCategory.FOR_YOU, null)
+            val result = VideoRepositoryImpl(client, FakeAccountRepository()).home(HomeCategory.FOR_YOU, null)
 
             assertTrue(result.isFailure)
             assertEquals("HTTP 403", result.exceptionOrNull()?.message)
@@ -106,7 +106,7 @@ class VideoRepositoryImplTest {
         runBlocking {
             val client = FakeClient(browseJson = fixture("shorts.json"))
 
-            val result = VideoRepositoryImpl(client).shorts(null)
+            val result = VideoRepositoryImpl(client, FakeAccountRepository()).shorts(null)
 
             assertTrue(result.isSuccess)
             val page = result.getOrThrow()
@@ -121,7 +121,7 @@ class VideoRepositoryImplTest {
     fun shorts_fallsBackToSearchWhenBrowseFails() =
         runBlocking {
             val client = FakeClient(browseFailures = 1, searchJson = fixture("shorts.json"))
-            val repository = VideoRepositoryImpl(client)
+            val repository = VideoRepositoryImpl(client, FakeAccountRepository())
 
             val first = repository.shorts(null).getOrThrow()
             val next = repository.shorts(first.continuation).getOrThrow()
@@ -138,7 +138,7 @@ class VideoRepositoryImplTest {
     fun shorts_searchFallbackPaginatesWithoutContinuation() =
         runBlocking {
             val client = FakeClient(browseFailures = 1, searchJson = JSONObject())
-            val repository = VideoRepositoryImpl(client)
+            val repository = VideoRepositoryImpl(client, FakeAccountRepository())
 
             val first = repository.shorts(null).getOrThrow()
 
@@ -154,7 +154,7 @@ class VideoRepositoryImplTest {
     fun videoDetails_refetchesPlayerAfter403() =
         runBlocking {
             val client = FakeClient(playerJson = fixture("player.json"), playerFailures = 1)
-            val repository = VideoRepositoryImpl(client)
+            val repository = VideoRepositoryImpl(client, FakeAccountRepository())
 
             val result = repository.videoDetails("player_video", null)
 
@@ -171,7 +171,7 @@ class VideoRepositoryImplTest {
     fun videoDetails_returnsFailureAfterSecond403() =
         runBlocking {
             val client = FakeClient(playerJson = fixture("player.json"), playerFailures = 2)
-            val repository = VideoRepositoryImpl(client)
+            val repository = VideoRepositoryImpl(client, FakeAccountRepository())
 
             val result = repository.videoDetails("player_video", null)
 
@@ -207,7 +207,7 @@ class VideoRepositoryImplTest {
 
                     override suspend fun player(videoId: String): JSONObject = responses.removeAt(0).getOrThrow()
                 }
-            val repository = VideoRepositoryImpl(client)
+            val repository = VideoRepositoryImpl(client, FakeAccountRepository())
 
             val stream = repository.videoDetails("player_video", 720).getOrThrow().streams.singleOrNull()
 
@@ -223,7 +223,7 @@ class VideoRepositoryImplTest {
             player.getJSONObject("streamingData").remove("formats")
             val client = FakeClient(playerJson = player)
 
-            val result = VideoRepositoryImpl(client).videoDetails("player_video", null)
+            val result = VideoRepositoryImpl(client, FakeAccountRepository()).videoDetails("player_video", null)
 
             val merged = result.getOrThrow().streams.singleOrNull() as PlaybackSource.Merged
             assertEquals("https://googlevideo.test/video-720", merged.videoUrl)
@@ -239,7 +239,7 @@ class VideoRepositoryImplTest {
         runBlocking {
             val client = FakeClient(playerJson = fixture("player.json"))
 
-            val result = VideoRepositoryImpl(client).videoDetails("player_video", 360)
+            val result = VideoRepositoryImpl(client, FakeAccountRepository()).videoDetails("player_video", 360)
 
             val stream = result.getOrThrow().streams.singleOrNull()
             assertTrue(stream is PlaybackSource.Progressive)

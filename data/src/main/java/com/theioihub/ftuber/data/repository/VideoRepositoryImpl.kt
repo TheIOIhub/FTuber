@@ -5,7 +5,9 @@ import com.theioihub.ftuber.data.parser.RendererParser
 import com.theioihub.ftuber.domain.model.FeedPage
 import com.theioihub.ftuber.domain.model.HomeCategory
 import com.theioihub.ftuber.domain.model.ShortsPage
+import com.theioihub.ftuber.domain.model.Video
 import com.theioihub.ftuber.domain.model.VideoDetails
+import com.theioihub.ftuber.domain.repository.AccountRepository
 import com.theioihub.ftuber.domain.repository.VideoRepository
 import kotlinx.coroutines.CancellationException
 import org.json.JSONObject
@@ -21,6 +23,7 @@ import java.io.IOException
  */
 class VideoRepositoryImpl(
     private val client: InnerTubeClient,
+    private val accounts: AccountRepository,
     private val parser: RendererParser = RendererParser,
 ) : VideoRepository {
     /** Sticky for the session: a rejected FEshorts browse stays rejected. */
@@ -68,6 +71,31 @@ class VideoRepositoryImpl(
             // The parser owns audio-track selection; keep its list verbatim.
             parser.parseVideoDetails(json, maxHeight)
         }
+
+    override suspend fun accountHistory(continuation: String?): Result<FeedPage> =
+        result {
+            val token = accountToken()
+            val page =
+                parser.parseAccountFeed(client.browseAccount(HISTORY_BROWSE_ID, token, continuation))
+            page.copy(items = page.items.distinctBy { it.id })
+        }
+
+    override suspend fun subscriptions(continuation: String?): Result<FeedPage> =
+        result {
+            val token = accountToken()
+            val page =
+                parser.parseAccountFeed(client.browseAccount(SUBSCRIPTIONS_BROWSE_ID, token, continuation))
+            page.copy(items = page.items.distinctBy { it.id })
+        }
+
+    override suspend fun notifications(): Result<List<Video>> =
+        result {
+            val token = accountToken()
+            parser.parseNotifications(client.browseAccount(NOTIFICATIONS_BROWSE_ID, token))
+        }
+
+    /** Resolve the Bearer token first; a failed token must never cause a network call. */
+    private suspend fun accountToken(): String = accounts.accessToken().getOrElse { throw it }
 
     private suspend fun <T> result(block: suspend () -> T): Result<T> =
         try {
@@ -124,6 +152,9 @@ class VideoRepositoryImpl(
     private companion object {
         const val FOR_YOU_BROWSE_ID = "FEwhat_to_watch"
         const val SHORTS_BROWSE_ID = "FEshorts"
+        const val HISTORY_BROWSE_ID = "FEhistory"
+        const val SUBSCRIPTIONS_BROWSE_ID = "FEsubscriptions"
+        const val NOTIFICATIONS_BROWSE_ID = "FEnotifications"
         const val SHORTS_SEARCH_PAGE_PREFIX = "shorts-search-page:"
         val SHORTS_SEARCH_QUERIES =
             listOf("shorts", "funny shorts", "music shorts", "dance shorts", "shorts Ukraine")

@@ -14,6 +14,7 @@ object RendererParser {
     private val feedRenderers =
         setOf("videoRenderer", "compactVideoRenderer", "reelItemRenderer", "tileRenderer")
     private val relatedRenderers = feedRenderers + "compactVideoRenderer"
+    private val notificationRenderers = setOf("notificationRenderer")
     private val heightLabel = Regex("""(\d+)[pP]""")
     private const val MIN_SHORT_MILLIS = 1_000L
     private const val MAX_SHORT_MILLIS = 180_000L
@@ -26,6 +27,26 @@ object RendererParser {
 
     /** Search responses use the same renderer shape as browse feeds. */
     fun parseSearch(json: JSONObject): FeedPage = parseHome(json)
+
+    /** History and subscriptions browse feeds reuse the same tolerant renderer walk. */
+    fun parseAccountFeed(json: JSONObject): FeedPage = parseHome(json)
+
+    /** Notifications put the video id inline and use message runs as text. */
+    fun parseNotifications(json: JSONObject): List<Video> =
+        runCatching {
+            collectRenderers(json, notificationRenderers).mapNotNull { renderer ->
+                videoFrom(renderer)?.let { video ->
+                    video.copy(
+                        title =
+                            textFrom(renderer, "shortMessage", "title", "headline")
+                                .ifBlank { video.title },
+                        channelName =
+                            textFrom(renderer, "notification", "ownerText", "longBylineText")
+                                .ifBlank { video.channelName },
+                    )
+                }
+            }
+        }.getOrElse { emptyList() }
 
     fun parseShorts(json: JSONObject): ShortsPage =
         runCatching {

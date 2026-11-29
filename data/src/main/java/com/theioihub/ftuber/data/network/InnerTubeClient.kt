@@ -29,6 +29,24 @@ open class InnerTubeClient(
         return post(ENDPOINT_BROWSE, body, config.browseClient)
     }
 
+    /**
+     * Authenticated read of an account feed. The same direct OkHttp client is used,
+     * with the Bearer token attached to this request only — never to Step 1 feeds
+     * and never persisted in a log or in the request body.
+     */
+    open suspend fun browseAccount(
+        browseId: String,
+        accessToken: String,
+        continuation: String? = null,
+    ): JSONObject {
+        val body =
+            JSONObject()
+                .put("context", accountContext())
+                .put("browseId", browseId)
+        if (!continuation.isNullOrBlank()) body.put("continuation", continuation)
+        return post(ENDPOINT_BROWSE, body, UserAgent.TV_CLIENT, accessToken)
+    }
+
     open suspend fun search(
         query: String,
         continuation: String? = null,
@@ -59,18 +77,30 @@ open class InnerTubeClient(
                 .put("gl", config.gl),
         )
 
+    /** Account reads pin uk/UA instead of following a caller-supplied config. */
+    private fun accountContext(): JSONObject =
+        JSONObject().put(
+            "client",
+            JSONObject()
+                .put("clientName", UserAgent.TV_CLIENT)
+                .put("clientVersion", UserAgent.TV_CLIENT_VERSION)
+                .put("hl", ACCOUNT_HL)
+                .put("gl", ACCOUNT_GL),
+        )
+
     private suspend fun post(
         endpoint: String,
         body: JSONObject,
         clientName: String,
+        accessToken: String? = null,
     ): JSONObject {
-        val request =
+        val builder =
             Request.Builder()
                 .url("https://www.youtube.com/youtubei/v1/$endpoint")
                 .header("User-Agent", UserAgent.forClient(clientName))
                 .header("Content-Type", "application/json")
-                .post(body.toString().toRequestBody(JSON_MEDIA_TYPE))
-                .build()
+        if (!accessToken.isNullOrBlank()) builder.header("Authorization", "Bearer $accessToken")
+        val request = builder.post(body.toString().toRequestBody(JSON_MEDIA_TYPE)).build()
 
         http.newCall(request).await().use { response ->
             if (!response.isSuccessful) {
@@ -108,6 +138,8 @@ open class InnerTubeClient(
         const val ENDPOINT_BROWSE = "browse"
         const val ENDPOINT_SEARCH = "search"
         const val ENDPOINT_PLAYER = "player"
+        const val ACCOUNT_HL = "uk"
+        const val ACCOUNT_GL = "UA"
         val JSON_MEDIA_TYPE = "application/json".toMediaType()
     }
 }

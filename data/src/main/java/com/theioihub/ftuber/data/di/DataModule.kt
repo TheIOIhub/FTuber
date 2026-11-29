@@ -24,7 +24,10 @@ object DataModule {
     // VideoRepositoryImpl has no @Inject constructor, so bind it explicitly.
     @Provides
     @Singleton
-    fun provideVideoRepository(client: InnerTubeClient): VideoRepository = VideoRepositoryImpl(client)
+    fun provideVideoRepository(
+        client: InnerTubeClient,
+        accounts: AccountRepository,
+    ): VideoRepository = VideoRepositoryImpl(client, accounts)
 
     @Provides
     @Singleton
