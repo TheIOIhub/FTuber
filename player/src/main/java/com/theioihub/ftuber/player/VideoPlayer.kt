@@ -94,26 +94,96 @@ internal fun buildMediaSource(
     }
 }
 
-internal fun createExoPlayer(
-    context: Context,
+/** Minimal sink over [ExoPlayer.repeatMode], so the sheet binding is JVM-testable. */
+internal interface RepeatModeSink {
+    var repeatMode: Int
+}
+
+/** Applies the per-video «Повторювати» switch to Media3. */
+internal fun applyRepeatMode(
+    sink: RepeatModeSink,
+    enabled: Boolean,
+) {
+    sink.repeatMode = if (enabled) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
+}
+
+private class ExoPlayerRepeatModeSink(private val player: ExoPlayer) : RepeatModeSink {
+    override var repeatMode: Int
+        get() = player.repeatMode
+        set(value) {
+            player.repeatMode = value
+        }
+}
+
+/** Where a freshly attached source should resume, and whether it should play. */
+internal data class PlaybackResume(
+    val positionMs: Long,
+    val shouldPlay: Boolean,
+)
+
+/**
+ * A quality switch swaps the URL on the *same* player: keep the live position
+ * and the user's play/pause choice instead of restarting from the stored mark.
+ * Only the very first source of a video starts at [startPositionMs].
+ */
+internal fun resumeForNewSource(
+    currentPositionMs: Long,
+    hasPrepared: Boolean,
+    wasPlaying: Boolean,
+    startPositionMs: Long,
+): PlaybackResume =
+    if (hasPrepared && currentPositionMs >= 0L) {
+        PlaybackResume(currentPositionMs, wasPlaying)
+    } else {
+        PlaybackResume(startPositionMs, true)
+    }
+
+/** Minimal target over Media3's track-selection parameters, so the cap is JVM-testable. */
+internal interface TrackSelectionTarget {
+    var parameters: TrackSelectionParameters
+}
+
+/**
+ * Re-applies the current quality cap to the track selector. The parser has
+ * already chosen one video rung per source, but Media3 still filters that rung
+ * by height: a player created at 360p keeps its stale cap forever unless it is
+ * refreshed here, so a 1080p upgrade would render black video with audio.
+ * `null` («Авто») clears the constraint again.
+ */
+internal fun applyTrackCap(
+    target: TrackSelectionTarget,
+    newBuilder: () -> TrackSelectionParameters.Builder,
     maxHeight: Int?,
-): ExoPlayer {
+) {
+    val cap = maxHeight?.takeIf { it > 0 }
+    target.parameters =
+        newBuilder()
+            .apply { if (cap != null) setMaxVideoSize(Int.MAX_VALUE, cap) }
+            .build()
+}
+
+private class ExoPlayerTrackSelectionTarget(
+    private val player: ExoPlayer,
+    private val context: Context,
+) : TrackSelectionTarget {
+    override var parameters: TrackSelectionParameters
+        get() = player.trackSelectionParameters
+        set(value) {
+            player.trackSelectionParameters = value
+        }
+
+    fun newBuilder(): TrackSelectionParameters.Builder = TrackSelectionParameters.Builder(context)
+}
+
+internal fun createExoPlayer(context: Context): ExoPlayer {
     val audioAttributes =
         AudioAttributes.Builder()
             .setUsage(C.USAGE_MEDIA)
             .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
             .build()
-    val player =
-        ExoPlayer.Builder(context)
-            .setAudioAttributes(audioAttributes, true)
-            .build()
-    if (maxHeight != null && maxHeight > 0) {
-        player.trackSelectionParameters =
-            TrackSelectionParameters.Builder(context)
-                .setMaxVideoSize(Int.MAX_VALUE, maxHeight)
-                .build()
-    }
-    return player
+    return ExoPlayer.Builder(context)
+        .setAudioAttributes(audioAttributes, true)
+        .build()
 }
 
 private fun ExoPlayer.seekBy(deltaMs: Long) {
@@ -153,6 +223,7 @@ private fun applyBrightness(
 @Suppress("FunctionName")
 fun VideoPlayer(
     source: PlaybackSource,
+    videoKey: String = "",
     startPositionMs: Long,
     isFullscreen: Boolean,
     onPosition: (Long) -> Unit,
@@ -165,7 +236,10 @@ fun VideoPlayer(
     onSetting: (String, Any) -> Unit = { _, _ -> Unit },
 ) {
     val context = LocalContext.current
-    val exoPlayer = remember { createExoPlayer(context.applicationContext, maxHeight) }
+    val exoPlayer = remember { createExoPlayer(context.applicationContext) }
+    val repeatModeSink = remember(exoPlayer) { ExoPlayerRepeatModeSink(exoPlayer) }
+    val trackSelectionTarget =
+        remember(exoPlayer) { ExoPlayerTrackSelectionTarget(exoPlayer, context.applicationContext) }
     val audioManager = remember { context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager }
     val maxStreamVolume = remember { audioManager?.getStreamMaxVolume(AudioManager.STREAM_MUSIC) ?: 1 }
     val initialBrightness =
@@ -178,19 +252,30 @@ fun VideoPlayer(
             current.toFloat() / maxStreamVolume.toFloat()
         }
 
-    var selectedTrackIndex by remember(source) { mutableIntStateOf(0) }
-    var resumeAtMs by remember(source) { mutableLongStateOf(startPositionMs) }
-    var showTrackSelector by remember(source) { mutableStateOf(false) }
-    var showQualitySelector by remember(source) { mutableStateOf(false) }
-    var showSettingsSheet by remember(source) { mutableStateOf(false) }
-    // Per-video settings outlive the sheet: they reset only when the source changes.
-    var videoSettings by remember(source) { mutableStateOf(PlayerVideoSettings()) }
-    // AppSettings stores side names (:player owns the enum); OFF disables a gesture.
+    // Keyed by video, not by source: a quality switch changes the stream URL but
+    // keeps the same video, so its sheet state and selected track must survive.
+    var selectedTrackIndex by remember(videoKey) { mutableIntStateOf(0) }
+    var resumeAtMs by remember(videoKey) { mutableLongStateOf(startPositionMs) }
+    var showTrackSelector by remember(videoKey) { mutableStateOf(false) }
+    var showQualitySelector by remember(videoKey) { mutableStateOf(false) }
+    var showSettingsSheet by remember(videoKey) { mutableStateOf(false) }
+    var hasPrepared by remember(videoKey) { mutableStateOf(false) }
+    // Per-video settings outlive the sheet and quality switches.
+    var videoSettings by remember(videoKey) { mutableStateOf(PlayerVideoSettings()) }
+    // AppSettings stores side names (:player owns the enum); the per-video sheet
+    // switches can disable either gesture regardless of the persisted side.
     val gestureSides =
-        remember(settings.brightnessGestureSide, settings.volumeGestureSide) {
-            PlayerGestures.mapGestureSides(
-                brightness = PlayerGestures.gestureSide(settings.brightnessGestureSide, GestureSide.LEFT),
-                volume = PlayerGestures.gestureSide(settings.volumeGestureSide, GestureSide.RIGHT),
+        remember(
+            settings.brightnessGestureSide,
+            settings.volumeGestureSide,
+            videoSettings.brightnessGesture,
+            videoSettings.volumeGesture,
+        ) {
+            PlayerGestures.effectiveGestureSides(
+                brightnessEnabled = videoSettings.brightnessGesture,
+                volumeEnabled = videoSettings.volumeGesture,
+                brightnessSide = PlayerGestures.gestureSide(settings.brightnessGestureSide, GestureSide.LEFT),
+                volumeSide = PlayerGestures.gestureSide(settings.volumeGestureSide, GestureSide.RIGHT),
             )
         }
     // Screen mode is per video, so the sheet and a pinch share one source of truth.
@@ -239,11 +324,31 @@ fun VideoPlayer(
         }
     }
 
+    // Bind the live sheet switches to Media3. Both effects are keyed by the
+    // value they own so a change is applied without recreating the player.
+    LaunchedEffect(repeatModeSink, videoSettings.repeat) {
+        applyRepeatMode(repeatModeSink, videoSettings.repeat)
+    }
+
+    LaunchedEffect(trackSelectionTarget, maxHeight) {
+        applyTrackCap(trackSelectionTarget, { trackSelectionTarget.newBuilder() }, maxHeight)
+    }
+
     LaunchedEffect(source, selectedTrackIndex) {
+        // Same ExoPlayer instance: swap the media source in place. The live
+        // position and play/pause state survive; only a new video starts over.
+        val resume =
+            resumeForNewSource(
+                currentPositionMs = exoPlayer.currentPosition,
+                hasPrepared = hasPrepared,
+                wasPlaying = exoPlayer.isPlaying,
+                startPositionMs = resumeAtMs,
+            )
         exoPlayer.setMediaSource(buildMediaSource(source, selectedTrackIndex))
         exoPlayer.prepare()
-        exoPlayer.seekTo(resumeAtMs)
-        exoPlayer.play()
+        exoPlayer.seekTo(resume.positionMs)
+        if (resume.shouldPlay) exoPlayer.play() else exoPlayer.pause()
+        hasPrepared = true
     }
 
     LaunchedEffect(interactionTick) {

@@ -231,14 +231,17 @@ fun PlayerGestureOverlay(
                             slop.markDragPassed()
 
                             if (!isFullscreen) {
+                                // Fullscreen never reaches this branch: no swipe
+                                // direction can minimize the player there.
                                 if (!minimizeSent && applied.y > 0f) {
                                     downwardDrag += applied.y
                                     val threshold = with(density) { 120.dp.toPx() }
                                     if (
-                                        downwardDrag > threshold &&
-                                        PlayerGestures.shouldMinimize(
+                                        PlayerGestures.shouldMinimizeDrag(
                                             fullscreen = false,
-                                            edge = startedInEdge,
+                                            startedInEdge = startedInEdge,
+                                            downwardDragPx = downwardDrag,
+                                            thresholdPx = threshold,
                                         )
                                     ) {
                                         minimizeSent = true

@@ -88,8 +88,8 @@ class PlayerSettingsSheetTest {
         val player = source("player/src/main/java/com/theioihub/ftuber/player/VideoPlayer.kt")
         val sheet = source("player/src/main/java/com/theioihub/ftuber/player/PlayerSettingsSheet.kt")
         assertTrue(
-            "per-video state must be hoisted into the player and keyed by source",
-            "remember(source) { mutableStateOf(PlayerVideoSettings()) }" in player,
+            "per-video state must survive a quality switch (same video key)",
+            "remember(videoKey) { mutableStateOf(PlayerVideoSettings()) }" in player,
         )
         assertTrue("sheet must receive hoisted state", "videoSettings = videoSettings" in player)
         assertFalse("sheet must not own per-video remembers", "mutableStateOf(false)" in sheet)
@@ -108,6 +108,24 @@ class PlayerSettingsSheetTest {
             "appliedMaxHeight: Int? = settings.maxHeight" in sheet,
         )
         assertTrue("quality value must read the applied cap", "when (appliedMaxHeight)" in sheet)
+    }
+
+    @Test
+    fun screenMode_appliesInFullscreenToo() {
+        val player = source("player/src/main/java/com/theioihub/ftuber/player/VideoPlayer.kt")
+        assertTrue("PlayerView resize mode must follow the shared per-video state", "view.resizeMode =" in player)
+        assertTrue("all three modes must be reachable", "RESIZE_MODE_FILL" in player)
+        assertTrue("FIT must be reachable", "RESIZE_MODE_FIT" in player)
+        assertTrue("ZOOM must be reachable", "RESIZE_MODE_ZOOM" in player)
+    }
+
+    @Test
+    fun sheetToggles_areBoundToPlayerEffects() {
+        val player = source("player/src/main/java/com/theioihub/ftuber/player/VideoPlayer.kt")
+
+        assertTrue("repeat switch must reach Media3", "applyRepeatMode(repeatModeSink" in player)
+        assertTrue("gesture switches must feed the overlay", "effectiveGestureSides(" in player)
+        assertTrue("quality cap must be refreshed when it changes", "applyTrackCap(trackSelectionTarget" in player)
     }
 
     private fun source(relativePath: String): String {

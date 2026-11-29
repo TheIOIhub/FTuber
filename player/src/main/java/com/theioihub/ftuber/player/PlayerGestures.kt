@@ -88,6 +88,23 @@ object PlayerGestures {
         fallback: GestureSide,
     ): GestureSide = GestureSide.entries.firstOrNull { it.name.equals(value, ignoreCase = true) } ?: fallback
 
+    /**
+     * Sides actually used by the overlay. The player sheet's per-video switches
+     * take precedence over the persisted side choice: an OFF switch disables its
+     * gesture even when Settings still names LEFT/RIGHT. Conflicts are resolved
+     * exactly as in [mapGestureSides] after the switches are applied.
+     */
+    fun effectiveGestureSides(
+        brightnessEnabled: Boolean,
+        volumeEnabled: Boolean,
+        brightnessSide: GestureSide,
+        volumeSide: GestureSide,
+    ): Pair<GestureSide, GestureSide> =
+        mapGestureSides(
+            if (brightnessEnabled) brightnessSide else GestureSide.OFF,
+            if (volumeEnabled) volumeSide else GestureSide.OFF,
+        )
+
     /** True when [x] lies on the requested half of a view of [width]. */
     fun isOnSide(
         x: Float,
@@ -161,6 +178,21 @@ object PlayerGestures {
         fullscreen: Boolean,
         edge: Boolean,
     ): Boolean = !fullscreen && !edge
+
+    /**
+     * Complete minimize decision for a vertical drag. Fullscreen — portrait or
+     * landscape — can never minimize, regardless of drag distance or edge.
+     */
+    fun shouldMinimizeDrag(
+        fullscreen: Boolean,
+        startedInEdge: Boolean,
+        downwardDragPx: Float,
+        thresholdPx: Float,
+    ): Boolean =
+        !fullscreen &&
+            !startedInEdge &&
+            downwardDragPx > thresholdPx &&
+            shouldMinimize(fullscreen, startedInEdge)
 
     /** Double-tap seek: left third rewinds, right third advances, middle is a no-op. */
     fun seekTarget(

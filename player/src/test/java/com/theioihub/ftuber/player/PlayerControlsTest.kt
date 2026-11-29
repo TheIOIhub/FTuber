@@ -56,5 +56,18 @@ class PlayerControlsTest {
         }
     }
 
+    @Test
+    fun progressControls_areThinAndKeepSeekAndTimeLabels() {
+        val controls = source("player/src/main/java/com/theioihub/ftuber/player/PlayerControls.kt")
+        val bar = controls.substringAfter("Column(modifier = Modifier.fillMaxWidth().background(BarBackground)")
+
+        assertTrue("progress slider must be thinner than the default", "Modifier.height(20.dp)" in bar)
+        assertTrue("slider thumb must be small", "Modifier.size(10.dp)" in bar)
+        assertTrue("seek callback must stay wired", "onValueChange = { onSeekTo(it.toLong()) }" in bar)
+        assertTrue("time labels must stay localized", "Formatters.duration(positionMs)" in bar)
+        assertTrue("duration label must stay localized", "Formatters.duration(durationMs)" in bar)
+        assertTrue("time text must be smaller", "fontSize = 10.sp" in bar)
+    }
+
     private fun source(relativePath: String): String = File(root, relativePath).readText()
 }

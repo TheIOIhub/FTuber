@@ -176,6 +176,40 @@ class WatchViewModelTest {
         }
 
     @Test
+    fun setQuality_keepsPlayerMountedAndPreservesPosition() =
+        runTest(mainDispatcher.dispatcher) {
+            val details = details()
+            val repo =
+                FakeVideoRepository(
+                    responses =
+                        mutableListOf(
+                            { _, _ -> Result.success(details) },
+                            { _, _ -> Result.success(details) },
+                        ),
+                )
+            val positions = FakePositions(initial = mapOf("vid-1" to 42_000L))
+            val viewModel = WatchViewModel(repo, positions, FakeSettingsRepository())
+
+            viewModel.load("vid-1")
+            advanceUntilIdle()
+            assertTrue(viewModel.state.value is UiState.Success)
+
+            viewModel.setQuality(720)
+
+            // The refetch must not publish Loading: doing so unmounts VideoPlayer
+            // and releases the ExoPlayer, restarting the video on every switch.
+            assertTrue("quality switch must not unmount the player", viewModel.state.value is UiState.Success)
+            assertEquals(720, viewModel.effectiveMaxHeight.value)
+            assertEquals("stored position must not be reset", 42_000L, viewModel.startPositionMs.value)
+
+            advanceUntilIdle()
+            assertTrue(viewModel.state.value is UiState.Success)
+            assertEquals(listOf("vid-1" to null, "vid-1" to 720), repo.calls)
+            assertEquals(42_000L, viewModel.startPositionMs.value)
+            viewModel.viewModelScope.cancel()
+        }
+
+    @Test
     fun globalPlayerSettings_persistViaSettingsRepository() =
         runTest(mainDispatcher.dispatcher) {
             val settings = FakeSettingsRepository()

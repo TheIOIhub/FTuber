@@ -38,7 +38,7 @@ fun ShortsPlayer(
     val currentOnError by rememberUpdatedState(onError)
     val player =
         remember {
-            createExoPlayer(context.applicationContext, null).apply {
+            createExoPlayer(context.applicationContext).apply {
                 repeatMode = Player.REPEAT_MODE_ONE
             }
         }

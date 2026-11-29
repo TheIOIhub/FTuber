@@ -53,5 +53,19 @@ class WatchScreenStructureTest {
         )
     }
 
+    @Test
+    fun rotation_doesNotRecreateThePlayerHost() {
+        val manifest = source("app/src/main/AndroidManifest.xml")
+        assertTrue(
+            "orientation changes must not destroy the activity (and its ExoPlayer)",
+            "android:configChanges=\"orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize\"" in manifest,
+        )
+        val player = source("player/src/main/java/com/theioihub/ftuber/player/VideoPlayer.kt")
+        assertTrue(
+            "the player instance must not be keyed by quality or source",
+            "remember { createExoPlayer(context.applicationContext) }" in player,
+        )
+    }
+
     private fun source(relativePath: String): String = File(root, relativePath).readText()
 }

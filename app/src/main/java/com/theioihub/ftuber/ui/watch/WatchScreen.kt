@@ -154,6 +154,7 @@ internal fun WatchScreen(
                 if (source != null) {
                     VideoPlayer(
                         source = source,
+                        videoKey = details.video.id,
                         startPositionMs = startPositionMs!!,
                         isFullscreen = isFullscreen,
                         onPosition = { positionMs -> viewModel.savePosition(positionMs) },

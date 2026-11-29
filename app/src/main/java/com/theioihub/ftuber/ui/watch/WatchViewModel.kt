@@ -99,8 +99,10 @@ class WatchViewModel
         }
 
         /**
-         * Player sheet callback. Only the catalog's global ids reach the repository;
-         * repeat, screen mode and gesture toggles remain local to the video/player.
+         * Player sheet callback. Only the catalog's global ids reach the repository.
+         * Repeat and the two gesture switches are consumed locally by the player host
+         * (`exoPlayer.repeatMode` and the effective overlay sides); screen mode is
+         * also local. None of them is persisted or silently ignored.
          */
         fun onPlayerSetting(
             id: String,
@@ -113,15 +115,26 @@ class WatchViewModel
         }
 
         /**
-         * Re-fetches the current video with a new max-height cap (null = «Авто»).
-         * The stored playback position — kept fresh by [savePosition] — becomes
-         * the new start position, so switching streams resumes instead of restarting.
+         * Re-fetches the current video with a new max-height cap (null = «Авто»)
+         * without clearing the successful state. The player keeps its instance
+         * and its live position across the source swap; the stored position is
+         * only used on a cold load.
          */
         fun setQuality(maxHeight: Int?) {
             val id = videoId ?: return
             this.maxHeight = maxHeight
             _effectiveMaxHeight.value = maxHeight
-            reloadPreservingPosition(id)
+            // Deliberately does NOT publish Loading: that would unmount the
+            // composable and release the ExoPlayer, restarting playback. The
+            // player swaps the new source in place and keeps its position.
+            loadJob?.cancel()
+            loadJob =
+                viewModelScope.launch {
+                    repo.videoDetails(id, maxHeight).fold(
+                        onSuccess = { details -> _state.value = UiState.Success(details) },
+                        onFailure = { /* keep the current source; Media3 errors surface separately */ },
+                    )
+                }
         }
 
         /**
