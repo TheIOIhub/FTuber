@@ -26,6 +26,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringArrayResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -52,15 +54,22 @@ fun AudioTrackSelector(
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
 ) {
+    val languageCodes = stringArrayResource(R.array.player_language_codes)
+    val languageNames = stringArrayResource(R.array.player_language_names)
+    val localizedNames = languageCodes.zip(languageNames).toMap()
+    val unknownLabel = stringResource(R.string.player_unknown_track)
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)) {
         Text(
-            text = "Аудіодоріжка",
+            text = stringResource(R.string.player_audio_track),
             color = Color.White,
             fontSize = 18.sp,
             modifier = Modifier.padding(bottom = 8.dp),
         )
         if (tracks.isEmpty()) {
-            Text(text = "Аудіодоріжки недоступні", color = Color.White.copy(alpha = 0.7f))
+            Text(
+                text = stringResource(R.string.player_audio_tracks_unavailable),
+                color = Color.White.copy(alpha = 0.7f),
+            )
             return@Column
         }
         tracks.forEachIndexed { index, track ->
@@ -75,7 +84,7 @@ fun AudioTrackSelector(
                 RadioButton(selected = index == selectedIndex, onClick = { onSelect(index) })
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = Formatters.audioTrackLabel(track),
+                    text = Formatters.audioTrackLabel(track, localizedNames, unknownLabel),
                     color = if (index == selectedIndex) AccentGreen else Color.White,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -117,7 +126,7 @@ fun QualitySelector(
 ) {
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)) {
         Text(
-            text = "Якість",
+            text = stringResource(R.string.player_quality),
             color = Color.White,
             fontSize = 18.sp,
             modifier = Modifier.padding(bottom = 8.dp),
@@ -138,7 +147,12 @@ fun QualitySelector(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = option.label,
+                    text =
+                        if (option.maxHeight == null) {
+                            stringResource(R.string.player_quality_auto)
+                        } else {
+                            option.label
+                        },
                     color = if (selected) AccentGreen else Color.White,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -178,12 +192,12 @@ fun PlayerControls(
             IconButton(onClick = onBack) {
                 Icon(
                     Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Назад",
+                    contentDescription = stringResource(R.string.player_back),
                     tint = Color.White,
                 )
             }
             Text(
-                text = "PiP · Недоступно",
+                text = stringResource(R.string.player_pip_unavailable),
                 color = Color.White.copy(alpha = 0.55f),
                 fontSize = 12.sp,
                 modifier = Modifier.weight(1f),
@@ -191,14 +205,14 @@ fun PlayerControls(
             IconButton(onClick = onOpenAudioTracks) {
                 Icon(
                     Icons.Default.Audiotrack,
-                    contentDescription = "Аудіодоріжка",
+                    contentDescription = stringResource(R.string.player_audio_track),
                     tint = Color.White,
                 )
             }
             IconButton(onClick = onOpenQuality) {
                 Icon(
                     Icons.Default.HighQuality,
-                    contentDescription = "Якість відео",
+                    contentDescription = stringResource(R.string.player_audio_video_quality),
                     tint = Color.White,
                 )
             }
@@ -210,7 +224,7 @@ fun PlayerControls(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = "−10 с",
+                text = stringResource(R.string.player_rewind),
                 color = Color.White,
                 fontSize = 16.sp,
                 modifier =
@@ -245,14 +259,14 @@ fun PlayerControls(
                 } else {
                     Icon(
                         Icons.Filled.PlayArrow,
-                        contentDescription = "Відтворити",
+                        contentDescription = stringResource(R.string.player_play),
                         tint = AccentGreen,
                         modifier = Modifier.height(28.dp),
                     )
                 }
             }
             Text(
-                text = "+10 с",
+                text = stringResource(R.string.player_forward),
                 color = Color.White,
                 fontSize = 16.sp,
                 modifier =
@@ -275,14 +289,17 @@ fun PlayerControls(
                 Text(text = Formatters.duration(positionMs), color = Color.White, fontSize = 12.sp)
                 Spacer(modifier = Modifier.weight(1f))
                 if (durationMs <= 0L) {
-                    Text(text = "НАЖИВО", color = AccentGreen, fontSize = 12.sp)
+                    Text(text = stringResource(R.string.player_live), color = AccentGreen, fontSize = 12.sp)
                     Spacer(modifier = Modifier.width(8.dp))
                 } else {
                     Text(text = Formatters.duration(durationMs), color = Color.White, fontSize = 12.sp)
                     Spacer(modifier = Modifier.width(8.dp))
                 }
                 Text(
-                    text = if (isFullscreen) "Вийти" else "Повний екран",
+                    text =
+                        stringResource(
+                            if (isFullscreen) R.string.player_exit_fullscreen else R.string.player_fullscreen,
+                        ),
                     color = AccentGreen,
                     fontSize = 12.sp,
                     modifier =

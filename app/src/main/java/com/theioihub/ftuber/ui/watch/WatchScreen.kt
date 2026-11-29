@@ -84,9 +84,9 @@ private tailrec fun Context.findActivity(): Activity? =
     }
 
 /**
- * Fullscreen is owned by the player composable; this screen applies the matching
- * window behavior. System bars are restored on every exit, including back
- * navigation away from the route.
+ * This screen is the single owner of fullscreen state; the window behavior
+ * follows it. System bars are restored on every exit, including back navigation
+ * away from the route and quality switches that rebuild the player.
  */
 @Composable
 private fun WatchWindowEffect(isFullscreen: Boolean) {
@@ -142,6 +142,7 @@ internal fun WatchScreen(
     WatchWindowEffect(isFullscreen = isFullscreen)
 
     LaunchedEffect(videoId) {
+        isFullscreen = false
         maxHeight = runCatching { settings.maxHeight.first() }.getOrNull()
         viewModel.load(videoId, maxHeight)
     }
@@ -169,12 +170,17 @@ internal fun WatchScreen(
                     VideoPlayer(
                         source = source,
                         startPositionMs = startPositionMs!!,
+                        isFullscreen = isFullscreen,
                         onPosition = { positionMs -> viewModel.savePosition(positionMs) },
                         onFullscreenChange = { fullscreen -> isFullscreen = fullscreen },
                         onMinimize = onBack,
                         onQualitySelected = { cap ->
                             maxHeight = cap
                             viewModel.setQuality(cap)
+                        },
+                        onError = { error ->
+                            isFullscreen = false
+                            viewModel.onPlaybackError(error)
                         },
                         maxHeight = maxHeight,
                     )
@@ -196,7 +202,7 @@ internal fun WatchScreen(
         if (!isFullscreen) {
             WatchContent(
                 state = state,
-                onRetry = viewModel::retry,
+                onRetry = viewModel::retryStream,
                 onRelatedClick = onRelatedClick,
             )
         }

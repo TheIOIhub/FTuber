@@ -7,6 +7,7 @@ import com.theioihub.ftuber.data.db.entity.FeedCacheEntity
 import com.theioihub.ftuber.data.db.entity.VideoEntity
 import com.theioihub.ftuber.domain.model.FeedPage
 import com.theioihub.ftuber.domain.model.HomeCategory
+import com.theioihub.ftuber.domain.model.Short
 import com.theioihub.ftuber.domain.model.ShortsPage
 import com.theioihub.ftuber.domain.model.Video
 import com.theioihub.ftuber.domain.model.VideoDetails
@@ -232,6 +233,39 @@ class HomeViewModelTest {
             viewModel.viewModelScope.cancel()
         }
 
+    @Test
+    fun shorts_exposesRealDedupedShortsFeedForTheHomeShelf() =
+        runTest(mainDispatcher.dispatcher) {
+            val repo =
+                FakeVideoRepository(
+                    responses = { _, _ -> Result.success(FeedPage(listOf(video("ordinary")), null)) },
+                    shortsPages =
+                        mutableListOf(
+                            ShortsPage(
+                                listOf(short("clip-a"), short("clip-a"), short("clip-b")),
+                                "SHORTS_NEXT",
+                            ),
+                        ),
+                )
+            val viewModel = HomeViewModel(repo, FakeVideoDao(), FakeFeedCacheDao())
+
+            advanceUntilIdle()
+
+            assertEquals(listOf("clip-a", "clip-b"), viewModel.shorts.value.map { it.id })
+            assertEquals(listOf<String?>(null), repo.shortsCalls)
+            assertEquals(45_000L, viewModel.shorts.value.first().durationMillis)
+            viewModel.viewModelScope.cancel()
+        }
+
+    private fun short(id: String) =
+        Short(
+            id = id,
+            title = "Коротке $id",
+            channelName = "Канал $id",
+            thumbnailUrl = "https://example.test/$id.jpg",
+            durationMillis = 45_000L,
+        )
+
     private fun video(id: String) =
         Video(
             id = id,
@@ -249,8 +283,10 @@ class HomeViewModelTest {
     private class FakeVideoRepository(
         var responses: (HomeCategory, String?) -> Result<FeedPage> = { _, _ -> Result.success(FeedPage(emptyList(), null)) },
         var gate: CompletableDeferred<Unit>? = null,
+        private val shortsPages: MutableList<ShortsPage> = mutableListOf(),
     ) : VideoRepository {
         val calls = mutableListOf<Pair<HomeCategory, String?>>()
+        val shortsCalls = mutableListOf<String?>()
 
         override suspend fun home(
             category: HomeCategory,
@@ -261,7 +297,16 @@ class HomeViewModelTest {
             return responses(category, continuation)
         }
 
-        override suspend fun shorts(continuation: String?): Result<ShortsPage> = Result.success(ShortsPage(emptyList(), null))
+        override suspend fun shorts(continuation: String?): Result<ShortsPage> {
+            shortsCalls += continuation
+            val page =
+                when {
+                    shortsPages.isEmpty() -> ShortsPage(emptyList(), null)
+                    shortsPages.size == 1 -> shortsPages.first()
+                    else -> shortsPages.removeAt(0)
+                }
+            return Result.success(page)
+        }
 
         override suspend fun videoDetails(
             videoId: String,

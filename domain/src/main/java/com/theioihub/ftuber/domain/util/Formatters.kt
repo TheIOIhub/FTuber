@@ -7,7 +7,7 @@ import java.util.Locale
 object Formatters {
     private val ukrainianLocale = Locale("uk")
     private const val UNKNOWN_TRACK_LABEL = "Невідома доріжка"
-    private val languageNames =
+    private val ukrainianLanguageNames =
         mapOf(
             "uk" to "Українська",
             "en" to "Англійська",
@@ -48,7 +48,17 @@ object Formatters {
         }
     }
 
-    fun audioTrackLabel(track: AudioTrack): String {
+    /**
+     * Prefers the renderer's own (already localized) track label. The pure-JVM
+     * defaults stay Ukrainian for existing domain consumers; Android callers
+     * pass a locale-loaded map and unknown label from `:player` resources so an
+     * English build never shows hardcoded Ukrainian text.
+     */
+    fun audioTrackLabel(
+        track: AudioTrack,
+        languageNames: Map<String, String> = ukrainianLanguageNames,
+        unknownLabel: String = UNKNOWN_TRACK_LABEL,
+    ): String {
         val label = track.label?.takeIf { it.isNotBlank() }
         if (label != null) return label
 
@@ -57,6 +67,6 @@ object Formatters {
                 ?.trim()
                 ?.lowercase(ukrainianLocale)
                 ?.substringBefore('-')
-        return languageNames[languageCode] ?: UNKNOWN_TRACK_LABEL
+        return languageNames[languageCode] ?: unknownLabel
     }
 }

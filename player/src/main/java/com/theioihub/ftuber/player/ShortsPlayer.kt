@@ -4,10 +4,13 @@ import android.view.ViewGroup
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
@@ -21,14 +24,18 @@ import com.theioihub.ftuber.domain.model.PlaybackSource
  * [source] is nullable on purpose: the screen composes this exactly once for
  * the whole pager, so an unresolved clip must stop/clear the player rather than
  * removing the composable (which would release the player and break reuse).
+ * Media URL failures are reported through [onError] so the screen can offer a
+ * retry for the current clip.
  */
 @Composable
 @Suppress("FunctionName")
 fun ShortsPlayer(
     source: PlaybackSource?,
+    onError: (Throwable) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val currentOnError by rememberUpdatedState(onError)
     val player =
         remember {
             createExoPlayer(context.applicationContext, null).apply {
@@ -37,7 +44,17 @@ fun ShortsPlayer(
         }
 
     DisposableEffect(player) {
-        onDispose { player.release() }
+        val listener =
+            object : Player.Listener {
+                override fun onPlayerError(error: PlaybackException) {
+                    currentOnError(error)
+                }
+            }
+        player.addListener(listener)
+        onDispose {
+            player.removeListener(listener)
+            player.release()
+        }
     }
 
     LaunchedEffect(player, source) {

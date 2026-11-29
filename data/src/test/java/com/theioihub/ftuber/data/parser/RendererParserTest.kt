@@ -157,6 +157,35 @@ class RendererParserTest {
     }
 
     @Test
+    fun extractStreams_capAboveProgressiveCeilingChoosesAdaptive() {
+        val json = fixture("player.json")
+        // A progressive source is present, but it stops at 720p.
+        json.getJSONObject("streamingData").getJSONArray("adaptiveFormats").put(
+            JSONObject(
+                """
+                {"mimeType":"video/mp4","url":"https://googlevideo.test/video-2160",
+                 "height":2160,"qualityLabel":"2160p","bitrate":12000000}
+                """.trimIndent(),
+            ),
+        )
+
+        val source = RendererParser.extractStreams(json, 2160).singleOrNull()
+
+        assertTrue("2160p must come from the adaptive array", source is PlaybackSource.Merged)
+        val merged = source as PlaybackSource.Merged
+        assertEquals("https://googlevideo.test/video-2160", merged.videoUrl)
+        assertEquals(2160, merged.height)
+        val capped = RendererParser.extractStreams(fixture("player.json"), 720).singleOrNull()
+        assertTrue("low caps still use the progressive fallback", capped is PlaybackSource.Progressive)
+        assertEquals("https://googlevideo.test/progressive-720", (capped as PlaybackSource.Progressive).url)
+        assertEquals(listOf("uk", "en", "de"), merged.audioTracks.map { it.languageCode })
+        assertEquals(
+            listOf("Українська", "Англійська", "Німецька"),
+            merged.audioTracks.map { Formatters.audioTrackLabel(it) },
+        )
+    }
+
+    @Test
     fun extractStreams_collectsAllAudioTracks() {
         val json = fixture("player.json")
         json.getJSONObject("streamingData").remove("formats")

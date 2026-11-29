@@ -104,7 +104,9 @@ internal fun ShortsScreen(
 
     Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
         // Always composed: only `source` changes between clips, never the player instance.
-        ShortsPlayer(source = source, modifier = Modifier.fillMaxSize())
+        ShortsPlayer(source = source, modifier = Modifier.fillMaxSize(), onError = {
+            current?.id?.let(viewModel::onStreamError)
+        })
 
         if (items.isEmpty()) {
             LoadingOrError(state = state, onRetry = viewModel::refresh)
@@ -215,6 +217,10 @@ internal fun ShortsScreen(
                         color = Color.White,
                         fontSize = 12.sp,
                     )
+                    Spacer(Modifier.height(8.dp))
+                    Button(onClick = { viewModel.retryStream(short.id) }) {
+                        Text(stringResource(R.string.retry))
+                    }
                 }
             }
         }

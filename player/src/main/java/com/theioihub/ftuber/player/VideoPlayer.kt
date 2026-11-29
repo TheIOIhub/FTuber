@@ -29,6 +29,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.datasource.DataSource
@@ -137,18 +138,22 @@ private fun applyBrightness(
  * audio track rebuilds the Merged source with that track's url, restores the
  * previous position and resumes. A quality choice is reported upward through
  * [onQualitySelected] because this module depends only on `:domain`; the host
- * re-fetches the source with that max-height cap. Both choices are local to
- * this source/video.
+ * re-fetches the source with that max-height cap. Media URL failures are
+ * reported through [onError] so the host can show a retry affordance.
+ * Fullscreen is owned by the host and passed back in as [isFullscreen]; this
+ * composable only requests transitions through [onFullscreenChange].
  */
 @Composable
 @Suppress("FunctionName")
 fun VideoPlayer(
     source: PlaybackSource,
     startPositionMs: Long,
+    isFullscreen: Boolean,
     onPosition: (Long) -> Unit,
     onFullscreenChange: (Boolean) -> Unit,
     onMinimize: () -> Unit,
     onQualitySelected: (Int?) -> Unit,
+    onError: (Throwable) -> Unit,
     maxHeight: Int? = null,
 ) {
     val context = LocalContext.current
@@ -169,7 +174,6 @@ fun VideoPlayer(
     var resumeAtMs by remember(source) { mutableLongStateOf(startPositionMs) }
     var showTrackSelector by remember(source) { mutableStateOf(false) }
     var showQualitySelector by remember(source) { mutableStateOf(false) }
-    var isFullscreen by remember(source) { mutableStateOf(false) }
     var controlsVisible by remember { mutableStateOf(true) }
     var interactionTick by remember { mutableIntStateOf(0) }
     var isPlaying by remember { mutableStateOf(false) }
@@ -178,12 +182,17 @@ fun VideoPlayer(
 
     val tracks = (source as? PlaybackSource.Merged)?.audioTracks.orEmpty()
     val currentOnPosition by rememberUpdatedState(onPosition)
+    val currentOnError by rememberUpdatedState(onError)
 
     DisposableEffect(exoPlayer) {
         val listener =
             object : Player.Listener {
                 override fun onIsPlayingChanged(playing: Boolean) {
                     isPlaying = playing
+                }
+
+                override fun onPlayerError(error: PlaybackException) {
+                    currentOnError(error)
                 }
             }
         exoPlayer.addListener(listener)
@@ -223,7 +232,6 @@ fun VideoPlayer(
     }
 
     BackHandler(enabled = isFullscreen) {
-        isFullscreen = false
         onFullscreenChange(false)
     }
 
@@ -270,7 +278,6 @@ fun VideoPlayer(
                 isFullscreen = isFullscreen,
                 onBack = {
                     if (isFullscreen) {
-                        isFullscreen = false
                         onFullscreenChange(false)
                     } else {
                         onMinimize()
@@ -282,10 +289,7 @@ fun VideoPlayer(
                 onRewind = { exoPlayer.seekBy(-10_000L) },
                 onForward = { exoPlayer.seekBy(10_000L) },
                 onSeekTo = { exoPlayer.seekTo(it) },
-                onToggleFullscreen = {
-                    isFullscreen = !isFullscreen
-                    onFullscreenChange(isFullscreen)
-                },
+                onToggleFullscreen = { onFullscreenChange(!isFullscreen) },
                 onOpenAudioTracks = {
                     showTrackSelector = true
                     interactionTick += 1

@@ -94,6 +94,39 @@ class WatchViewModelTest {
         }
 
     @Test
+    fun playbackError_surfacesErrorAndRetryStreamRefetchesWithCap() =
+        runTest(mainDispatcher.dispatcher) {
+            val details = details()
+            val positions = FakePositions(initial = mapOf("vid-1" to 42_000L))
+            val repo =
+                FakeVideoRepository(
+                    responses =
+                        mutableListOf(
+                            { _, _ -> Result.success(details) },
+                            { _, _ -> Result.success(details) },
+                        ),
+                )
+            val viewModel = WatchViewModel(repo, positions)
+
+            viewModel.load("vid-1", 1080)
+            advanceUntilIdle()
+            assertEquals(1, repo.calls.size)
+
+            // Media3 reports a failed googlevideo.com URL after the details loaded.
+            viewModel.onPlaybackError(IOException("HTTP 403 on media URL"))
+            advanceUntilIdle()
+            assertTrue(viewModel.state.value is UiState.Error)
+
+            viewModel.retryStream()
+            advanceUntilIdle()
+
+            assertEquals(listOf("vid-1" to 1080, "vid-1" to 1080), repo.calls)
+            assertEquals(details, (viewModel.state.value as UiState.Success).data)
+            assertEquals(42_000L, viewModel.startPositionMs.value)
+            viewModel.viewModelScope.cancel()
+        }
+
+    @Test
     fun positionIsUsedAsStartPosition() =
         runTest(mainDispatcher.dispatcher) {
             val positions = FakePositions(initial = mapOf("vid-1" to 42_000L))

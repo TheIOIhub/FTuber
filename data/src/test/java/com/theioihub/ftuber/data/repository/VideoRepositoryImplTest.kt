@@ -154,12 +154,7 @@ class VideoRepositoryImplTest {
     fun videoDetails_refetchesPlayerAfter403() =
         runBlocking {
             val client = FakeClient(playerJson = fixture("player.json"), playerFailures = 1)
-            var invalidations = 0
-            val repository =
-                VideoRepositoryImpl(
-                    client = client,
-                    invalidatePlayer = { invalidations += 1 },
-                )
+            val repository = VideoRepositoryImpl(client)
 
             val result = repository.videoDetails("player_video", null)
 
@@ -170,26 +165,55 @@ class VideoRepositoryImplTest {
             assertEquals("Опис тестового відео", details.description)
             assertEquals(listOf("related_one"), details.related.map { it.id })
             assertEquals(listOf("player_video", "player_video"), client.playerIds)
-            assertEquals(1, invalidations)
         }
 
     @Test
     fun videoDetails_returnsFailureAfterSecond403() =
         runBlocking {
             val client = FakeClient(playerJson = fixture("player.json"), playerFailures = 2)
-            var invalidations = 0
-            val repository =
-                VideoRepositoryImpl(
-                    client = client,
-                    invalidatePlayer = { invalidations += 1 },
-                )
+            val repository = VideoRepositoryImpl(client)
 
             val result = repository.videoDetails("player_video", null)
 
             assertTrue(result.isFailure)
             assertEquals("HTTP 403", result.exceptionOrNull()?.message)
             assertEquals(listOf("player_video", "player_video"), client.playerIds)
-            assertEquals(1, invalidations)
+        }
+
+    @Test
+    fun videoDetails_retryReplacesExpiredMediaUrlWithFreshOne() =
+        runBlocking {
+            val fresh = fixture("player.json")
+            fresh.getJSONObject("streamingData").getJSONArray("formats").getJSONObject(0).put(
+                "url",
+                "https://googlevideo.test/fresh-720",
+            )
+            val responses =
+                mutableListOf<Result<JSONObject>>(
+                    Result.failure(IOException("HTTP 403 on expired URL")),
+                    Result.success(fresh),
+                )
+            val client =
+                object : InnerTubeClient() {
+                    override suspend fun browse(
+                        browseId: String,
+                        continuation: String?,
+                    ): JSONObject = JSONObject()
+
+                    override suspend fun search(
+                        query: String,
+                        continuation: String?,
+                    ): JSONObject = JSONObject()
+
+                    override suspend fun player(videoId: String): JSONObject = responses.removeAt(0).getOrThrow()
+                }
+            val repository = VideoRepositoryImpl(client)
+
+            val stream = repository.videoDetails("player_video", 720).getOrThrow().streams.singleOrNull()
+
+            assertTrue(stream is PlaybackSource.Progressive)
+            assertEquals("https://googlevideo.test/fresh-720", (stream as PlaybackSource.Progressive).url)
+            assertTrue(responses.isEmpty())
         }
 
     @Test

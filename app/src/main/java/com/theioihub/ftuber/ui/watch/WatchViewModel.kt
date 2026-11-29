@@ -63,6 +63,11 @@ class WatchViewModel
                 }
         }
 
+        /** A failed media URL (HTTP 403, expired signature) becomes the same retryable error state. */
+        fun onPlaybackError(error: Throwable) {
+            _state.value = UiState.Error(error)
+        }
+
         /**
          * Re-fetches the current video with a new max-height cap (null = «Авто»).
          * The stored playback position — kept fresh by [savePosition] — becomes
@@ -71,6 +76,19 @@ class WatchViewModel
         fun setQuality(maxHeight: Int?) {
             val id = videoId ?: return
             this.maxHeight = maxHeight
+            reloadPreservingPosition(id)
+        }
+
+        /**
+         * Media3 reported a failure for the resolved URL. Re-fetch the details
+         * at the current cap so a fresh signed URL replaces the expired one.
+         */
+        fun retryStream() {
+            val id = videoId ?: return
+            reloadPreservingPosition(id)
+        }
+
+        private fun reloadPreservingPosition(id: String) {
             loadJob?.cancel()
             _state.value = UiState.Loading
             loadJob =
@@ -92,8 +110,7 @@ class WatchViewModel
         }
 
         fun retry() {
-            val id = videoId ?: return
-            load(id, maxHeight)
+            retryStream()
         }
 
         fun savePosition(positionMs: Long) {

@@ -23,6 +23,7 @@
 
     <string name="badge_live">НАЖИВО</string>
     <string name="shorts_shelf">Короткі відео</string>
+    <string name="home_empty">Стрічка порожня</string>
     <string name="load_more">Завантажити ще</string>
     <string name="retry">Повторити</string>
 

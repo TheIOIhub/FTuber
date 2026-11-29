@@ -189,6 +189,36 @@ class ShortsViewModelTest {
             viewModel.viewModelScope.cancel()
         }
 
+    @Test
+    fun mediaUrlError_marksClipForRetryAndRetryStreamResolvesItAgain() =
+        runTest(mainDispatcher.dispatcher) {
+            val repo =
+                FakeVideoRepository(
+                    shortsPages = mutableListOf(ShortsPage(listOf(short("a")), null)),
+                )
+            val viewModel = ShortsViewModel(repo)
+
+            viewModel.load()
+            advanceUntilIdle()
+            viewModel.resolve("a")
+            advanceUntilIdle()
+            assertEquals(details("a"), viewModel.streams.value["a"])
+
+            // Media3 reports a failed URL; the screen clears that clip's resolved
+            // stream so its own retry affordance can be shown.
+            viewModel.onStreamError("a")
+            advanceUntilIdle()
+            assertTrue(viewModel.streams.value.containsKey("a"))
+            assertEquals(null, viewModel.streams.value["a"])
+
+            viewModel.retryStream("a")
+            advanceUntilIdle()
+
+            assertEquals(details("a"), viewModel.streams.value["a"])
+            assertEquals(2, repo.videoDetailsCalls)
+            viewModel.viewModelScope.cancel()
+        }
+
     private fun short(id: String) =
         Short(
             id = id,

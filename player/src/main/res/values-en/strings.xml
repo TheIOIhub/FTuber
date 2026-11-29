@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_audio_track">Audio track</string>
+    <string name="player_audio_video_quality">Video quality</string>
+    <string name="player_audio_tracks_unavailable">Audio tracks unavailable</string>
+    <string name="player_quality">Quality</string>
+    <string name="player_quality_auto">Auto</string>
+    <string name="player_back">Back</string>
+    <string name="player_pip_unavailable">PiP · Unavailable</string>
+    <string name="player_rewind">−10 s</string>
+    <string name="player_forward">+10 s</string>
+    <string name="player_play">Play</string>
+    <string name="player_live">LIVE</string>
+    <string name="player_exit_fullscreen">Exit</string>
+    <string name="player_fullscreen">Full screen</string>
+    <string name="player_unknown_track">Unknown track</string>
+
+    <string-array name="player_language_codes">
+        <item>uk</item>
+        <item>en</item>
+        <item>ru</item>
+        <item>de</item>
+        <item>fr</item>
+        <item>es</item>
+        <item>it</item>
+        <item>pl</item>
+        <item>tr</item>
+    </string-array>
+    <string-array name="player_language_names">
+        <item>Ukrainian</item>
+        <item>English</item>
+        <item>Russian</item>
+        <item>German</item>
+        <item>French</item>
+        <item>Spanish</item>
+        <item>Italian</item>
+        <item>Polish</item>
+        <item>Turkish</item>
+    </string-array>
+</resources>

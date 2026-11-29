@@ -108,21 +108,33 @@ object RendererParser {
         val cap = maxHeight?.takeIf { it > 0 }
 
         val progressive = bestFormat(streaming.optJSONArray("formats"), cap)
-        if (progressive != null && progressive.optString("url").isNotBlank()) {
-            return PlaybackSource.Progressive(
-                url = progressive.optString("url"),
-                mimeType = progressive.optString("mimeType"),
-                height = heightOf(progressive),
+        val progressiveUrl = progressive?.optString("url")?.takeIf { it.isNotBlank() }
+        val adaptive = streaming.optJSONArray("adaptiveFormats")
+        val adaptiveVideo = bestFormat(adaptive, cap)
+        val adaptiveUrl = adaptiveVideo?.optString("url")?.takeIf { it.isNotBlank() }
+        val adaptiveHeight = adaptiveVideo?.let(::heightOf)
+
+        // Progressive formats stop around 720p. A higher adaptive rung must win
+        // even when a progressive source is present, otherwise 1080p/1440p/2160p
+        // silently play at 720p and lose the language-named audio tracks that
+        // only Merged sources carry.
+        if (
+            adaptiveUrl != null &&
+            adaptiveHeight != null &&
+            (progressive == null || adaptiveHeight > heightOf(progressive))
+        ) {
+            return PlaybackSource.Merged(
+                videoUrl = adaptiveUrl,
+                audioTracks = audioTracks(adaptive),
+                height = adaptiveHeight,
             )
         }
 
-        val adaptive = streaming.optJSONArray("adaptiveFormats")
-        val video = bestFormat(adaptive, cap)
-        if (video != null && video.optString("url").isNotBlank()) {
-            return PlaybackSource.Merged(
-                videoUrl = video.optString("url"),
-                audioTracks = audioTracks(adaptive),
-                height = heightOf(video),
+        if (progressive != null && progressiveUrl != null) {
+            return PlaybackSource.Progressive(
+                url = progressiveUrl,
+                mimeType = progressive.optString("mimeType"),
+                height = heightOf(progressive),
             )
         }
 

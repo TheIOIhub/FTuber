@@ -53,7 +53,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import coil.compose.AsyncImage
 import com.theioihub.ftuber.R
 import com.theioihub.ftuber.domain.model.HomeCategory
-import com.theioihub.ftuber.domain.model.Video
+import com.theioihub.ftuber.domain.model.Short
 import com.theioihub.ftuber.ui.common.Feedback
 import com.theioihub.ftuber.ui.common.UiState
 import com.theioihub.ftuber.ui.theme.FTuberGreen
@@ -67,6 +67,7 @@ internal fun HomeScreen(
     val viewModel: HomeViewModel = hiltViewModel()
     val uiState by viewModel.state.collectAsState()
     val selectedCategory by viewModel.category.collectAsState()
+    val shorts by viewModel.shorts.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     val loadFailedText = stringResource(R.string.error_load)
     val loadMoreFailedText = stringResource(R.string.error_load_more)
@@ -95,6 +96,10 @@ internal fun HomeScreen(
                     if (state.isRefreshing) {
                         LinearProgressIndicator(modifier = Modifier.fillMaxWidth().height(2.dp))
                     }
+                    if (state.data.items.isEmpty()) {
+                        EmptyState(onRetry = viewModel::refresh)
+                        return@Column
+                    }
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
@@ -103,9 +108,9 @@ internal fun HomeScreen(
                         items(state.data.items, key = { it.id }) { video ->
                             VideoCard(video = video, onClick = { onVideoClick(video.id) })
                         }
-                        if (state.data.items.isNotEmpty()) {
+                        if (shorts.isNotEmpty()) {
                             item {
-                                ShortsShelf(videos = state.data.items.take(6), onShortClick = onShortClick)
+                                ShortsShelf(shorts = shorts, onShortClick = onShortClick)
                             }
                         }
                         if (state.data.continuation != null && !state.isRefreshing) {
@@ -232,8 +237,26 @@ private fun ErrorState(onRetry: () -> Unit) {
 }
 
 @Composable
+private fun EmptyState(onRetry: () -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxSize().padding(24.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = stringResource(R.string.home_empty),
+            style = MaterialTheme.typography.titleMedium,
+        )
+        Spacer(Modifier.height(12.dp))
+        Button(onClick = onRetry) {
+            Text(stringResource(R.string.retry))
+        }
+    }
+}
+
+@Composable
 private fun ShortsShelf(
-    videos: List<Video>,
+    shorts: List<Short>,
     onShortClick: (String) -> Unit,
 ) {
     Column {
@@ -246,15 +269,15 @@ private fun ShortsShelf(
             modifier = Modifier.horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            videos.forEach { video ->
+            shorts.forEach { short ->
                 Column(
                     modifier =
                         Modifier
                             .width(104.dp)
-                            .clickable { onShortClick(video.id) },
+                            .clickable { onShortClick(short.id) },
                 ) {
                     AsyncImage(
-                        model = video.thumbnailUrl,
+                        model = short.thumbnailUrl,
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
                         modifier =
@@ -264,7 +287,7 @@ private fun ShortsShelf(
                                 .clip(RoundedCornerShape(8.dp)),
                     )
                     Text(
-                        text = video.title,
+                        text = short.title,
                         style = MaterialTheme.typography.bodySmall,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,

@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_audio_track">Аудіодоріжка</string>
+    <string name="player_audio_video_quality">Якість відео</string>
+    <string name="player_audio_tracks_unavailable">Аудіодоріжки недоступні</string>
+    <string name="player_quality">Якість</string>
+    <string name="player_quality_auto">Авто</string>
+    <string name="player_back">Назад</string>
+    <string name="player_pip_unavailable">PiP · Недоступно</string>
+    <string name="player_rewind">−10 с</string>
+    <string name="player_forward">+10 с</string>
+    <string name="player_play">Відтворити</string>
+    <string name="player_live">НАЖИВО</string>
+    <string name="player_exit_fullscreen">Вийти</string>
+    <string name="player_fullscreen">Повний екран</string>
+    <string name="player_unknown_track">Невідома доріжка</string>
+
+    <!-- Same order as player_language_codes; consumed by Formatters.audioTrackLabel. -->
+    <string-array name="player_language_codes">
+        <item>uk</item>
+        <item>en</item>
+        <item>ru</item>
+        <item>de</item>
+        <item>fr</item>
+        <item>es</item>
+        <item>it</item>
+        <item>pl</item>
+        <item>tr</item>
+    </string-array>
+    <string-array name="player_language_names">
+        <item>Українська</item>
+        <item>Англійська</item>
+        <item>Російська</item>
+        <item>Німецька</item>
+        <item>Французька</item>
+        <item>Іспанська</item>
+        <item>Італійська</item>
+        <item>Польська</item>
+        <item>Турецька</item>
+    </string-array>
+</resources>

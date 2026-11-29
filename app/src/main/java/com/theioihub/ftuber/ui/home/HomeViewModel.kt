@@ -6,7 +6,9 @@ import com.theioihub.ftuber.data.db.dao.FeedCacheDao
 import com.theioihub.ftuber.data.db.dao.VideoDao
 import com.theioihub.ftuber.domain.model.FeedPage
 import com.theioihub.ftuber.domain.model.HomeCategory
+import com.theioihub.ftuber.domain.model.Short
 import com.theioihub.ftuber.domain.repository.VideoRepository
+import com.theioihub.ftuber.domain.util.ShortsMerger
 import com.theioihub.ftuber.ui.common.Feedback
 import com.theioihub.ftuber.ui.common.UiState
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -39,10 +41,15 @@ class HomeViewModel
         private val _feedback = MutableSharedFlow<Feedback>(extraBufferCapacity = 1)
         val feedback: Flow<Feedback> = _feedback.asSharedFlow()
 
+        /** Real Shorts feed for the 9:16 shelf; never the ordinary Home videos. */
+        private val _shorts = MutableStateFlow<List<Short>>(emptyList())
+        val shorts: StateFlow<List<Short>> = _shorts.asStateFlow()
+
         private val selectedCategory = MutableStateFlow(HomeCategory.FOR_YOU)
         val category: StateFlow<HomeCategory> = selectedCategory.asStateFlow()
         private var continuation: String? = null
         private var loadJob: Job? = null
+        private var shortsJob: Job? = null
 
         init {
             viewModelScope.launch {
@@ -65,6 +72,19 @@ class HomeViewModel
                     }
             }
             load(selectedCategory.value, continuation = null, append = false)
+            loadShorts()
+        }
+
+        /** The shelf uses the dedicated Shorts endpoint, including its live/clip filtering. */
+        private fun loadShorts() {
+            shortsJob?.cancel()
+            shortsJob =
+                viewModelScope.launch {
+                    repo.shorts(null).fold(
+                        onSuccess = { page -> _shorts.value = ShortsMerger.merge(emptyList(), page) },
+                        onFailure = { _shorts.value = emptyList() },
+                    )
+                }
         }
 
         fun select(category: HomeCategory) {
@@ -76,6 +96,7 @@ class HomeViewModel
 
         fun refresh() {
             load(selectedCategory.value, continuation = null, append = false)
+            loadShorts()
         }
 
         fun loadMore() {

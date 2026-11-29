@@ -60,6 +60,22 @@ class FormattersTest {
         assertEquals("Невідома доріжка", Formatters.audioTrackLabel(track()))
     }
 
+    @Test
+    fun audioTrackLabel_usesCallerSuppliedLocaleNamesWhenProvided() {
+        val englishNames = mapOf("en" to "English", "uk" to "Ukrainian")
+
+        assertEquals(
+            "English",
+            Formatters.audioTrackLabel(track(languageCode = "en"), englishNames, "Unknown track"),
+        )
+        assertEquals(
+            "Unknown track",
+            Formatters.audioTrackLabel(track(languageCode = "de"), englishNames, "Unknown track"),
+        )
+        // The pure-JVM default stays Ukrainian so existing domain consumers are unchanged.
+        assertEquals("Німецька", Formatters.audioTrackLabel(track(languageCode = "de")))
+    }
+
     private fun track(
         languageCode: String? = null,
         label: String? = null,

@@ -16,12 +16,12 @@ import java.io.IOException
  *
  * Stream URLs are short-lived and are never cached or persisted here: every
  * [videoDetails] call asks the client for a fresh player response, retrying
- * once when the first response is rejected (HTTP 403 / [IOException]).
+ * once when the first response is rejected (HTTP 403 / [IOException]). There is
+ * no player state to invalidate — the retry itself fetches a signed URL anew.
  */
 class VideoRepositoryImpl(
     private val client: InnerTubeClient,
     private val parser: RendererParser = RendererParser,
-    val invalidatePlayer: suspend (String) -> Unit = {},
 ) : VideoRepository {
     /** Sticky for the session: a rejected FEshorts browse stays rejected. */
     private var shortsUseSearch = false
@@ -107,7 +107,6 @@ class VideoRepositoryImpl(
         try {
             client.player(videoId)
         } catch (failure: IOException) {
-            invalidatePlayer(videoId)
             client.player(videoId)
         }
 

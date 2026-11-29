@@ -124,6 +124,22 @@ class ShortsViewModel
             job.start()
         }
 
+        /**
+         * Media3 reported a failed media URL. Mark the clip as resolved-but-unplayable
+         * (rather than leaving it absent) so the screen can show its retry button.
+         */
+        fun onStreamError(videoId: String) {
+            resolvingJobs.remove(videoId)?.cancel()
+            publishStream(videoId, null, resolutionGeneration)
+        }
+
+        /** Drop the stale details and resolve the clip again with a fresh signed URL. */
+        fun retryStream(videoId: String) {
+            resolvingJobs.remove(videoId)?.cancel()
+            _streams.value = _streams.value - videoId
+            resolve(videoId)
+        }
+
         private fun publishStream(
             videoId: String,
             details: VideoDetails?,
