@@ -1,5 +1,6 @@
 package com.theioihub.ftuber.data.repository
 
+import com.theioihub.ftuber.data.network.AccountUnauthorizedException
 import com.theioihub.ftuber.data.network.InnerTubeClient
 import com.theioihub.ftuber.data.parser.RendererParser
 import com.theioihub.ftuber.domain.model.FeedPage
@@ -74,28 +75,44 @@ class VideoRepositoryImpl(
 
     override suspend fun accountHistory(continuation: String?): Result<FeedPage> =
         result {
-            val token = accountToken()
             val page =
-                parser.parseAccountFeed(client.browseAccount(HISTORY_BROWSE_ID, token, continuation))
+                parser.parseAccountFeed(browseAccountWithRefresh(HISTORY_BROWSE_ID, continuation))
             page.copy(items = page.items.distinctBy { it.id })
         }
 
     override suspend fun subscriptions(continuation: String?): Result<FeedPage> =
         result {
-            val token = accountToken()
             val page =
-                parser.parseAccountFeed(client.browseAccount(SUBSCRIPTIONS_BROWSE_ID, token, continuation))
+                parser.parseAccountFeed(browseAccountWithRefresh(SUBSCRIPTIONS_BROWSE_ID, continuation))
             page.copy(items = page.items.distinctBy { it.id })
         }
 
     override suspend fun notifications(): Result<List<Video>> =
         result {
-            val token = accountToken()
-            parser.parseNotifications(client.browseAccount(NOTIFICATIONS_BROWSE_ID, token))
+            parser.parseNotifications(browseAccountWithRefresh(NOTIFICATIONS_BROWSE_ID))
         }
 
     /** Resolve the Bearer token first; a failed token must never cause a network call. */
     private suspend fun accountToken(): String = accounts.accessToken().getOrElse { throw it }
+
+    /**
+     * An early 401 means the token was revoked before its local expiry. Force one
+     * refresh and retry this read once with the new token. A failed refresh (e.g.
+     * invalid_grant) propagates through the existing signed-out path; a second 401
+     * is not retried.
+     */
+    private suspend fun browseAccountWithRefresh(
+        browseId: String,
+        continuation: String? = null,
+    ): JSONObject {
+        val token = accountToken()
+        return try {
+            client.browseAccount(browseId, token, continuation)
+        } catch (unauthorized: AccountUnauthorizedException) {
+            val fresh = accounts.invalidateAccessToken().getOrElse { throw it }
+            client.browseAccount(browseId, fresh, continuation)
+        }
+    }
 
     private suspend fun <T> result(block: suspend () -> T): Result<T> =
         try {

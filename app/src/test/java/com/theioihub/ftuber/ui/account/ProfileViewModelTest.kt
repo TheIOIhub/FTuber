@@ -101,6 +101,8 @@ class ProfileViewModelTest {
             return Result.failure(UnsupportedOperationException())
         }
 
+        override suspend fun invalidateAccessToken(): Result<String> = Result.failure(UnsupportedOperationException())
+
         override suspend fun completeLogin(deviceCode: String): Result<Account> = Result.failure(UnsupportedOperationException())
 
         override suspend fun signOut() {

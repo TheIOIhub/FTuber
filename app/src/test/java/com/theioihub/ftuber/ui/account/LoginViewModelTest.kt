@@ -135,6 +135,8 @@ class LoginViewModelTest {
 
         override suspend fun accessToken(): Result<String> = Result.success("token")
 
+        override suspend fun invalidateAccessToken(): Result<String> = Result.success("token")
+
         override suspend fun completeLogin(deviceCode: String): Result<Account> {
             completedCodes += deviceCode
             pollGate?.await()

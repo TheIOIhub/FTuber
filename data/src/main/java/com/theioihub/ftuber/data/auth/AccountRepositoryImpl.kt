@@ -63,6 +63,14 @@ class AccountRepositoryImpl(
         }
     }
 
+    override suspend fun invalidateAccessToken(): Result<String> {
+        ensureLoaded()
+        return refreshMutex.withLock {
+            val current = tokens ?: return@withLock Result.failure(IOException("No active account"))
+            refresh(current)
+        }
+    }
+
     override suspend fun completeLogin(deviceCode: String): Result<Account> {
         ensureLoaded()
         val generationAtStart = generation

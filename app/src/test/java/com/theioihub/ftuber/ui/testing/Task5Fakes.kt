@@ -59,11 +59,18 @@ class FakeAccounts(
     val stateFlow = MutableStateFlow(initial)
     var accessTokenCalls = 0
         private set
+    var invalidateCalls = 0
+        private set
 
     override val state: Flow<AccountState> = stateFlow
 
     override suspend fun accessToken(): Result<String> {
         accessTokenCalls++
+        return Result.success("test-token")
+    }
+
+    override suspend fun invalidateAccessToken(): Result<String> {
+        invalidateCalls++
         return Result.success("test-token")
     }
 

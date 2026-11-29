@@ -107,6 +107,9 @@ open class InnerTubeClient(
 
         http.newCall(request).await().use { response ->
             if (!response.isSuccessful) {
+                if (response.code == HTTP_UNAUTHORIZED && !accessToken.isNullOrBlank()) {
+                    throw AccountUnauthorizedException(endpoint)
+                }
                 throw IOException("HTTP ${response.code} on youtubei/v1/$endpoint")
             }
             val text = response.body?.string().orEmpty()
@@ -141,6 +144,7 @@ open class InnerTubeClient(
         const val ENDPOINT_BROWSE = "browse"
         const val ENDPOINT_SEARCH = "search"
         const val ENDPOINT_PLAYER = "player"
+        const val HTTP_UNAUTHORIZED = 401
         val READ_ENDPOINTS = setOf("browse", "search", "player", "next")
         const val ACCOUNT_HL = "uk"
         const val ACCOUNT_GL = "UA"

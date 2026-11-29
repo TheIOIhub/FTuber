@@ -13,6 +13,9 @@ interface AccountRepository {
 
     suspend fun accessToken(): Result<String>
 
+    /** Force a refresh even when the cached token is still time-fresh (early 401). */
+    suspend fun invalidateAccessToken(): Result<String>
+
     suspend fun completeLogin(deviceCode: String): Result<Account>
 
     suspend fun signOut()

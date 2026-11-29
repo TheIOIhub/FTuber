@@ -9,12 +9,16 @@ import com.theioihub.ftuber.domain.model.AccountState
 import com.theioihub.ftuber.domain.model.FeedPage
 import com.theioihub.ftuber.domain.repository.AccountRepository
 import com.theioihub.ftuber.domain.repository.VideoRepository
+import com.theioihub.ftuber.ui.common.Feedback
 import com.theioihub.ftuber.ui.common.UiState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -42,6 +46,10 @@ class HistoryViewModel
         /** True when a failed YouTube load was replaced by the local feed. */
         private val _remoteFallback = MutableStateFlow(false)
         val remoteFallback: StateFlow<Boolean> = _remoteFallback.asStateFlow()
+
+        /** One-off, non-fatal failure of an extra page; the loaded pages stay visible. */
+        private val _feedback = MutableSharedFlow<Feedback>(extraBufferCapacity = 1)
+        val feedback: Flow<Feedback> = _feedback.asSharedFlow()
 
         val useRemoteHistory: StateFlow<Boolean> =
             settings.useRemoteHistory.stateIn(
@@ -90,6 +98,7 @@ class HistoryViewModel
             loadJob?.cancel()
             continuation = null
             _remoteFallback.value = false
+            _state.value = UiState.Loading
             loadJob =
                 viewModelScope.launch {
                     // Read the persisted source directly: the StateFlow mirror may
@@ -125,9 +134,16 @@ class HistoryViewModel
                     _remoteFallback.value = false
                     _state.value = UiState.Success(FeedPage(items, page.continuation), isRefreshing = false)
                 },
-                onFailure = {
-                    _remoteFallback.value = true
-                    showLocalHistory()
+                onFailure = { error ->
+                    val current = _state.value as? UiState.Success
+                    if (append && current != null && current.data.items.isNotEmpty()) {
+                        // Keep the YouTube pages already loaded; only the extra page failed.
+                        _state.value = current.copy(isRefreshing = false)
+                        _feedback.tryEmit(Feedback.LoadMoreFailed)
+                    } else {
+                        _remoteFallback.value = true
+                        showLocalHistory()
+                    }
                 },
             )
         }

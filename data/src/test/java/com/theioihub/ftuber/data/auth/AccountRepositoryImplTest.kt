@@ -67,6 +67,46 @@ class AccountRepositoryImplTest {
             assertEquals("fake-fresh", store.load()!!.accessToken)
         }
 
+    /** A server-side revocation must force a refresh even though the clock says fresh. */
+    @Test
+    fun invalidateAccessToken_forcesRefreshWhenCachedTokenIsFresh() =
+        runTest {
+            val api =
+                FakeOAuthApi(
+                    refreshResult =
+                        Result.success(OAuthTokens("fake-fresh-access", "fake-fresh-refresh", 3_600L)),
+                )
+            val store =
+                InMemoryTokenStore(StoredTokens("fake-fresh", "fake-refresh", now + 3_600_000L))
+            val repository = AccountRepositoryImpl(api, store, clock = { now })
+
+            val token = repository.invalidateAccessToken().getOrThrow()
+
+            assertEquals("fake-fresh-access", token)
+            assertEquals(1, api.refreshCalls)
+            assertEquals("fake-fresh-access", store.load()!!.accessToken)
+        }
+
+    /** Forced refresh keeps the existing invalid_grant -> SignedOut contract. */
+    @Test
+    fun invalidateAccessToken_signsOutOnInvalidGrant() =
+        runTest {
+            val account = Account("Олена", null, null)
+            val api = FakeOAuthApi(refreshResult = Result.failure(IOException("invalid_grant")))
+            val store =
+                InMemoryTokenStore(
+                    StoredTokens("fake-fresh", "fake-refresh", now + 3_600_000L),
+                    account,
+                )
+            val repository = AccountRepositoryImpl(api, store, clock = { now })
+
+            assertTrue(repository.invalidateAccessToken().isFailure)
+
+            assertEquals(1, api.refreshCalls)
+            assertEquals(AccountState.SignedOut, repository.state.first())
+            assertNull(store.load())
+        }
+
     @Test
     fun completeLogin_readsProfileFromAuthUserInfo() =
         runTest {

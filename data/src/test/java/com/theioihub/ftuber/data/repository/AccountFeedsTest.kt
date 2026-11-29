@@ -1,5 +1,6 @@
 package com.theioihub.ftuber.data.repository
 
+import com.theioihub.ftuber.data.network.AccountUnauthorizedException
 import com.theioihub.ftuber.data.network.InnerTubeClient
 import com.theioihub.ftuber.data.network.UserAgent
 import com.theioihub.ftuber.data.parser.RendererParser
@@ -21,6 +22,7 @@ import okio.Buffer
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
@@ -138,6 +140,52 @@ class AccountFeedsTest {
             assertTrue(client.otherCalls.isEmpty())
         }
 
+    /** A server-revoked token can be rejected long before its local expiry. */
+    @Test
+    fun accountFeed_retriesOnceAfterEarly401() =
+        runBlocking {
+            val client =
+                FakeAccountClient(
+                    accountJson = fixture("account_feed.json"),
+                    unauthorizedForToken = "fake-token",
+                )
+            val accounts = FakeAccountRepository()
+            val repository = VideoRepositoryImpl(client, accounts)
+
+            val page = repository.accountHistory().getOrThrow()
+
+            assertEquals(
+                listOf(
+                    AccountCall("FEhistory", "fake-token", null),
+                    AccountCall("FEhistory", "fake-fresh-token", null),
+                ),
+                client.accountCalls,
+            )
+            assertEquals(1, accounts.invalidateCalls)
+            assertEquals(listOf("hist_one", "hist_two"), page.items.map { it.id })
+        }
+
+    /** A failed forced refresh must not cause a second read with the rejected token. */
+    @Test
+    fun accountFeed_401WithFailedRefreshStopsAfterOneRead() =
+        runBlocking {
+            val failure = IOException("invalid_grant")
+            val client =
+                FakeAccountClient(
+                    accountJson = fixture("account_feed.json"),
+                    unauthorizedForToken = "fake-token",
+                )
+            val accounts = FakeAccountRepository(refreshedToken = Result.failure(failure))
+            val repository = VideoRepositoryImpl(client, accounts)
+
+            val result = repository.accountHistory()
+
+            assertTrue(result.isFailure)
+            assertSame(failure, result.exceptionOrNull())
+            assertEquals(listOf(AccountCall("FEhistory", "fake-token", null)), client.accountCalls)
+            assertEquals(1, accounts.invalidateCalls)
+        }
+
     private fun fixture(name: String): JSONObject {
         val resource =
             requireNotNull(javaClass.getResource("/fixtures/$name")) { "Missing fixture $name" }
@@ -153,6 +201,7 @@ class AccountFeedsTest {
     private class FakeAccountClient(
         private val accountJson: JSONObject = JSONObject(),
         private val failOnAccountCall: Boolean = false,
+        private val unauthorizedForToken: String? = null,
     ) : InnerTubeClient() {
         val accountCalls = mutableListOf<AccountCall>()
         val otherCalls = mutableListOf<String>()
@@ -185,6 +234,8 @@ class AccountFeedsTest {
         ): JSONObject {
             accountCalls += AccountCall(browseId, accessToken, continuation)
             if (failOnAccountCall) throw AssertionError("account call must not reach the network")
+            if (accountCalls.size > 2) throw AssertionError("account read must be retried at most once")
+            if (accessToken == unauthorizedForToken) throw AccountUnauthorizedException("browse")
             return accountJson
         }
     }
@@ -219,12 +270,20 @@ class AccountFeedsTest {
 
 internal class FakeAccountRepository(
     private val tokenResult: Result<String> = Result.success("fake-token"),
+    private val refreshedToken: Result<String> = Result.success("fake-fresh-token"),
 ) : AccountRepository {
     override val state: Flow<AccountState> = flowOf(AccountState.SignedOut)
+    var invalidateCalls = 0
+        private set
 
     override suspend fun startLogin(): Result<DeviceLoginChallenge> = error("not used in feed tests")
 
     override suspend fun accessToken(): Result<String> = tokenResult
+
+    override suspend fun invalidateAccessToken(): Result<String> {
+        invalidateCalls++
+        return refreshedToken
+    }
 
     override suspend fun completeLogin(deviceCode: String): Result<Account> = error("not used in feed tests")
 

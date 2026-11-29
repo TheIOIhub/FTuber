@@ -233,13 +233,7 @@ object RendererParser {
         ) {
             return ""
         }
-        return renderer.optString("contentId").ifBlank {
-            renderer
-                .optJSONObject("onLongPressCommand")
-                ?.optJSONObject("showMenuCommand")
-                ?.optString("contentId")
-                .orEmpty()
-        }
+        return renderer.optString("contentId")
     }
 
     private fun videoFrom(renderer: JSONObject): Video? {

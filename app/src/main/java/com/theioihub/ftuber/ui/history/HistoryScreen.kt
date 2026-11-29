@@ -21,12 +21,15 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -34,6 +37,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.theioihub.ftuber.R
 import com.theioihub.ftuber.ui.common.AccountEmptyState
 import com.theioihub.ftuber.ui.common.AccountErrorState
+import com.theioihub.ftuber.ui.common.Feedback
 import com.theioihub.ftuber.ui.common.SignInPrompt
 import com.theioihub.ftuber.ui.common.UiState
 import com.theioihub.ftuber.ui.home.VideoCard
@@ -52,10 +56,24 @@ internal fun HistoryScreen(
     val useRemote by viewModel.useRemoteHistory.collectAsState()
     val needsSignIn by viewModel.needsSignIn.collectAsState()
     val remoteFallback by viewModel.remoteFallback.collectAsState()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val loadFailedText = stringResource(R.string.error_load)
+    val loadMoreFailedText = stringResource(R.string.error_load_more)
 
     LaunchedEffect(Unit) { viewModel.load() }
+    LaunchedEffect(Unit) {
+        viewModel.feedback.collect { feedback ->
+            snackbarHostState.showSnackbar(
+                when (feedback) {
+                    Feedback.LoadFailed -> loadFailedText
+                    Feedback.LoadMoreFailed -> loadMoreFailedText
+                },
+            )
+        }
+    }
 
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = {

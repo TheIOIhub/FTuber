@@ -1,0 +1,44 @@
+{
+  "contents": {
+    "tvBrowseRenderer": {
+      "content": {
+        "gridRenderer": {
+          "items": [
+            {
+              "tileRenderer": {
+                "contentType": "VIDEO",
+                "header": {
+                  "tileHeaderRenderer": {
+                    "thumbnail": { "thumbnails": [{ "url": "https://i.ytimg.test/menu_only/avatar.jpg" }] }
+                  }
+                },
+                "metadata": {
+                  "tileMetadataRenderer": {
+                    "title": { "simpleText": "Тільки меню" },
+                    "lines": []
+                  }
+                },
+                "onLongPressCommand": {
+                  "showMenuCommand": {
+                    "contentId": "MENU_ONLY_CONTENT_ID",
+                    "menu": {
+                      "menuRenderer": {
+                        "items": [
+                          {
+                            "menuNavigationItemRenderer": {
+                              "navigationEndpoint": { "watchEndpoint": { "videoId": "MENU_UNRELATED_VIDEO" } }
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

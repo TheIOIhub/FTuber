@@ -81,6 +81,14 @@ class RendererParserTest {
         assertEquals(listOf("video_ok", "reel_ok", "endpoint_ok"), page.items.map { it.id })
     }
 
+    /** A menu's contentId belongs to the menu item, not to the video tile. */
+    @Test
+    fun parseAccountFeed_ignoresMenuOnlyContentId() {
+        val page = RendererParser.parseAccountFeed(fixture("account_feed_menu_only_id.json"))
+
+        assertTrue("menu-only contentId must not become a video id", page.items.isEmpty())
+    }
+
     @Test
     fun parseShorts_readsReelItems() {
         val page = RendererParser.parseShorts(fixture("shorts.json"))
