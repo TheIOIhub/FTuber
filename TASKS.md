@@ -138,23 +138,34 @@ No account name/email, serial, device code or local path is recorded here; evide
 
 # Step 3 — Settings, player polish and final device comparison
 
-Branch `step3-polish`, final implementation commit `6dda596` (Tasks 1–7, the post-Task-7 UI
-amendments, and the whole-branch final fix wave). Earlier Step 3 commits: `2b52934` (Tasks 1–6),
-`5cfc387` (device QA), `9a1e772` (icon-only fullscreen + related shelf), `86812bb` (channel
-navigation), `17852f3` (Videos-tab continuation priority). All comparisons are visual/behavioral
-against `<recon path redacted>` `03…09.png`; the brand text is intentionally **FTuber**, not the
-reference app name. The documentation-only commit that follows `6dda596` updates this file only.
+Branch `step3-polish`, final implementation commit `cf9a4f0` (Tasks 1–7, the post-Task-7 UI
+amendments, the whole-branch final fix wave, and the follow-up settings/player polish fix).
+Earlier Step 3 commits: `2b52934` (Tasks 1–6), `5cfc387` (device QA), `9a1e772` (icon-only
+fullscreen + related shelf), `86812bb` (channel navigation), `17852f3` (Videos-tab continuation
+priority), `6dda596` (first whole-branch final fix wave), `4eedc0a` (Home/Shorts reshuffle on
+refresh), `0c1d7fd` (related videos from `youtubei/v1/next` + Home refresh button). Related videos
+now render **real cards** parsed from `youtubei/v1/next`, not a placeholder shelf. All comparisons
+are visual/behavioral against `<recon path redacted>` `03…09.png`; the brand text is intentionally
+**FTuber**, not the reference app name. The documentation-only commit that follows `cf9a4f0`
+updates this file and the final report only.
 
 ## Verification
 
 ```
 ./gradlew.bat test ktlintCheck assembleDebug assembleRelease --no-daemon
 ```
-`BUILD SUCCESSFUL in 2m 41s` — 311 actionable tasks: 78 executed, 233 up-to-date; `GRADLE_EXIT=0`.
-Zero failures/errors; ktlint clean on every source set. Test XML totals: `:app` 78 tests/variant,
-`:player` 21/variant, `:data` 79/variant, `:domain` 16. `app-debug.apk` and
+`BUILD SUCCESSFUL in 2m 35s` — 311 actionable tasks: 26 executed, 285 up-to-date; `GRADLE_EXIT=0`.
+Zero failures/errors; ktlint clean on every source set. Test XML totals: `:app` 94 tests/variant
+(24 suites), `:player` 32/variant (6 suites), `:data` 88/variant (11 suites), `:domain` 16
+(3 suites): 444 executions, zero failures/errors. `app-debug.apk` and
 `app-release-unsigned.apk` assembled; `adb install -r app\build\outputs\apk\debug\app-debug.apk`
 → `Success`.
+
+`cf9a4f0` was developed test-first: the targeted RED run (`:app:testDebugUnitTest`, three affected
+classes) reported 21 tests / 5 failures (resume gating, cap rollback, both row-catalog pins and the
+demoted-toggle guard). After the fix and one test-harness correction (wait for `settingsReady`
+before load, as `WatchScreen` does), the same run reported 21 tests / 0 failures. No owner login
+was needed for this wave.
 
 ## Device QA — `<device serial redacted>` (720×1600)
 
@@ -164,10 +175,10 @@ Screenshots and UI dumps were written only to `<local temp path redacted>` and w
 |---|---|---|
 | Settings index (`03`) | Six sections in recon order: Відео та аудіо, Зовнішній вигляд, Історія та кеш, Контент, Повідомлення, Завантажити; back arrow | Same order, dark palette and Ukrainian titles; FTuber-green icons and chevrons replace recon's white icons (recon has no chevrons). |
 | Відео та аудіо (`04`) | Real choices: default quality `Авто`, gesture sides `Ліва`/`Права`; below the fold `Поведінка` + `Мініатюри в пошуку`; six dimmed `Недоступно` rows | Same row order/labels; recon shows 720p default and live-looking dead rows. Quality dialog offers Авто, 240p…1080p. |
-| Зовнішній вигляд (`05`) | `Тема — Темна`, hold-hint toggle ON, `Підписи` and `Режим планшета` unavailable | Same four rows; green switch vs recon teal, shorter detail copy, two rows explicitly `Недоступно`. |
-| Історія та кеш (`06`) | `Відновити відтворення` and `Позиції в списках` live ON; `Історія переглядів`/`Історія пошуку` unavailable; `Очистити дані` header + three clear actions | Recon has four live toggles; two are honestly disabled here. Clear tap shows `Очистити дані?` / `Скасувати` / `Очистити`; dismissed without clearing anything. |
-| Контент (`07`) | `Надавати перевагу оригінальній аудіодоріжці` real toggle OFF; other six rows unavailable | Same order; recon's dead toggles are explicit `Недоступно` rows; detail copy differs slightly. |
-| Повідомлення (`08`) | Three real toggles ON; instruction text; five notification-action rows unavailable | Same order; instruction is a bold header rather than recon's centered paragraph; action checkboxes unavailable. |
+| Зовнішній вигляд (`05`) | `Тема — Темна`; hold-hint, `Підписи` and `Режим планшета` unavailable | Same four rows; recon's hold-hint switch is honestly disabled (`Недоступно`) because nothing consumes it. |
+| Історія та кеш (`06`) | `Відновити відтворення` live ON and now wired to startup position; `Історія переглядів`, `Позиції в списках`, `Історія пошуку` unavailable; `Очистити дані` header + three clear actions | Recon has four live toggles; three are honestly disabled here. Clear tap shows `Очистити дані?` / `Скасувати` / `Очистити`; dismissed without clearing anything. |
+| Контент (`07`) | All seven rows unavailable, including `Надавати перевагу оригінальній аудіодоріжці` | Same order; recon's dead toggle is an explicit `Недоступно` row; detail copy differs slightly. |
+| Повідомлення (`08`) | All eight rows unavailable (three former toggles plus five action rows); instruction text | Same order; instruction is a bold header rather than recon's centered paragraph; no fake notification switches remain. |
 | Завантажити (`09`) | One banner `Завантаження недоступні у цій версії застосунку.` + seven unavailable rows | Recon shows seven live-looking rows; ours is an honest read-only list. |
 
 ### Post-Task-7 amendments (device comparison, `<device serial redacted>`)
@@ -178,10 +189,11 @@ Screenshots and UI dumps were written only to `<local temp path redacted>` and w
   `<local temp path redacted>`.
 - **Related shelf directly under the player** (no recon frame): a controller ruling
   accepts the vertical Home-style card list ("a list with preview images like Home"),
-  so it is **ACCEPTED** and was not changed to a horizontal shelf. The real feed in
-  this environment reports no related items; placement/card reuse/tap were verified
-  with a temporary, reverted injection and the final shipping build was re-verified.
-  Evidence: UI dumps under `<local temp path redacted>`.
+  so it is **ACCEPTED** and was not changed to a horizontal shelf. Since `0c1d7fd`
+  the shelf parses `youtubei/v1/next` and renders **real related cards** with thumbnails,
+  durations and tap-to-Watch; a populated shelf was observed on device after the change.
+  Earlier empty-feed observations and the temporary reverted injection belong to the
+  pre-`0c1d7fd` build. Evidence: UI dumps under `<local temp path redacted>`.
 - **Channel navigation with paged uploads** (no recon frame): tapping the author row
   opens the channel route; the public browse response supplies the real header and
   uploads with thumbnails, `Завантажити ще` appends a second page, and an upload tap
@@ -216,6 +228,25 @@ Final fix wave (`6dda596`) device QA, `<device serial redacted>`, redacted evide
 - **Both gesture side layouts** worked in fullscreen; settings were restored to the
   original Ліва/Права layout afterwards.
 
+Follow-up fix wave (`cf9a4f0`) device QA, `<device serial redacted>`, redacted evidence only:
+
+- **Settings row catalog:** Відео та аудіо, Зовнішній вигляд, Історія та кеш, Контент,
+  Повідомлення and Завантажити were inspected through UI dumps. Only the consumed rows
+  were enabled/clickable (default quality, both gesture sides, theme, `Відновити відтворення`
+  and the three clear actions). The six demoted rows (`hold_hint`, `positions_in_lists`,
+  `original_audio`, `new_notifications`, `popular_videos`, `quick_search_bar`) each rendered
+  a disabled parent node (`clickable=false`, `enabled=false`) with the explicit
+  `Недоступно` label; no switch existed for them.
+- **Resume gating:** after a video had advanced to 0:31, switching `Відновити відтворення`
+  OFF (UI node `checked=false`) and reopening the same video started at **0:01**; restoring
+  the switch ON (`checked=true`) and reopening resumed at a nonzero position (**0:11**, the
+  position saved during the OFF run). The setting was left ON.
+- **Quality cap rollback:** the failed-details-refetch branch was **not isolatable on device** —
+  choosing 2160p led to an environment-specific stream load error (`Не вдалося завантажити
+  стрічку`) rather than a clean refetch failure, so no on-device claim is made for that
+  branch. It is covered by `setQuality_failedRefetchRevertsCapToStillPlayingSource`.
+  The persisted default quality was restored to `Авто` and the app cold-started again.
+
 ## Limitations
 
 - Multi-touch injection is unavailable on this device: `/dev/input/event4` advertises `ABS_MT_SLOT` /
@@ -228,6 +259,9 @@ Final fix wave (`6dda596`) device QA, `<device serial redacted>`, redacted evide
   level on device and by continued playback, but a fully rendered 360p→1080p visual upgrade could not
   be demonstrated. No error was masked.
 - Notifications remain an HTTP 400 best-effort state from Step 2 and were not re-tested here.
+- The quality-cap rollback on a failed details refetch has state-level evidence only (see
+  follow-up fix wave above); scripted device taps could not distinguish a failed refetch from
+  the media URL/stream errors that this environment produces at extreme caps.
 - English fallback and exact animation durations rest on resource/unit pins plus visible on-device states;
   the device locale was not changed and frames were not timed.
 - Deferred items from earlier steps (watch-history table, 3× hold, cast, subtitles, downloads, real PiP)
@@ -238,5 +272,6 @@ Final fix wave (`6dda596`) device QA, `<device serial redacted>`, redacted evide
 No account name, email, device code, serial, token, video title/id, channel name or local user path is recorded
 here; all such values use redaction placeholders and every evidence file stayed under
 `<local temp path redacted>`. Full evidence:
-`.superpowers/sdd/2026-11-29-step3-settings-player-polish/task-7-report.md` and
-`.superpowers/sdd/2026-11-29-step3-settings-player-polish/final-fix-report.md` (gitignored).
+`.superpowers/sdd/2026-11-29-step3-settings-player-polish/task-7-report.md`,
+`.superpowers/sdd/2026-11-29-step3-settings-player-polish/final-fix-report.md` and
+`.superpowers/sdd/2026-11-29-step3-settings-player-polish/final-fix-2-report.md` (gitignored).
