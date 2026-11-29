@@ -50,3 +50,52 @@ failures, ktlint clean, `app-debug.apk` installed with `adb install -r`.
 
 Deferred to later plans by the approved Step 1 boundary: settings sheets (Step 3), auth/history/
 recommendations (Step 2), full gesture/animation set and PiP/cast/subtitles/downloads (Step 3).
+
+# Step 2 — Account, history, subscriptions, notifications
+
+Branch `step2-account`, corrective commit `9446f3a` on base `5ed2e17`. Build verification on
+`9446f3a`: `./gradlew.bat test ktlintCheck assembleDebug assembleRelease --no-daemon` → BUILD
+SUCCESSFUL, 280 tests / 55 test-result suites (debug + release), zero failures/errors, ktlint clean,
+debug and release APKs assembled. No product code changed during QA, so the same green run is cited.
+
+## Device QA — `<device serial redacted>` (owner-approved sign-in)
+
+The owner entered `<user code redacted>` at `https://www.google.com/device`; the already-open LoginScreen
+completed its pending poll on its own (no new login was started).
+
+1. **Profile (regression fixed):** shows the real account name «<account name redacted>», email
+   `<email redacted>` and a real avatar image (visually different from the old generic
+   `AccountCircle` fallback icon). No «Ви не увійшли в акаунт» text remains for a successfully
+   signed-in account; the `Вийти з акаунта` row is present and the `Увійти в Google` row absent.
+   Sign-in now includes `openid email profile` in the TV OAuth scope, so userinfo populates
+   `Account.name/email/avatarUrl` instead of storing a null identity.
+2. **History:** reached from Profile; the local source renders real watch-history cards. Tapping the
+   source chip switches to `Історія YouTube`, but the account read failed and the UI honestly showed
+   «Не вдалося завантажити історію YouTube. Показано локальну історію.» with the local list as
+   fallback. The chip was switched back to `Локальна`.
+3. **Subscriptions:** bottom tab renders the honest empty state «Підписок немає» + `Повторити`;
+   no recent uploads were returned for this account through the TV Bearer read.
+4. **Notifications:** the Home bell icon opens `Сповіщення`; the feed load failed with «Не вдалося
+   завантажити стрічку» + `Повторити`. One Retry was attempted and the error persisted.
+5. **Sign-out (done last, after all other evidence):** confirmation dialog → `Вийти` returns to
+   `SignedOut` with the `Увійти в Google` row and no identity rows. The encrypted
+   `shared_prefs/ftuber_account.xml` shrank from 2436 B to 1144 B; a force-stop/relaunch cold start
+   stayed `SignedOut`, confirming tokens were not restored.
+6. **Security:** no user code, email, account name, `ya29.*`, `access_token`, `refresh_token`,
+   `device_code` or `Bearer ` string appears in logcat; no new log statements were added;
+   `git status` / `git diff` show no secrets (only the pre-existing untracked recon artifacts,
+   deliberately not committed).
+
+## Limitations
+
+- Remote account reads are only partially successful on this device: YouTube history falls back to
+  local, subscriptions are empty, and the notifications feed errors. The UI reports each state
+  honestly rather than faking data. Cause not pinned down without token/network inspection (tokens
+  are never extracted or logged).
+- Device was left `SignedOut` after QA; any further signed-in QA needs a fresh owner-approved login.
+- No YouTube Data API was used; device-code/token/revoke endpoints are unchanged. Full Settings
+  screens and animation polish remain Step 3.
+- Evidence: UI dumps `t6-after-approval.xml`, `t6-history-local.xml`, `t6-history-remote.xml`,
+  `t6-subscriptions.xml`, `t6-notifications.xml`, `t6-after-signout.xml`, `t6-coldstart.xml` on the
+  device; screenshot `<local path redacted>` (local temp, not in git).
+  Full report: `.superpowers/sdd/2026-11-29-step2-account-history/task-6-report.md`.
