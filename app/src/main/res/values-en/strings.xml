@@ -39,8 +39,17 @@
     <string name="watch_subscribe_unavailable">Subscribe · Unavailable</string>
     <string name="watch_stream_unavailable">Video stream unavailable</string>
 
+    <!-- Channel navigation: English fallback for the Ukrainian defaults. -->
+    <string name="channel_title">Channel</string>
+    <string name="channel_back">Back</string>
+    <string name="channel_uploads">Channel videos</string>
+    <string name="channel_empty">No channel videos available</string>
+    <string name="channel_subscribers_unavailable">Subscriber count unavailable</string>
+    <string name="channel_description_unavailable">No channel description available</string>
+
     <string name="shorts_back">Back</string>
     <string name="shorts_refresh">Refresh</string>
+    <string name="home_refresh">Refresh</string>
     <string name="shorts_empty">No short videos available</string>
 
     <string name="cancel">Cancel</string>
@@ -67,6 +76,11 @@
     <string name="profile_sign_out_message">The access token will be removed from this device.</string>
     <string name="profile_sign_out_confirm">Sign out</string>
     <string name="profile_expired">Your session expired. Please sign in again.</string>
+    <string name="profile_share">Share</string>
+    <string name="profile_rate_us">Rate us</string>
+    <string name="profile_subscribe">Subscribe to us</string>
+    <string name="profile_contact">Contact the developer</string>
+    <string name="profile_check_updates">Check for updates</string>
 
     <string name="history_title">History</string>
     <string name="history_youtube_subtitle">YouTube history</string>
@@ -81,4 +95,109 @@
     <string name="sign_in_required_history">Sign in with Google to view your YouTube history.</string>
     <string name="sign_in_required_subscriptions">Sign in with Google to view your subscriptions.</string>
     <string name="sign_in_required_notifications">Sign in with Google to view your notifications.</string>
+
+    <!-- Step 3 settings: English fallback. -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_video_audio">Video and audio</string>
+    <string name="settings_appearance">Appearance</string>
+    <string name="settings_history_cache">History and cache</string>
+    <string name="settings_content">Content</string>
+    <string name="settings_notifications">Notifications</string>
+    <string name="settings_download">Download</string>
+    <string name="settings_back">Back</string>
+    <string name="settings_data_safety">Data safety</string>
+
+    <string name="settings_default_resolution">Default resolution</string>
+    <string name="settings_default_resolution_detail">Default video quality</string>
+    <string name="settings_stream_resolution">Streaming resolution</string>
+    <string name="settings_limit_resolution">Limit resolution when using mobile data</string>
+    <string name="settings_show_higher_resolution">Show higher resolution</string>
+    <string name="settings_show_higher_resolution_detail">Only some devices can play 2K/4K video</string>
+    <string name="settings_brightness_gesture_side">Brightness gesture</string>
+    <string name="settings_brightness_gesture_side_detail">Left or right side; Off disables the gesture</string>
+    <string name="settings_volume_gesture_side">Volume gesture</string>
+    <string name="settings_volume_gesture_side_detail">Left or right side; Off disables the gesture</string>
+    <string name="settings_gesture_side_left">Left</string>
+    <string name="settings_gesture_side_right">Right</string>
+    <string name="settings_gesture_side_off">Off</string>
+    <string name="settings_video_format">Default video format</string>
+    <string name="settings_audio_format">Default audio format</string>
+    <string name="settings_preview_thumbnails">Search panel thumbnails</string>
+    <string name="settings_behavior_header">Behavior</string>
+
+    <string name="settings_theme">Theme</string>
+    <string name="settings_theme_system">System</string>
+    <string name="settings_theme_dark">Dark</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_auto">Auto</string>
+    <string name="settings_hold_hint">Show “Hold…” hint</string>
+    <string name="settings_hold_hint_detail">Hint shown when pressing the background or a video button</string>
+    <string name="settings_subtitles">Subtitles</string>
+    <string name="settings_subtitles_detail">Restart the app for changes to take effect</string>
+    <string name="settings_tablet_mode">Tablet mode</string>
+
+    <string name="settings_record_watch_history">Watch history</string>
+    <string name="settings_record_watch_history_detail">Track watched videos</string>
+    <string name="settings_resume_playback">Resume playback</string>
+    <string name="settings_resume_playback_detail">Restore the last playback position</string>
+    <string name="settings_positions_in_lists">Positions in lists</string>
+    <string name="settings_positions_in_lists_detail">Show playback position indicators in lists</string>
+    <string name="settings_search_history">Search history</string>
+    <string name="settings_search_history_detail">Save search queries locally</string>
+    <string name="settings_clear_data_header">Clear data</string>
+    <string name="settings_clear_cached_metadata">Clear cached metadata</string>
+    <string name="settings_clear_cached_metadata_detail">Remove all downloaded page data</string>
+    <string name="settings_clear_watch_history">Clear watch history</string>
+    <string name="settings_clear_watch_history_detail">Remove played stream history and positions</string>
+    <string name="settings_clear_playback_positions">Clear playback positions</string>
+    <string name="settings_clear_playback_positions_detail">Remove all saved playback positions</string>
+    <string name="settings_clear_confirm_title">Clear data?</string>
+    <string name="settings_clear_confirm_message">This affects only local data on this device.</string>
+    <string name="settings_clear_confirm_button">Clear</string>
+
+    <string name="settings_app_language">App language</string>
+    <string name="settings_original_audio">Prefer original audio track</string>
+    <string name="settings_content_language">Default content language</string>
+    <string name="settings_content_country">Default content country</string>
+    <string name="settings_age_restricted_content">Age-restricted content</string>
+    <string name="settings_age_restricted_content_detail">Show content that may not be suitable for children</string>
+    <string name="settings_safe_mode">“Restricted mode”</string>
+    <string name="settings_safe_mode_detail">Hides potentially adult content</string>
+    <string name="settings_search_suggestions">Search suggestions</string>
+    <string name="settings_search_suggestions_detail">Show suggestions while searching</string>
+
+    <string name="settings_new_notifications">New notification</string>
+    <string name="settings_popular_videos">Popular videos</string>
+    <string name="settings_quick_search_bar">Quick search bar</string>
+    <string name="settings_notification_actions_hint">Edit each notification action below by tapping it. Select up to three actions.</string>
+    <string name="settings_notification_action_1">First action button</string>
+    <string name="settings_notification_action_1_detail">Rewind • Back</string>
+    <string name="settings_notification_action_2">Second action button</string>
+    <string name="settings_notification_action_2_detail">Play • Pause</string>
+    <string name="settings_notification_action_3">Third action button</string>
+    <string name="settings_notification_action_3_detail">Fast forward • Next</string>
+    <string name="settings_notification_action_4">Fourth action button</string>
+    <string name="settings_notification_action_4_detail">Repeat</string>
+    <string name="settings_notification_action_5">Fifth action button</string>
+    <string name="settings_notification_action_5_detail">Close</string>
+
+    <string name="settings_download_banner">Downloads are unavailable in this version of the app.</string>
+    <string name="settings_ask_where_to_download">Ask where to download</string>
+    <string name="settings_ask_where_to_download_detail">Ask for every download</string>
+    <string name="settings_download_picker">Use system file picker</string>
+    <string name="settings_download_picker_detail">Supported from Android 10 onwards</string>
+    <string name="settings_download_video_format">Downloaded video format</string>
+    <string name="settings_download_video_folder">Video download folder</string>
+    <string name="settings_download_video_folder_detail">Local folder on the device</string>
+    <string name="settings_download_audio_folder">Audio download folder</string>
+    <string name="settings_download_audio_folder_detail">Local folder on the device</string>
+    <string name="settings_download_filename_symbols">Characters in file names</string>
+    <string name="settings_download_filename_symbols_detail">Allowed special characters</string>
+    <string name="settings_download_replacement_symbol">Replacement character</string>
+    <string name="settings_download_replacement_symbol_detail">Replaces invalid characters</string>
+
+    <string name="data_safety_storage">Settings, local history and playback positions are stored only on this device.</string>
+    <string name="data_safety_token">The access token is kept encrypted in the device’s secure store. Settings never show an account name, email address, codes or tokens.</string>
+    <string name="data_safety_remote">Data is read directly from YouTube and is not sent to third parties.</string>
+    <string name="data_safety_read_only">Account data is accessed read-only: the app never changes or deletes data on the server.</string>
 </resources>

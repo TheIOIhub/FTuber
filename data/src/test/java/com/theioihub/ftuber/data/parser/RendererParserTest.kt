@@ -58,6 +58,110 @@ class RendererParserTest {
         assertEquals("NEXT_PAGE_TOKEN", page.continuation)
     }
 
+    @Test
+    fun parseChannel_readsHeaderAndUploadsAndContinuation() {
+        val details = RendererParser.parseChannel(fixture("channel.json"))
+
+        assertEquals("UC_STEP", details.info.id)
+        assertEquals("Канал «Степ»", details.info.name)
+        assertEquals("12 тисяч підписників", details.info.subscriberCountText)
+        assertEquals("Відео про спорт та природу", details.info.description)
+        assertEquals("https://i.ytimg.test/UC_STEP/avatar.jpg", details.info.avatarUrl)
+        assertEquals(listOf("channel_one", "channel_two"), details.videos.map { it.id })
+        assertEquals("Перше відео каналу", details.videos.first().title)
+        assertEquals("https://i.ytimg.test/channel_one/hqdefault.jpg", details.videos.first().thumbnailUrl)
+        assertEquals("CHANNEL_NEXT", details.continuation)
+    }
+
+    /** ANDROID_VR channel browse uses a c4 header and compact video tiles. */
+    @Test
+    fun parseChannel_readsC4TabbedHeader() {
+        val json =
+            JSONObject(
+                """
+                {
+                  "header": {
+                    "c4TabbedHeaderRenderer": {
+                      "channelId": "UC_C4",
+                      "title": "Канал C4",
+                      "avatar": {"thumbnails": [
+                        {"url": "https://i.ytimg.test/UC_C4/avatar.jpg"}
+                      ]},
+                      "subscriberCountText": {"runs": [{"text": "1,2 тисячі підписників"}]}
+                    }
+                  },
+                  "contents": {
+                    "singleColumnBrowseResultsRenderer": {
+                      "tabs": [{"tabRenderer": {"content": {"sectionListRenderer": {
+                        "contents": [{"itemSectionRenderer": {"contents": [
+                          {"compactVideoRenderer": {
+                            "videoId": "c4_video",
+                            "title": {"simpleText": "Відео C4"},
+                            "authorId": "UC_C4"
+                          }}
+                        ]}}]
+                      }}}}]
+                    }
+                  }
+                }
+                """.trimIndent(),
+            )
+
+        val details = RendererParser.parseChannel(json)
+
+        assertEquals("UC_C4", details.info.id)
+        assertEquals("Канал C4", details.info.name)
+        assertEquals("1,2 тисячі підписників", details.info.subscriberCountText)
+        assertEquals("https://i.ytimg.test/UC_C4/avatar.jpg", details.info.avatarUrl)
+        assertEquals(null, details.info.description)
+        assertEquals(listOf("c4_video"), details.videos.map { it.id })
+    }
+
+    @Test
+    fun parseChannel_prefersVideosTabReloadContinuation() {
+        val json =
+            JSONObject(
+                """
+                {"contents":{"singleColumnBrowseResultsRenderer":{"tabs":[
+                  {"tabRenderer":{"endpoint":{"browseEndpoint":{"params":"other"}},
+                    "content":{"sectionListRenderer":{"continuations":[
+                      {"reloadContinuationData":{"continuation":"HOME_RELOAD"}}]}}}},
+                  {"tabRenderer":{"endpoint":{"browseEndpoint":{"params":"EgZ2aWRlb3PyBgQKAjoA"}},
+                    "content":{"sectionListRenderer":{"continuations":[
+                      {"reloadContinuationData":{"continuation":"VIDEOS_RELOAD"}}]}}}}
+                ]}}}
+                """.trimIndent(),
+            )
+
+        assertEquals("VIDEOS_RELOAD", RendererParser.parseChannel(json).continuation)
+    }
+
+    @Test
+    fun parseChannel_readsNextContinuationFromContinuationPage() {
+        val json =
+            JSONObject(
+                """
+                {"contents":{"sectionListRenderer":{"continuations":[
+                  {"nextContinuationData":{"continuation":"NEXT_PAGE"}}]}}}
+                """.trimIndent(),
+            )
+
+        assertEquals("NEXT_PAGE", RendererParser.parseChannel(json).continuation)
+    }
+
+    @Test
+    fun parseChannel_prefersVideosTabOverUnrelatedContinuation() {
+        val json = fixture("channel_competing_continuations.json")
+
+        // The generic token is real and present, but belongs to another shelf.
+        assertEquals("FEATURED_SHELF_TOKEN", RendererParser.extractContinuation(json))
+        val details = RendererParser.parseChannel(json)
+        assertEquals("UC_STEP", details.info.id)
+        assertEquals("Канал", details.info.name)
+        assertEquals(listOf("upload_one"), details.videos.map { it.id })
+        assertEquals("VIDEOS_TAB_TOKEN", details.continuation)
+    }
+
     /** TV browse feeds keep the id in a watch/reel endpoint or `contentId`. */
     @Test
     fun parseAccountFeed_readsObservedRenderers() {
@@ -144,6 +248,40 @@ class RendererParserTest {
     }
 
     @Test
+    fun parseRelated_readsLockupViewModelShape() {
+        val related = RendererParser.parseRelated(fixture("next_related.json"))
+
+        assertEquals(
+            listOf("next_alpha", "next_beta", "next_gamma", "legacy_delta"),
+            related.map { it.id },
+        )
+        val first = related[0]
+        assertEquals("Синтетичний ролик А", first.title)
+        assertEquals("Канал Синт А", first.channelName)
+        assertEquals("UC_NEXT_A", first.channelId)
+        assertEquals("https://i.ytimg.test/next_alpha/168.jpg", first.thumbnailUrl)
+        assertEquals(201_000L, first.durationMillis)
+
+        val second = related[1]
+        assertEquals("Синтетичний ролик Б", second.title)
+        assertEquals("Канал Синт Б", second.channelName)
+        assertEquals("UC_NEXT_B", second.channelId)
+        assertEquals("https://i.ytimg.test/next_beta/176.jpg", second.thumbnailUrl)
+        assertEquals(754_000L, second.durationMillis)
+
+        // A watch?v= drag-and-drop URL is enough; missing fields stay blank.
+        assertEquals("", related[2].title)
+        assertEquals("", related[2].thumbnailUrl)
+        assertEquals("Легасі відео", related[3].title)
+        assertEquals(
+            "legacy renderers must keep their thumbnail too",
+            "https://i.ytimg.test/legacy_delta/hq.jpg",
+            related[3].thumbnailUrl,
+        )
+        assertTrue(RendererParser.parseRelated(JSONObject()).isEmpty())
+    }
+
+    @Test
     fun extractStreams_prefersProgressive_thenMerged_thenHls() {
         val json = fixture("player.json")
 
@@ -214,6 +352,62 @@ class RendererParserTest {
             listOf("Українська", "Англійська", "Німецька"),
             merged.audioTracks.map { Formatters.audioTrackLabel(it) },
         )
+    }
+
+    @Test
+    fun preferredStream_autoPrefersProgressiveWhenAdaptiveTaller() {
+        val json =
+            JSONObject(
+                """
+                {"streamingData":{
+                  "formats":[
+                    {"mimeType":"video/mp4","url":"https://googlevideo.test/progressive-360",
+                     "height":360,"qualityLabel":"360p"}
+                  ],
+                  "adaptiveFormats":[
+                    {"mimeType":"video/mp4","url":"https://googlevideo.test/video-1080",
+                     "height":1080,"qualityLabel":"1080p"},
+                    {"mimeType":"audio/mp4","url":"https://googlevideo.test/audio-uk",
+                     "audioTrack":{"languageCode":"uk","name":{"simpleText":"Українська"}}}
+                  ]
+                }}
+                """.trimIndent(),
+            )
+
+        val source = RendererParser.extractStreams(json, null).singleOrNull()
+
+        assertTrue("Авто must not fall into the 403-ing adaptive URL", source is PlaybackSource.Progressive)
+        val progressive = source as PlaybackSource.Progressive
+        assertEquals("https://googlevideo.test/progressive-360", progressive.url)
+        assertEquals(360, progressive.height)
+    }
+
+    @Test
+    fun preferredStream_lowCapPrefersProgressive() {
+        val json =
+            JSONObject(
+                """
+                {"streamingData":{
+                  "formats":[
+                    {"mimeType":"video/mp4","url":"https://googlevideo.test/progressive-360",
+                     "height":360,"qualityLabel":"360p"}
+                  ],
+                  "adaptiveFormats":[
+                    {"mimeType":"video/mp4","url":"https://googlevideo.test/video-720",
+                     "height":720,"qualityLabel":"720p"},
+                    {"mimeType":"audio/mp4","url":"https://googlevideo.test/audio-uk",
+                     "audioTrack":{"languageCode":"uk","name":{"simpleText":"Українська"}}}
+                  ]
+                }}
+                """.trimIndent(),
+            )
+
+        val source = RendererParser.extractStreams(json, 480).singleOrNull()
+
+        assertTrue("a cap below the adaptive rung must stay on progressive", source is PlaybackSource.Progressive)
+        val progressive = source as PlaybackSource.Progressive
+        assertEquals("https://googlevideo.test/progressive-360", progressive.url)
+        assertEquals(360, progressive.height)
     }
 
     @Test

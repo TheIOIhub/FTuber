@@ -14,6 +14,9 @@ interface FeedCacheDao {
     @Upsert
     suspend fun upsert(entry: FeedCacheEntity)
 
+    @Query("DELETE FROM feed_cache")
+    suspend fun clearAll()
+
     suspend fun get(key: String): CachedFeed? = getEntity(key)?.let { CachedFeed(it.ids, it.fetchedAt) }
 
     suspend fun put(

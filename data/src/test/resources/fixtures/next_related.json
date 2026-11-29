@@ -1,0 +1,160 @@
+{
+  "contents": {
+    "twoColumnWatchNextResults": {
+      "secondaryResults": {
+        "secondaryResults": {
+          "results": [
+            {
+              "elementRenderer": {
+                "newElement": {
+                  "element": {
+                    "lockupViewModel": {
+                      "contentId": "should_not_be_used",
+                      "metadata": {
+                        "lockupMetadataViewModel": {
+                          "title": { "content": "Синтетичний ролик А" },
+                          "thumbnail": {
+                            "thumbnailViewModel": {
+                              "image": {
+                                "sources": [
+                                  { "url": "https://i.ytimg.test/next_alpha/maxres.jpg", "width": 1280, "height": 720 },
+                                  { "url": "https://i.ytimg.test/next_alpha/mq.jpg", "width": 320, "height": 180 },
+                                  { "url": "https://i.ytimg.test/next_alpha/168.jpg", "width": 168, "height": 126 }
+                                ]
+                              },
+                              "overlays": [
+                                {
+                                  "thumbnailOverlayViewModel": {
+                                    "thumbnailOverlayTimeStatusViewModel": {
+                                      "text": { "content": "3:21" }
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      },
+                      "contentMetadata": {
+                        "contentMetadataViewModel": {
+                          "metadataRows": [
+                            {
+                              "metadataParts": [
+                                {
+                                  "text": {
+                                    "content": "Канал Синт А",
+                                    "navigationEndpoint": { "browseEndpoint": { "browseId": "UC_NEXT_A" } }
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      },
+                      "onSelectCommand": { "watchEndpoint": { "videoId": "next_alpha" } },
+                      "dragAndDropUrl": "https://www.youtube.com/watch?v=next_alpha&feature=related"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  },
+  "onResponseReceivedActions": [
+    {
+      "appendContinuationItemsAction": {
+        "continuationItems": [
+          {
+            "lockupViewModel": {
+              "contentId": "ignored_content_id",
+              "metadata": {
+                "lockupMetadataViewModel": {
+                  "title": { "runs": [{ "text": "Синтетичний ролик Б" }] },
+                  "thumbnail": {
+                    "thumbnailViewModel": {
+                      "image": {
+                        "sources": [
+                          { "url": "https://i.ytimg.test/next_beta/176.jpg", "width": 176, "height": 99 }
+                        ]
+                      }
+                    }
+                  }
+                }
+              },
+              "contentMetadata": {
+                "contentMetadataViewModel": {
+                  "metadataRows": [
+                    {
+                      "metadataParts": [
+                        {
+                          "text": {
+                            "runs": [{ "text": "Канал Синт Б" }],
+                            "navigationEndpoint": { "browseEndpoint": { "browseId": "UC_NEXT_B" } }
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              },
+              "navigationEndpoint": { "watchEndpoint": { "videoId": "next_beta" } },
+              "lengthSeconds": "754"
+            }
+          },
+          {
+            "elementRenderer": {
+              "newElement": {
+                "element": {
+                  "lockupViewModel": {
+                    "dragAndDropUrl": "https://www.youtube.com/watch?v=next_gamma"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "elementRenderer": {
+              "newElement": {
+                "element": {
+                  "lockupViewModel": {
+                    "metadata": {
+                      "lockupMetadataViewModel": { "title": { "content": "Без ідентифікатора" } }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "elementRenderer": {
+              "newElement": {
+                "element": {
+                  "lockupViewModel": {
+                    "metadata": {
+                      "lockupMetadataViewModel": { "title": { "content": "Дубль першого" } }
+                    },
+                    "navigationEndpoint": { "watchEndpoint": { "videoId": "next_alpha" } }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "videoRenderer": {
+              "videoId": "legacy_delta",
+              "title": { "simpleText": "Легасі відео" },
+              "ownerText": { "runs": [{ "text": "Канал Легасі" }] },
+              "lengthText": { "simpleText": "2:05" },
+              "thumbnail": {
+                "thumbnails": [{ "url": "https://i.ytimg.test/legacy_delta/hq.jpg", "width": 480, "height": 360 }]
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

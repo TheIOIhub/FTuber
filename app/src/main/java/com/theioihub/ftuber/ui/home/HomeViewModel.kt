@@ -11,6 +11,7 @@ import com.theioihub.ftuber.domain.repository.VideoRepository
 import com.theioihub.ftuber.domain.util.ShortsMerger
 import com.theioihub.ftuber.ui.common.Feedback
 import com.theioihub.ftuber.ui.common.UiState
+import com.theioihub.ftuber.ui.common.reshuffleForRefresh
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -51,6 +52,9 @@ class HomeViewModel
         private var loadJob: Job? = null
         private var shortsJob: Job? = null
 
+        /** Bumped by [refresh] so only a freshly fetched first page is reshuffled. */
+        private var refreshGeneration = 0
+
         init {
             viewModelScope.launch {
                 selectedCategory
@@ -78,10 +82,14 @@ class HomeViewModel
         /** The shelf uses the dedicated Shorts endpoint, including its live/clip filtering. */
         private fun loadShorts() {
             shortsJob?.cancel()
+            val generation = refreshGeneration
             shortsJob =
                 viewModelScope.launch {
                     repo.shorts(null).fold(
-                        onSuccess = { page -> _shorts.value = ShortsMerger.merge(emptyList(), page) },
+                        onSuccess = { page ->
+                            val firstPage = page.copy(items = reshuffleForRefresh(page.items, generation))
+                            _shorts.value = ShortsMerger.merge(emptyList(), firstPage)
+                        },
                         onFailure = { _shorts.value = emptyList() },
                     )
                 }
@@ -89,12 +97,14 @@ class HomeViewModel
 
         fun select(category: HomeCategory) {
             if (category == selectedCategory.value) return
+            refreshGeneration = 0
             selectedCategory.value = category
             _state.value = UiState.Loading
             load(category, continuation = null, append = false)
         }
 
         fun refresh() {
+            refreshGeneration += 1
             load(selectedCategory.value, continuation = null, append = false)
             loadShorts()
         }
@@ -134,10 +144,13 @@ class HomeViewModel
             append: Boolean,
         ) {
             val existing = if (append) (_state.value as? UiState.Success)?.data?.items.orEmpty() else emptyList()
-            val items = if (append) (existing + page.items).distinctBy { it.id } else page.items
-            val merged = page.copy(items = items)
+            // Only the first page is reshuffled; continuation pages keep their order.
+            val source =
+                if (append) page else page.copy(items = reshuffleForRefresh(page.items, refreshGeneration))
+            val items = if (append) (existing + source.items).distinctBy { it.id } else source.items
+            val merged = source.copy(items = items)
 
-            if (page.items.isNotEmpty()) videoDao.upsertAll(page.items)
+            if (source.items.isNotEmpty()) videoDao.upsertAll(source.items)
             feedCacheDao.put(cacheKey(category), items.map { it.id }, System.currentTimeMillis())
 
             this@HomeViewModel.continuation = merged.continuation

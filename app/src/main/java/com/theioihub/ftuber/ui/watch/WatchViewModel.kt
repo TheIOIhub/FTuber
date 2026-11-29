@@ -2,9 +2,12 @@ package com.theioihub.ftuber.ui.watch
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.theioihub.ftuber.domain.model.AppSettings
 import com.theioihub.ftuber.domain.model.VideoDetails
 import com.theioihub.ftuber.domain.repository.PlaybackPositionRepository
+import com.theioihub.ftuber.domain.repository.SettingsRepository
 import com.theioihub.ftuber.domain.repository.VideoRepository
+import com.theioihub.ftuber.player.PlayerSettingsRows
 import com.theioihub.ftuber.ui.common.UiState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -13,6 +16,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
@@ -24,9 +28,35 @@ class WatchViewModel
     constructor(
         private val repo: VideoRepository,
         private val positions: PlaybackPositionRepository,
+        private val settingsRepository: SettingsRepository,
     ) : ViewModel() {
         private val _state = MutableStateFlow<UiState<VideoDetails>>(UiState.Loading)
         val state: StateFlow<UiState<VideoDetails>> = _state.asStateFlow()
+
+        private val _playerSettings = MutableStateFlow(AppSettings())
+        val playerSettings: StateFlow<AppSettings> = _playerSettings.asStateFlow()
+
+        /** The cap actually applied to the current source; seeded once from persisted settings. */
+        private val _effectiveMaxHeight = MutableStateFlow<Int?>(null)
+        val effectiveMaxHeight: StateFlow<Int?> = _effectiveMaxHeight.asStateFlow()
+
+        private val _settingsReady = MutableStateFlow(false)
+        val settingsReady: StateFlow<Boolean> = _settingsReady.asStateFlow()
+
+        private var capSeeded = false
+
+        init {
+            viewModelScope.launch {
+                settingsRepository.settings.collect { settings ->
+                    _playerSettings.value = settings
+                    if (!capSeeded) {
+                        capSeeded = true
+                        _effectiveMaxHeight.value = settings.maxHeight
+                        _settingsReady.value = true
+                    }
+                }
+            }
+        }
 
         /** `null` until the stored position has been read for the current video. */
         private val _startPositionMs = MutableStateFlow<Long?>(null)
@@ -42,25 +72,33 @@ class WatchViewModel
         ) {
             this.videoId = videoId
             this.maxHeight = maxHeight
+            _effectiveMaxHeight.value = maxHeight
             loadJob?.cancel()
             _state.value = UiState.Loading
             _startPositionMs.value = null
             loadJob =
                 viewModelScope.launch {
-                    val savedPosition =
-                        try {
-                            positions.get(videoId)
-                        } catch (cancelled: CancellationException) {
-                            throw cancelled
-                        } catch (_: Exception) {
-                            0L
-                        }
-                    _startPositionMs.value = savedPosition
+                    _startPositionMs.value = storedPosition(videoId, 0L)
                     repo.videoDetails(videoId, maxHeight).fold(
                         onSuccess = { details -> _state.value = UiState.Success(details) },
                         onFailure = { error -> _state.value = UiState.Error(error) },
                     )
                 }
+        }
+
+        /** Reading a saved position is opt-in: «Відновити відтворення» OFF always starts at zero. */
+        private suspend fun storedPosition(
+            videoId: String,
+            fallback: Long,
+        ): Long {
+            if (!settingsRepository.settings.first().resumePlayback) return 0L
+            return try {
+                positions.get(videoId)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                fallback
+            }
         }
 
         /** A failed media URL (HTTP 403, expired signature) becomes the same retryable error state. */
@@ -69,14 +107,51 @@ class WatchViewModel
         }
 
         /**
-         * Re-fetches the current video with a new max-height cap (null = «Авто»).
-         * The stored playback position — kept fresh by [savePosition] — becomes
-         * the new start position, so switching streams resumes instead of restarting.
+         * Player sheet callback. Only the catalog's global ids reach the repository.
+         * Repeat and the two gesture switches are consumed locally by the player host
+         * (`exoPlayer.repeatMode` and the effective overlay sides); screen mode is
+         * also local. None of them is persisted or silently ignored.
+         */
+        fun onPlayerSetting(
+            id: String,
+            value: Any?,
+        ) {
+            if (id !in PlayerSettingsRows.globalIds) return
+            viewModelScope.launch {
+                settingsRepository.update { current -> PlayerSettingsRows.applyGlobalSetting(current, id, value) }
+            }
+        }
+
+        /**
+         * Re-fetches the current video with a new max-height cap (null = «Авто»)
+         * without clearing the successful state. The player keeps its instance
+         * and its live position across the source swap; the stored position is
+         * only used on a cold load.
          */
         fun setQuality(maxHeight: Int?) {
             val id = videoId ?: return
+            val previousCap = _effectiveMaxHeight.value
             this.maxHeight = maxHeight
-            reloadPreservingPosition(id)
+            // Optimistic highlight for a responsive sheet; the cap is committed
+            // only when the refetch succeeds and rolled back with the source.
+            _effectiveMaxHeight.value = maxHeight
+            // Deliberately does NOT publish Loading: that would unmount the
+            // composable and release the ExoPlayer, restarting playback. The
+            // player swaps the new source in place and keeps its position.
+            loadJob?.cancel()
+            loadJob =
+                viewModelScope.launch {
+                    repo.videoDetails(id, maxHeight).fold(
+                        onSuccess = { details -> _state.value = UiState.Success(details) },
+                        onFailure = {
+                            // Keep the still-playing source and its cap in sync;
+                            // otherwise a failed upgrade filters out its only
+                            // video rung and renders black with audio.
+                            this@WatchViewModel.maxHeight = previousCap
+                            _effectiveMaxHeight.value = previousCap
+                        },
+                    )
+                }
         }
 
         /**
@@ -93,15 +168,7 @@ class WatchViewModel
             _state.value = UiState.Loading
             loadJob =
                 viewModelScope.launch {
-                    val storedPosition =
-                        try {
-                            positions.get(id)
-                        } catch (cancelled: CancellationException) {
-                            throw cancelled
-                        } catch (_: Exception) {
-                            _startPositionMs.value ?: 0L
-                        }
-                    _startPositionMs.value = storedPosition
+                    _startPositionMs.value = storedPosition(id, _startPositionMs.value ?: 0L)
                     repo.videoDetails(id, maxHeight).fold(
                         onSuccess = { details -> _state.value = UiState.Success(details) },
                         onFailure = { error -> _state.value = UiState.Error(error) },

@@ -2,6 +2,9 @@
 
 package com.theioihub.ftuber.navigation
 
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -39,23 +42,32 @@ import androidx.navigation.navArgument
 import com.theioihub.ftuber.R
 import com.theioihub.ftuber.ui.account.LoginScreen
 import com.theioihub.ftuber.ui.account.ProfileScreen
+import com.theioihub.ftuber.ui.channel.ChannelScreen
 import com.theioihub.ftuber.ui.history.HistoryScreen
 import com.theioihub.ftuber.ui.home.HomeScreen
 import com.theioihub.ftuber.ui.notifications.NotificationsScreen
+import com.theioihub.ftuber.ui.settings.DataSafetyScreen
+import com.theioihub.ftuber.ui.settings.SettingsHomeScreen
+import com.theioihub.ftuber.ui.settings.SettingsSectionScreen
 import com.theioihub.ftuber.ui.shorts.ShortsScreen
 import com.theioihub.ftuber.ui.subscriptions.SubscriptionsScreen
 import com.theioihub.ftuber.ui.theme.FTuberGreen
+import com.theioihub.ftuber.ui.theme.MotionSpec
 import com.theioihub.ftuber.ui.watch.WatchScreen
 
 private const val ROUTE_HOME = "home"
 private const val ROUTE_SHORTS = "shorts?videoId={videoId}"
 private const val ROUTE_WATCH = "watch/{videoId}"
+private const val ROUTE_CHANNEL = "channel/{channelId}"
 private const val ROUTE_MUSIC = "music"
 private const val ROUTE_SUBSCRIPTIONS = "subscriptions"
 private const val ROUTE_PROFILE = "profile"
 private const val ROUTE_HISTORY = "history"
 private const val ROUTE_NOTIFICATIONS = "notifications"
 private const val ROUTE_LOGIN = "login"
+private const val ROUTE_SETTINGS = "settings"
+private const val ROUTE_SETTINGS_SECTION = "settings/{section}"
+private const val ROUTE_DATA_SAFETY = "data_safety"
 
 private val tabRoutes =
     setOf(ROUTE_HOME, ROUTE_SHORTS, ROUTE_MUSIC, ROUTE_SUBSCRIPTIONS, ROUTE_PROFILE)
@@ -87,6 +99,10 @@ fun AppNavHost() {
             startDestination = ROUTE_HOME,
             // Watch owns its own insets so fullscreen can cover the system bars.
             modifier = if (route == ROUTE_WATCH) Modifier else Modifier.padding(padding),
+            enterTransition = { fadeIn(animationSpec = tween(MotionSpec.TAB_TRANSITION_MS)) },
+            exitTransition = { fadeOut(animationSpec = tween(MotionSpec.TAB_TRANSITION_MS)) },
+            popEnterTransition = { fadeIn(animationSpec = tween(MotionSpec.TAB_TRANSITION_MS)) },
+            popExitTransition = { fadeOut(animationSpec = tween(MotionSpec.TAB_TRANSITION_MS)) },
         ) {
             composable(ROUTE_HOME) {
                 HomeScreen(
@@ -118,6 +134,17 @@ fun AppNavHost() {
                     videoId = entry.arguments?.getString("videoId").orEmpty(),
                     onBack = { navController.popBackStack() },
                     onRelatedClick = { videoId -> navController.navigate("watch/$videoId") },
+                    onChannelClick = { channelId -> navController.navigate("channel/$channelId") },
+                )
+            }
+            composable(
+                route = ROUTE_CHANNEL,
+                arguments = listOf(navArgument("channelId") { type = NavType.StringType }),
+            ) { entry ->
+                ChannelScreen(
+                    channelId = entry.arguments?.getString("channelId").orEmpty(),
+                    onBack = { navController.popBackStack() },
+                    onVideoClick = { videoId -> navController.navigate("watch/$videoId") },
                 )
             }
             composable(ROUTE_MUSIC) {
@@ -134,6 +161,8 @@ fun AppNavHost() {
                     onSignIn = { navController.navigate(ROUTE_LOGIN) },
                     onHistory = { navController.navigate(ROUTE_HISTORY) },
                     onNotifications = { navController.navigate(ROUTE_NOTIFICATIONS) },
+                    onSettings = { navController.navigate(ROUTE_SETTINGS) },
+                    onDataSafety = { navController.navigate(ROUTE_DATA_SAFETY) },
                 )
             }
             composable(ROUTE_HISTORY) {
@@ -152,6 +181,24 @@ fun AppNavHost() {
             }
             composable(ROUTE_LOGIN) {
                 LoginScreen(onBack = { navController.popBackStack() })
+            }
+            composable(ROUTE_SETTINGS) {
+                SettingsHomeScreen(
+                    onSection = { section -> navController.navigate("settings/$section") },
+                    onBack = { navController.popBackStack() },
+                )
+            }
+            composable(
+                route = ROUTE_SETTINGS_SECTION,
+                arguments = listOf(navArgument("section") { type = NavType.StringType }),
+            ) { entry ->
+                SettingsSectionScreen(
+                    section = entry.arguments?.getString("section").orEmpty(),
+                    onBack = { navController.popBackStack() },
+                )
+            }
+            composable(ROUTE_DATA_SAFETY) {
+                DataSafetyScreen(onBack = { navController.popBackStack() })
             }
         }
     }

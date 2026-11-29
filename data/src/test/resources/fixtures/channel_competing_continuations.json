@@ -1,0 +1,58 @@
+{
+  "contents": {
+    "sectionListRenderer": {
+      "contents": [
+        {
+          "shelfRenderer": {
+            "title": { "simpleText": "Інша добірка" },
+            "content": {
+              "horizontalListRenderer": {
+                "contents": [
+                  {
+                    "continuationItemRenderer": {
+                      "continuationEndpoint": {
+                        "continuationCommand": { "token": "FEATURED_SHELF_TOKEN" }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "videoRenderer": {
+            "videoId": "upload_one",
+            "title": { "simpleText": "Відео каналу" },
+            "authorId": "UC_STEP"
+          }
+        }
+      ]
+    }
+  },
+  "header": {
+    "c4TabbedHeaderRenderer": {
+      "channelId": "UC_STEP",
+      "title": "Канал",
+      "subscriberCountText": { "simpleText": "100 підписників" }
+    }
+  },
+  "singleColumnBrowseResultsRenderer": {
+    "tabs": [
+      {
+        "tabRenderer": {
+          "endpoint": {
+            "browseEndpoint": { "params": "EgZ2aWRlb3PyBgQKAjoA" }
+          },
+          "content": {
+            "sectionListRenderer": {
+              "continuations": [
+                { "reloadContinuationData": { "continuation": "VIDEOS_TAB_TOKEN" } }
+              ]
+            }
+          }
+        }
+      }
+    ]
+  }
+}

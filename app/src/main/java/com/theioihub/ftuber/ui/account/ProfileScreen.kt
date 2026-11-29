@@ -2,6 +2,7 @@
 
 package com.theioihub.ftuber.ui.account
 
+import android.content.Intent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -34,7 +36,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -42,6 +46,9 @@ import coil.compose.AsyncImage
 import com.theioihub.ftuber.R
 import com.theioihub.ftuber.domain.model.Account
 import com.theioihub.ftuber.domain.model.AccountState
+import com.theioihub.ftuber.ui.settings.ProfileRows
+import com.theioihub.ftuber.ui.settings.SettingRow
+import com.theioihub.ftuber.ui.settings.isEnabled
 import com.theioihub.ftuber.ui.theme.FTuberGreen
 
 /** Profile tab is the Step 2 Акаунт section: identity header plus sign-in / sign-out. */
@@ -51,10 +58,13 @@ internal fun ProfileScreen(
     onSignIn: () -> Unit,
     onHistory: () -> Unit,
     onNotifications: () -> Unit,
+    onSettings: () -> Unit,
+    onDataSafety: () -> Unit,
 ) {
     val viewModel: ProfileViewModel = hiltViewModel()
     val state by viewModel.state.collectAsState()
     val needsSignIn by viewModel.needsSignIn.collectAsState()
+    val context = LocalContext.current
     var confirmSignOut by remember { mutableStateOf(false) }
 
     if (confirmSignOut) {
@@ -131,6 +141,32 @@ internal fun ProfileScreen(
                 Column(modifier = Modifier.padding(horizontal = 16.dp)) {
                     AccountRow(label = stringResource(R.string.account_history), onClick = onHistory)
                     AccountRow(label = stringResource(R.string.account_notifications), onClick = onNotifications)
+                    AccountRow(label = stringResource(R.string.settings_title), onClick = onSettings)
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+                    ProfileRows.rows().forEach { row ->
+                        when (row) {
+                            is SettingRow.Unavailable -> ProfileUnavailableRow(row)
+                            is SettingRow.Action ->
+                                ProfileActionRow(
+                                    row = row,
+                                    onShare = {
+                                        val appName = context.getString(R.string.app_name)
+                                        val intent =
+                                            Intent(Intent.ACTION_SEND).apply {
+                                                type = "text/plain"
+                                                putExtra(Intent.EXTRA_TEXT, ProfileRows.shareText(appName))
+                                            }
+                                        context.startActivity(Intent.createChooser(intent, appName))
+                                    },
+                                    onDataSafety = onDataSafety,
+                                )
+                            else -> Unit
+                        }
+                    }
                 }
             }
         }
@@ -191,5 +227,59 @@ private fun AccountRow(
     ) {
         Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
         Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = FTuberGreen)
+    }
+}
+
+/** A real utility row: only the share and data-safety keys are ever emitted here. */
+@Composable
+private fun ProfileActionRow(
+    row: SettingRow.Action,
+    onShare: () -> Unit,
+    onDataSafety: () -> Unit,
+) {
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clickable(enabled = row.isEnabled) {
+                    when (row.key) {
+                        ProfileRows.SHARE -> onShare()
+                        ProfileRows.DATA_SAFETY -> onDataSafety()
+                    }
+                }.padding(vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = ProfileRows.titleRes(row.key)?.let { stringResource(it) } ?: row.title,
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.weight(1f),
+        )
+        Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = FTuberGreen)
+    }
+}
+
+/** Unavailable rows are disabled and always carry an explicit «Недоступно» label. */
+@Composable
+private fun ProfileUnavailableRow(row: SettingRow.Unavailable) {
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clickable(enabled = false, onClick = {})
+                .alpha(0.6f)
+                .padding(vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = ProfileRows.titleRes(row.key)?.let { stringResource(it) } ?: row.title,
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.weight(1f),
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = stringResource(R.string.unavailable),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }

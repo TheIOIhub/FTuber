@@ -102,6 +102,48 @@ class VideoRepositoryImplTest {
         }
 
     @Test
+    fun channelRepository_dedupesUploadsAndForwardsContinuation() =
+        runBlocking {
+            val json =
+                JSONObject(
+                    """
+                    {
+                      "contents": {
+                        "sectionListRenderer": {
+                          "contents": [
+                            {"channelHeaderRenderer": {
+                              "title": {"simpleText": "Канал"},
+                              "navigationEndpoint": {"browseEndpoint": {"browseId": "UC_TEST"}}
+                            }},
+                            {"videoRenderer": {"videoId": "dup", "title": {"simpleText": "Перше"}}},
+                            {"videoRenderer": {"videoId": "dup", "title": {"simpleText": "Друге"}}},
+                            {"videoRenderer": {"videoId": "other", "title": {"simpleText": "Інше"}}},
+                            {"continuationItemRenderer": {
+                              "continuationEndpoint": {"continuationCommand": {"token": "CHANNEL_TOKEN"}}
+                            }}
+                          ]
+                        }
+                      }
+                    }
+                    """.trimIndent(),
+                )
+            val client = FakeClient(browseJson = json)
+            val repository = VideoRepositoryImpl(client, FakeAccountRepository())
+
+            val first = repository.channel("UC_TEST").getOrThrow()
+            val next = repository.channel("UC_TEST", first.continuation).getOrThrow()
+
+            assertEquals("UC_TEST", first.info.id)
+            assertEquals("Канал", first.info.name)
+            assertEquals(listOf("dup", "other"), first.videos.map { it.id })
+            assertEquals("Перше", first.videos.first().title)
+            assertEquals("CHANNEL_TOKEN", first.continuation)
+            assertEquals("CHANNEL_TOKEN", next.continuation)
+            assertEquals(listOf("UC_TEST" to null, "UC_TEST" to "CHANNEL_TOKEN"), client.browseCalls)
+            assertTrue(client.searchCalls.isEmpty())
+        }
+
+    @Test
     fun shorts_mapsFixturesToShortsPage() =
         runBlocking {
             val client = FakeClient(browseJson = fixture("shorts.json"))
@@ -206,6 +248,8 @@ class VideoRepositoryImplTest {
                     ): JSONObject = JSONObject()
 
                     override suspend fun player(videoId: String): JSONObject = responses.removeAt(0).getOrThrow()
+
+                    override suspend fun next(videoId: String): JSONObject = JSONObject()
                 }
             val repository = VideoRepositoryImpl(client, FakeAccountRepository())
 
@@ -246,6 +290,50 @@ class VideoRepositoryImplTest {
             assertEquals(360, (stream as PlaybackSource.Progressive).height)
         }
 
+    @Test
+    fun videoDetails_includesRelatedFromNext() =
+        runBlocking {
+            val client =
+                FakeClient(
+                    playerJson = fixture("player.json"),
+                    nextJson = fixture("next_related.json"),
+                )
+            val repository = VideoRepositoryImpl(client, FakeAccountRepository())
+
+            val result = repository.videoDetails("player_video", null)
+
+            assertTrue(result.isSuccess)
+            val details = result.getOrThrow()
+            assertEquals("player_video", details.video.id)
+            assertEquals(
+                listOf("related_one", "next_alpha", "next_beta", "next_gamma", "legacy_delta"),
+                details.related.map { it.id },
+            )
+            assertEquals(listOf("player_video"), client.playerIds)
+            assertEquals(listOf("player_video"), client.nextIds)
+        }
+
+    @Test
+    fun videoDetails_succeedsWhenNextFails() =
+        runBlocking {
+            // The live player payload has no legacy related renderer keys.
+            val player = fixture("player.json")
+            player.remove("contents")
+            val client = FakeClient(playerJson = player, nextFailures = 1)
+            val repository = VideoRepositoryImpl(client, FakeAccountRepository())
+
+            val result = repository.videoDetails("player_video", null)
+
+            assertTrue(result.isSuccess)
+            val details = result.getOrThrow()
+            assertEquals("player_video", details.video.id)
+            assertEquals("Тестове відео", details.video.title)
+            assertTrue("a failing next read leaves related empty", details.related.isEmpty())
+            assertTrue(details.streams.isNotEmpty())
+            assertEquals(listOf("player_video"), client.playerIds)
+            assertEquals(listOf("player_video"), client.nextIds)
+        }
+
     private fun fixture(name: String): JSONObject {
         val resource =
             requireNotNull(javaClass.getResource("/fixtures/$name")) { "Missing fixture $name" }
@@ -256,12 +344,15 @@ class VideoRepositoryImplTest {
         private val browseJson: JSONObject = JSONObject(),
         private val searchJson: JSONObject = JSONObject(),
         private val playerJson: JSONObject = JSONObject(),
+        private val nextJson: JSONObject = JSONObject(),
         private val browseFailures: Int = 0,
         private val playerFailures: Int = 0,
+        private val nextFailures: Int = 0,
     ) : InnerTubeClient() {
         val browseCalls = mutableListOf<Pair<String, String?>>()
         val searchCalls = mutableListOf<Pair<String, String?>>()
         val playerIds = mutableListOf<String>()
+        val nextIds = mutableListOf<String>()
 
         override suspend fun browse(
             browseId: String,
@@ -284,6 +375,12 @@ class VideoRepositoryImplTest {
             playerIds += videoId
             if (playerIds.size <= playerFailures) throw IOException("HTTP 403")
             return playerJson
+        }
+
+        override suspend fun next(videoId: String): JSONObject {
+            nextIds += videoId
+            if (nextIds.size <= nextFailures) throw IOException("HTTP 403")
+            return nextJson
         }
     }
 }

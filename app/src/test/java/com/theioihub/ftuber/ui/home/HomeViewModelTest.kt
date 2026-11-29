@@ -257,6 +257,62 @@ class HomeViewModelTest {
             viewModel.viewModelScope.cancel()
         }
 
+    @Test
+    fun homeRefresh_changesOrderButNotContent() =
+        runTest(mainDispatcher.dispatcher) {
+            val videos = listOf(video("one"), video("two"), video("three"))
+            // The endpoint is deterministic: every fetch returns this same order.
+            val repo = FakeVideoRepository(responses = { _, _ -> Result.success(FeedPage(videos, null)) })
+            val cacheDao = FakeFeedCacheDao()
+            val viewModel = HomeViewModel(repo, FakeVideoDao(), cacheDao)
+            advanceUntilIdle()
+            val before = (viewModel.state.value as UiState.Success).data.items
+            assertEquals(videos, before)
+
+            viewModel.refresh()
+            advanceUntilIdle()
+
+            val after = (viewModel.state.value as UiState.Success).data.items
+            assertEquals(listOf(video("two"), video("three"), video("one")), after)
+            assertEquals(before.toSet(), after.toSet())
+            assertEquals(before.size, after.distinctBy { it.id }.size)
+            // The reshuffled order, not the old one, is what gets cached.
+            assertEquals(after.map { it.id }, cacheDao.entries.value["home:FOR_YOU"]?.ids)
+            viewModel.viewModelScope.cancel()
+        }
+
+    @Test
+    fun homeLoadMore_doesNotReshuffle() =
+        runTest(mainDispatcher.dispatcher) {
+            val first = listOf(video("one"), video("two"), video("three"))
+            val second = listOf(video("four"))
+            val repo =
+                FakeVideoRepository(
+                    responses = { _, continuation ->
+                        if (continuation == null) {
+                            Result.success(FeedPage(first, "NEXT"))
+                        } else {
+                            Result.success(FeedPage(second, null))
+                        }
+                    },
+                )
+            val viewModel = HomeViewModel(repo, FakeVideoDao(), FakeFeedCacheDao())
+            advanceUntilIdle()
+            viewModel.refresh() // generation is now non-zero: an append leak would show here
+            advanceUntilIdle()
+            val afterRefresh = (viewModel.state.value as UiState.Success).data.items
+            assertEquals(listOf(video("two"), video("three"), video("one")), afterRefresh)
+
+            viewModel.loadMore()
+            advanceUntilIdle()
+
+            assertEquals(
+                listOf(video("two"), video("three"), video("one"), video("four")),
+                (viewModel.state.value as UiState.Success).data.items,
+            )
+            viewModel.viewModelScope.cancel()
+        }
+
     private fun short(id: String) =
         Short(
             id = id,
@@ -339,6 +395,10 @@ class HomeViewModelTest {
             } else {
                 cacheDao.entries.map { it[key] }
             }
+
+        override suspend fun clearAll() {
+            videos.value = emptyList()
+        }
     }
 
     private class FakeFeedCacheDao : FeedCacheDao {
@@ -348,6 +408,10 @@ class HomeViewModelTest {
 
         override suspend fun upsert(entry: FeedCacheEntity) {
             entries.value = entries.value + (entry.key to entry)
+        }
+
+        override suspend fun clearAll() {
+            entries.value = emptyMap()
         }
     }
 }

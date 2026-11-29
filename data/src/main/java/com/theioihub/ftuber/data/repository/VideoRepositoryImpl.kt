@@ -3,6 +3,7 @@ package com.theioihub.ftuber.data.repository
 import com.theioihub.ftuber.data.network.AccountUnauthorizedException
 import com.theioihub.ftuber.data.network.InnerTubeClient
 import com.theioihub.ftuber.data.parser.RendererParser
+import com.theioihub.ftuber.domain.model.ChannelDetails
 import com.theioihub.ftuber.domain.model.FeedPage
 import com.theioihub.ftuber.domain.model.HomeCategory
 import com.theioihub.ftuber.domain.model.ShortsPage
@@ -70,7 +71,8 @@ class VideoRepositoryImpl(
         result {
             val json = freshPlayer(videoId)
             // The parser owns audio-track selection; keep its list verbatim.
-            parser.parseVideoDetails(json, maxHeight)
+            val details = parser.parseVideoDetails(json, maxHeight)
+            details.copy(related = (details.related + relatedFromNext(videoId)).distinctBy { it.id })
         }
 
     override suspend fun accountHistory(continuation: String?): Result<FeedPage> =
@@ -90,6 +92,19 @@ class VideoRepositoryImpl(
     override suspend fun notifications(): Result<List<Video>> =
         result {
             parser.parseNotifications(browseAccountWithRefresh(NOTIFICATIONS_BROWSE_ID))
+        }
+
+    /** Public channel reads use the same unauthenticated browse transport as feeds. */
+    override suspend fun channel(
+        channelId: String,
+        continuation: String?,
+    ): Result<ChannelDetails> =
+        result {
+            val details = parser.parseChannel(client.browse(channelId, continuation))
+            details.copy(
+                info = details.info.copy(id = channelId.ifBlank { details.info.id }),
+                videos = details.videos.distinctBy { it.id },
+            )
         }
 
     /** Resolve the Bearer token first; a failed token must never cause a network call. */
@@ -153,6 +168,20 @@ class VideoRepositoryImpl(
             client.player(videoId)
         } catch (failure: IOException) {
             client.player(videoId)
+        }
+
+    /**
+     * The related shelf is a best-effort companion to the player response: a
+     * failed `next` read never fails playback details, and legacy related
+     * renderers already parsed from the player are kept.
+     */
+    private suspend fun relatedFromNext(videoId: String): List<Video> =
+        try {
+            parser.parseRelated(client.next(videoId))
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            emptyList()
         }
 
     private fun searchQuery(category: HomeCategory): String =

@@ -135,3 +135,143 @@ Fixing `FEnotifications` needs a different client/context strategy beyond this v
 No account name/email, serial, device code or local path is recorded here; evidence UI dumps are named
 `<ui dump path redacted>` and were not committed. Full findings:
 `.superpowers/sdd/2026-11-29-step2-account-history/tv-version-report.md`.
+
+# Step 3 — Settings, player polish and final device comparison
+
+Branch `step3-polish`, final implementation commit `cf9a4f0` (Tasks 1–7, the post-Task-7 UI
+amendments, the whole-branch final fix wave, and the follow-up settings/player polish fix).
+Earlier Step 3 commits: `2b52934` (Tasks 1–6), `5cfc387` (device QA), `9a1e772` (icon-only
+fullscreen + related shelf), `86812bb` (channel navigation), `17852f3` (Videos-tab continuation
+priority), `6dda596` (first whole-branch final fix wave), `4eedc0a` (Home/Shorts reshuffle on
+refresh), `0c1d7fd` (related videos from `youtubei/v1/next` + Home refresh button). Related videos
+now render **real cards** parsed from `youtubei/v1/next`, not a placeholder shelf. All comparisons
+are visual/behavioral against `<recon path redacted>` `03…09.png`; the brand text is intentionally
+**FTuber**, not the reference app name. The documentation-only commit that follows `cf9a4f0`
+updates this file and the final report only.
+
+## Verification
+
+```
+./gradlew.bat test ktlintCheck assembleDebug assembleRelease --no-daemon
+```
+`BUILD SUCCESSFUL in 2m 35s` — 311 actionable tasks: 26 executed, 285 up-to-date; `GRADLE_EXIT=0`.
+Zero failures/errors; ktlint clean on every source set. Test XML totals: `:app` 94 tests/variant
+(24 suites), `:player` 32/variant (6 suites), `:data` 88/variant (11 suites), `:domain` 16
+(3 suites): 444 executions, zero failures/errors. `app-debug.apk` and
+`app-release-unsigned.apk` assembled; `adb install -r app\build\outputs\apk\debug\app-debug.apk`
+→ `Success`.
+
+`cf9a4f0` was developed test-first: the targeted RED run (`:app:testDebugUnitTest`, three affected
+classes) reported 21 tests / 5 failures (resume gating, cap rollback, both row-catalog pins and the
+demoted-toggle guard). After the fix and one test-harness correction (wait for `settingsReady`
+before load, as `WatchScreen` does), the same run reported 21 tests / 0 failures. No owner login
+was needed for this wave.
+
+## Device QA — `<device serial redacted>` (720×1600)
+
+Screenshots and UI dumps were written only to `<local temp path redacted>` and were not committed.
+
+| Screen | Observed | Difference vs recon |
+|---|---|---|
+| Settings index (`03`) | Six sections in recon order: Відео та аудіо, Зовнішній вигляд, Історія та кеш, Контент, Повідомлення, Завантажити; back arrow | Same order, dark palette and Ukrainian titles; FTuber-green icons and chevrons replace recon's white icons (recon has no chevrons). |
+| Відео та аудіо (`04`) | Real choices: default quality `Авто`, gesture sides `Ліва`/`Права`; below the fold `Поведінка` + `Мініатюри в пошуку`; six dimmed `Недоступно` rows | Same row order/labels; recon shows 720p default and live-looking dead rows. Quality dialog offers Авто, 240p…1080p. |
+| Зовнішній вигляд (`05`) | `Тема — Темна`; hold-hint, `Підписи` and `Режим планшета` unavailable | Same four rows; recon's hold-hint switch is honestly disabled (`Недоступно`) because nothing consumes it. |
+| Історія та кеш (`06`) | `Відновити відтворення` live ON and now wired to startup position; `Історія переглядів`, `Позиції в списках`, `Історія пошуку` unavailable; `Очистити дані` header + three clear actions | Recon has four live toggles; three are honestly disabled here. Clear tap shows `Очистити дані?` / `Скасувати` / `Очистити`; dismissed without clearing anything. |
+| Контент (`07`) | All seven rows unavailable, including `Надавати перевагу оригінальній аудіодоріжці` | Same order; recon's dead toggle is an explicit `Недоступно` row; detail copy differs slightly. |
+| Повідомлення (`08`) | All eight rows unavailable (three former toggles plus five action rows); instruction text | Same order; instruction is a bold header rather than recon's centered paragraph; no fake notification switches remain. |
+| Завантажити (`09`) | One banner `Завантаження недоступні у цій версії застосунку.` + seven unavailable rows | Recon shows seven live-looking rows; ours is an honest read-only list. |
+
+### Post-Task-7 amendments (device comparison, `<device serial redacted>`)
+
+- **Icon-only fullscreen control** (no recon frame): bottom-right player control is a
+  clickable node whose child exposes `content-desc="Повний екран"` and no `TextView`
+  with that word label; the same callback toggles state. Evidence: UI dump under
+  `<local temp path redacted>`.
+- **Related shelf directly under the player** (no recon frame): a controller ruling
+  accepts the vertical Home-style card list ("a list with preview images like Home"),
+  so it is **ACCEPTED** and was not changed to a horizontal shelf. Since `0c1d7fd`
+  the shelf parses `youtubei/v1/next` and renders **real related cards** with thumbnails,
+  durations and tap-to-Watch; a populated shelf was observed on device after the change.
+  Earlier empty-feed observations and the temporary reverted injection belong to the
+  pre-`0c1d7fd` build. Evidence: UI dumps under `<local temp path redacted>`.
+- **Channel navigation with paged uploads** (no recon frame): tapping the author row
+  opens the channel route; the public browse response supplies the real header and
+  uploads with thumbnails, `Завантажити ще` appends a second page, and an upload tap
+  returns to Watch. The absent About description renders an honest placeholder.
+  Evidence: UI dumps under `<local temp path redacted>`.
+
+Player and interactions (no dedicated recon frames for these):
+
+- **Gear sheet:** drag handle + groups `Відтворення`, `Зображення`, `Інше`; accent values `Якість — Авто`, `Повторювати — Вимкнено`, `Оригінальна аудіодоріжка — Вимкнено`, `Режим екрана — Вмістити`, both gesture rows `Увімкнено`; unsupported rows dimmed with `Недоступно`.
+- **Reused selectors:** `Якість` inside the sheet opens the existing ladder Авто, 144p…2160p; `Аудіодоріжка` opens the existing track sheet (this video honestly reported `Аудіодоріжки недоступні`; other samples showed five `Невідома доріжка` rows). No duplicated option lists.
+- **Double-tap seek:** 2:16 → 2:08 on the left third (−10 s plus playback drift) and 2:08 → 2:20 on the right third (+10 s).
+- **Brightness/volume swipes:** default sides gave `Яскравість: 80%` (left) and `Гучність: 47%` (right). With persisted sides switched to Права/Ліва, the left swipe gave `Гучність: 74%` and the right swipe `Яскравість: 100%`; settings were restored to Ліва/Права afterwards.
+- **Pinch FIT/FILL/ZOOM:** not exercised on device — see Limitations.
+- **Back from fullscreen:** returned to the watch screen with `MainActivity` still the focused window; no app exit.
+- **Tab transitions:** Короткі → Музика (`Музика / Недоступно`) → Підписки → Профіль → Головна all reached their final states with no blank screen or crash; the 200 ms fade is pinned by `MotionSpecTest`.
+- **Dialogs:** resolution choice listed all six values; a clear action required confirmation; both were dismissed without writing data.
+
+Final fix wave (`6dda596`) device QA, `<device serial redacted>`, redacted evidence only:
+
+- **Player-sheet switches:** the gear sheet's `Повторювати`, `Жест яскравості` and
+  `Жест гучності` rows now change real behavior, not just their labels. A temporary,
+  reverted on-screen diagnostic showed the Media3 repeat mode flipping OFF→ON; with
+  brightness/volume gestures switched OFF, swipes left/right left the window
+  brightness and `STREAM_MUSIC` unchanged, while ON changed them.
+- **Quality without remount:** switching quality kept the same fullscreen player and
+  a continuously advancing clock; rotation did not recreate the player host. The
+  applied Media3 cap was observed moving 360→720 on the same instance.
+- **Fullscreen polish:** FIT vs ZOOM produced visibly different video geometry in
+  portrait fullscreen; a long downward swipe did not minimize; the quality popup
+  scrolled to the top rung and an option remained tappable; the slider/time row
+  rendered thinner with unchanged Ukrainian labels.
+- **Both gesture side layouts** worked in fullscreen; settings were restored to the
+  original Ліва/Права layout afterwards.
+
+Follow-up fix wave (`cf9a4f0`) device QA, `<device serial redacted>`, redacted evidence only:
+
+- **Settings row catalog:** Відео та аудіо, Зовнішній вигляд, Історія та кеш, Контент,
+  Повідомлення and Завантажити were inspected through UI dumps. Only the consumed rows
+  were enabled/clickable (default quality, both gesture sides, theme, `Відновити відтворення`
+  and the three clear actions). The six demoted rows (`hold_hint`, `positions_in_lists`,
+  `original_audio`, `new_notifications`, `popular_videos`, `quick_search_bar`) each rendered
+  a disabled parent node (`clickable=false`, `enabled=false`) with the explicit
+  `Недоступно` label; no switch existed for them.
+- **Resume gating:** after a video had advanced to 0:31, switching `Відновити відтворення`
+  OFF (UI node `checked=false`) and reopening the same video started at **0:01**; restoring
+  the switch ON (`checked=true`) and reopening resumed at a nonzero position (**0:11**, the
+  position saved during the OFF run). The setting was left ON.
+- **Quality cap rollback:** the failed-details-refetch branch was **not isolatable on device** —
+  choosing 2160p led to an environment-specific stream load error (`Не вдалося завантажити
+  стрічку`) rather than a clean refetch failure, so no on-device claim is made for that
+  branch. It is covered by `setQuality_failedRefetchRevertsCapToStillPlayingSource`.
+  The persisted default quality was restored to `Авто` and the app cold-started again.
+
+## Limitations
+
+- Multi-touch injection is unavailable on this device: `/dev/input/event4` advertises `ABS_MT_SLOT` /
+  `ABS_MT_TRACKING_ID`, but `sendevent` returns `Permission denied` and `adb input` has no multi-pointer
+  mode. Pinch FIT/FILL/ZOOM and the two-finger-no-movement slop gate are therefore covered only by
+  `PlayerGesturesTest` (12/12 pure/state-level tests), not by device evidence.
+- One sample Home video still returns HTTP 403 at Auto (pre-existing sample-stream behavior recorded in
+  earlier tasks); the two videos opened during that pass played at Auto. In the final fix wave, several
+  higher-cap URLs (720p/1080p) also returned HTTP 403, so the cap refresh was verified at the value
+  level on device and by continued playback, but a fully rendered 360p→1080p visual upgrade could not
+  be demonstrated. No error was masked.
+- Notifications remain an HTTP 400 best-effort state from Step 2 and were not re-tested here.
+- The quality-cap rollback on a failed details refetch has state-level evidence only (see
+  follow-up fix wave above); scripted device taps could not distinguish a failed refetch from
+  the media URL/stream errors that this environment produces at extreme caps.
+- English fallback and exact animation durations rest on resource/unit pins plus visible on-device states;
+  the device locale was not changed and frames were not timed.
+- Deferred items from earlier steps (watch-history table, 3× hold, cast, subtitles, downloads, real PiP)
+  remain out of scope and are shown as `Недоступно`.
+
+## Privacy
+
+No account name, email, device code, serial, token, video title/id, channel name or local user path is recorded
+here; all such values use redaction placeholders and every evidence file stayed under
+`<local temp path redacted>`. Full evidence:
+`.superpowers/sdd/2026-11-29-step3-settings-player-polish/task-7-report.md`,
+`.superpowers/sdd/2026-11-29-step3-settings-player-polish/final-fix-report.md` and
+`.superpowers/sdd/2026-11-29-step3-settings-player-polish/final-fix-2-report.md` (gitignored).

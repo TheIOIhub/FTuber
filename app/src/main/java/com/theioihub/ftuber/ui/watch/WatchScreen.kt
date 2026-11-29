@@ -45,7 +45,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -57,24 +56,12 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import coil.compose.AsyncImage
 import com.theioihub.ftuber.R
-import com.theioihub.ftuber.data.datastore.SettingsDataStore
 import com.theioihub.ftuber.domain.model.VideoDetails
 import com.theioihub.ftuber.player.VideoPlayer
 import com.theioihub.ftuber.ui.common.UiState
 import com.theioihub.ftuber.ui.home.VideoCard
 import com.theioihub.ftuber.ui.theme.FTuberGreen
 import com.theioihub.ftuber.ui.theme.FTuberSurfaceMuted
-import dagger.hilt.EntryPoint
-import dagger.hilt.InstallIn
-import dagger.hilt.android.EntryPointAccessors
-import dagger.hilt.components.SingletonComponent
-import kotlinx.coroutines.flow.first
-
-@EntryPoint
-@InstallIn(SingletonComponent::class)
-private interface WatchSettingsEntryPoint {
-    fun settingsDataStore(): SettingsDataStore
-}
 
 private tailrec fun Context.findActivity(): Activity? =
     when (this) {
@@ -116,7 +103,7 @@ internal fun WatchScreen(
     videoId: String,
     onBack: () -> Unit,
 ) {
-    WatchScreen(videoId = videoId, onBack = onBack, onRelatedClick = {})
+    WatchScreen(videoId = videoId, onBack = onBack, onRelatedClick = {}, onChannelClick = {})
 }
 
 @Composable
@@ -124,27 +111,25 @@ internal fun WatchScreen(
     videoId: String,
     onBack: () -> Unit,
     onRelatedClick: (String) -> Unit,
+    onChannelClick: (String) -> Unit,
 ) {
     val viewModel: WatchViewModel = hiltViewModel()
     val state by viewModel.state.collectAsState()
     val startPositionMs by viewModel.startPositionMs.collectAsState()
-    val context = LocalContext.current
-    val settings =
-        remember(context) {
-            EntryPointAccessors
-                .fromApplication(context.applicationContext, WatchSettingsEntryPoint::class.java)
-                .settingsDataStore()
-        }
-    var maxHeight by remember { mutableStateOf<Int?>(null) }
+    val playerSettings by viewModel.playerSettings.collectAsState()
+    val effectiveMaxHeight by viewModel.effectiveMaxHeight.collectAsState()
+    val settingsReady by viewModel.settingsReady.collectAsState()
     var isFullscreen by remember { mutableStateOf(false) }
     val scrollState = rememberScrollState()
 
     WatchWindowEffect(isFullscreen = isFullscreen)
 
-    LaunchedEffect(videoId) {
+    // Wait for the persisted cap to be seeded before fetching, so the highlighted
+    // quality and the applied playback cap can never disagree after a cold start.
+    LaunchedEffect(videoId, settingsReady) {
+        if (!settingsReady) return@LaunchedEffect
         isFullscreen = false
-        maxHeight = runCatching { settings.maxHeight.first() }.getOrNull()
-        viewModel.load(videoId, maxHeight)
+        viewModel.load(videoId, effectiveMaxHeight)
     }
 
     val contentModifier =
@@ -153,6 +138,7 @@ internal fun WatchScreen(
             .background(Color.Black)
             .then(if (isFullscreen) Modifier else Modifier.statusBarsPadding())
             .then(if (isFullscreen) Modifier else Modifier.verticalScroll(scrollState))
+    val details = (state as? UiState.Success)?.data
 
     Column(modifier = contentModifier) {
         Box(
@@ -163,26 +149,28 @@ internal fun WatchScreen(
                     Modifier.fillMaxWidth().aspectRatio(16f / 9f)
                 },
         ) {
-            val details = (state as? UiState.Success)?.data
             if (details != null && startPositionMs != null) {
                 val source = details.streams.firstOrNull()
                 if (source != null) {
                     VideoPlayer(
                         source = source,
+                        videoKey = details.video.id,
                         startPositionMs = startPositionMs!!,
                         isFullscreen = isFullscreen,
                         onPosition = { positionMs -> viewModel.savePosition(positionMs) },
                         onFullscreenChange = { fullscreen -> isFullscreen = fullscreen },
                         onMinimize = onBack,
                         onQualitySelected = { cap ->
-                            maxHeight = cap
                             viewModel.setQuality(cap)
+                            viewModel.onPlayerSetting("max_height", cap)
                         },
                         onError = { error ->
                             isFullscreen = false
                             viewModel.onPlaybackError(error)
                         },
-                        maxHeight = maxHeight,
+                        maxHeight = effectiveMaxHeight,
+                        settings = playerSettings,
+                        onSetting = viewModel::onPlayerSetting,
                     )
                 } else {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -199,11 +187,29 @@ internal fun WatchScreen(
             }
         }
 
+        // Recommended videos sit immediately below the player, before the title.
+        // Empty related data renders nothing; each card reuses the Home VideoCard.
+        if (!isFullscreen && details != null && details.related.isNotEmpty()) {
+            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+                Text(
+                    text = stringResource(R.string.watch_related),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = Color.White,
+                )
+                Spacer(Modifier.height(8.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    details.related.forEach { related ->
+                        VideoCard(video = related, onClick = { onRelatedClick(related.id) })
+                    }
+                }
+            }
+        }
+
         if (!isFullscreen) {
             WatchContent(
                 state = state,
                 onRetry = viewModel::retryStream,
-                onRelatedClick = onRelatedClick,
+                onChannelClick = onChannelClick,
             )
         }
     }
@@ -213,7 +219,7 @@ internal fun WatchScreen(
 private fun WatchContent(
     state: UiState<VideoDetails>,
     onRetry: () -> Unit,
-    onRelatedClick: (String) -> Unit,
+    onChannelClick: (String) -> Unit,
 ) {
     when (state) {
         UiState.Loading -> Unit
@@ -227,14 +233,14 @@ private fun WatchContent(
                 Button(onClick = onRetry) { Text(stringResource(R.string.retry)) }
             }
         }
-        is UiState.Success -> WatchDetails(details = state.data, onRelatedClick = onRelatedClick)
+        is UiState.Success -> WatchDetails(details = state.data, onChannelClick = onChannelClick)
     }
 }
 
 @Composable
 private fun WatchDetails(
     details: VideoDetails,
-    onRelatedClick: (String) -> Unit,
+    onChannelClick: (String) -> Unit,
 ) {
     val video = details.video
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
@@ -254,7 +260,11 @@ private fun WatchDetails(
         )
 
         Spacer(Modifier.height(14.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier =
+                if (video.channelId.isNotBlank()) Modifier.clickable { onChannelClick(video.channelId) } else Modifier,
+        ) {
             AsyncImage(
                 model = video.channelAvatarUrl,
                 contentDescription = null,
@@ -284,21 +294,6 @@ private fun WatchDetails(
             Icon(Icons.AutoMirrored.Filled.Comment, contentDescription = null)
             Spacer(Modifier.width(8.dp))
             Text(stringResource(R.string.watch_comments_unavailable))
-        }
-
-        if (details.related.isNotEmpty()) {
-            Spacer(Modifier.height(20.dp))
-            Text(
-                text = stringResource(R.string.watch_related),
-                style = MaterialTheme.typography.titleMedium,
-                color = Color.White,
-            )
-            Spacer(Modifier.height(8.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                details.related.forEach { related ->
-                    VideoCard(video = related, onClick = { onRelatedClick(related.id) })
-                }
-            }
         }
     }
 }

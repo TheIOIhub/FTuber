@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3Api::class)
+
 package com.theioihub.ftuber.player
 
 import androidx.compose.foundation.background
@@ -9,13 +11,22 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Audiotrack
+import androidx.compose.material.icons.filled.Fullscreen
+import androidx.compose.material.icons.filled.FullscreenExit
 import androidx.compose.material.icons.filled.HighQuality
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.RadioButton
@@ -34,7 +45,7 @@ import androidx.compose.ui.unit.sp
 import com.theioihub.ftuber.domain.model.AudioTrack
 import com.theioihub.ftuber.domain.util.Formatters
 
-private val AccentGreen = Color(0xFF35D07F)
+internal val AccentGreen = Color(0xFF35D07F)
 private val BarBackground = Color.Black.copy(alpha = 0.45f)
 
 /** Pure lookup used both by the selector and by the Media3 source rebuild. */
@@ -124,7 +135,14 @@ fun QualitySelector(
     selectedMaxHeight: Int?,
     onSelect: (Int?) -> Unit,
 ) {
-    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)) {
+    Column(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .heightIn(max = 420.dp)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+    ) {
         Text(
             text = stringResource(R.string.player_quality),
             color = Color.White,
@@ -182,6 +200,7 @@ fun PlayerControls(
     onToggleFullscreen: () -> Unit,
     onOpenAudioTracks: () -> Unit,
     onOpenQuality: () -> Unit,
+    onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
@@ -213,6 +232,13 @@ fun PlayerControls(
                 Icon(
                     Icons.Default.HighQuality,
                     contentDescription = stringResource(R.string.player_audio_video_quality),
+                    tint = Color.White,
+                )
+            }
+            IconButton(onClick = onOpenSettings) {
+                Icon(
+                    Icons.Filled.Settings,
+                    contentDescription = stringResource(R.string.player_settings_open),
                     tint = Color.White,
                 )
             }
@@ -279,6 +305,12 @@ fun PlayerControls(
                 value = positionMs.coerceAtMost(durationMs).toFloat(),
                 valueRange = 0f..durationMs.toFloat().coerceAtLeast(1f),
                 onValueChange = { onSeekTo(it.toLong()) },
+                modifier = Modifier.height(20.dp),
+                thumb = {
+                    Box(
+                        modifier = Modifier.size(10.dp).background(AccentGreen, CircleShape),
+                    )
+                },
                 colors =
                     SliderDefaults.colors(
                         thumbColor = AccentGreen,
@@ -286,25 +318,25 @@ fun PlayerControls(
                     ),
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(text = Formatters.duration(positionMs), color = Color.White, fontSize = 12.sp)
+                Text(text = Formatters.duration(positionMs), color = Color.White, fontSize = 10.sp)
                 Spacer(modifier = Modifier.weight(1f))
                 if (durationMs <= 0L) {
-                    Text(text = stringResource(R.string.player_live), color = AccentGreen, fontSize = 12.sp)
+                    Text(text = stringResource(R.string.player_live), color = AccentGreen, fontSize = 10.sp)
                     Spacer(modifier = Modifier.width(8.dp))
                 } else {
-                    Text(text = Formatters.duration(durationMs), color = Color.White, fontSize = 12.sp)
+                    Text(text = Formatters.duration(durationMs), color = Color.White, fontSize = 10.sp)
                     Spacer(modifier = Modifier.width(8.dp))
                 }
-                Text(
-                    text =
-                        stringResource(
-                            if (isFullscreen) R.string.player_exit_fullscreen else R.string.player_fullscreen,
-                        ),
-                    color = AccentGreen,
-                    fontSize = 12.sp,
-                    modifier =
-                        Modifier.clickable(onClick = onToggleFullscreen).padding(vertical = 8.dp),
-                )
+                IconButton(onClick = onToggleFullscreen) {
+                    Icon(
+                        if (isFullscreen) Icons.Filled.FullscreenExit else Icons.Filled.Fullscreen,
+                        contentDescription =
+                            stringResource(
+                                if (isFullscreen) R.string.player_exit_fullscreen else R.string.player_fullscreen,
+                            ),
+                        tint = AccentGreen,
+                    )
+                }
             }
         }
     }

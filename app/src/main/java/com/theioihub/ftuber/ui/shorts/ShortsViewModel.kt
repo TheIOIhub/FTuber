@@ -8,6 +8,7 @@ import com.theioihub.ftuber.domain.model.VideoDetails
 import com.theioihub.ftuber.domain.repository.VideoRepository
 import com.theioihub.ftuber.domain.util.ShortsMerger
 import com.theioihub.ftuber.ui.common.UiState
+import com.theioihub.ftuber.ui.common.reshuffleForRefresh
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
@@ -41,6 +42,9 @@ class ShortsViewModel
 
         /** Bumped on refresh so a late resolution from the old feed cannot write. */
         private var resolutionGeneration = 0
+
+        /** Bumped on refresh so only a freshly fetched first page is reshuffled. */
+        private var refreshGeneration = 0
         private val resolvingJobs = mutableMapOf<String, Job>()
 
         fun load() {
@@ -80,6 +84,7 @@ class ShortsViewModel
 
         fun refresh() {
             resolutionGeneration += 1
+            refreshGeneration += 1
             resolvingJobs.values.forEach { it.cancel() }
             resolvingJobs.clear()
             _streams.value = emptyMap()
@@ -158,7 +163,8 @@ class ShortsViewModel
                 if (append && current != null) {
                     ShortsMerger.merge(current.data, page)
                 } else {
-                    page.items
+                    // First page only: dedupe, then apply the deterministic refresh rotation.
+                    reshuffleForRefresh(ShortsMerger.merge(emptyList(), page), refreshGeneration)
                 }
             continuation = page.continuation
             _state.value = UiState.Success(items)

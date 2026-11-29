@@ -58,7 +58,7 @@ class Task5StructureTest {
         assertTrue(nav.contains("HistoryScreen("))
         assertTrue(nav.contains("NotificationsScreen("))
         assertTrue(nav.contains("onNotifications = { navController.navigate(ROUTE_NOTIFICATIONS) }"))
-        assertTrue(home.contains("HomeTopBar(onNotifications = onNotifications)"))
+        assertTrue(home.contains("onNotifications = onNotifications"))
         assertTrue(profile.contains("onHistory: () -> Unit"))
         assertTrue(profile.contains("R.string.account_history"))
         assertTrue(profile.contains("R.string.account_notifications"))

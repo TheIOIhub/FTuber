@@ -20,6 +20,9 @@ interface VideoDao {
     @Query("SELECT * FROM feed_cache WHERE `key` = :key")
     fun observeFeedCache(key: String): Flow<FeedCacheEntity?>
 
+    @Query("DELETE FROM videos")
+    suspend fun clearAll()
+
     suspend fun upsertAll(videos: List<Video>) {
         upsertEntities(videos.map(VideoEntity::from))
     }

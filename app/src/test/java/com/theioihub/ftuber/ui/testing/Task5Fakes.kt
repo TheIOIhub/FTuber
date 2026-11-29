@@ -159,6 +159,10 @@ class FakeVideoDao(
     override fun observeAll(): Flow<List<VideoEntity>> = rows
 
     override fun observeFeedCache(key: String): Flow<FeedCacheEntity?> = MutableStateFlow(null)
+
+    override suspend fun clearAll() {
+        rows.value = emptyList()
+    }
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)

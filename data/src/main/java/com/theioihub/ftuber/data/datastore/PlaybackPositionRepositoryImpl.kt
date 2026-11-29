@@ -27,4 +27,8 @@ class PlaybackPositionRepositoryImpl(
     ) {
         dataStore.edit { preferences -> preferences[longPreferencesKey(videoId)] = positionMs }
     }
+
+    override suspend fun clearAll() {
+        dataStore.edit { it.clear() }
+    }
 }
