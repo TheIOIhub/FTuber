@@ -255,7 +255,7 @@ class ShortsViewModel
             }
         }
 
-        /** Subscribe/unsubscribe uses the channel id carried by the public baseline. */
+        /** Subscribe/unsubscribe uses the channel id and the params for the current state. */
         fun toggleSubscribe() {
             viewModelScope.launch {
                 if (accounts.state.first() !is AccountState.SignedIn) {
@@ -263,9 +263,10 @@ class ShortsViewModel
                     return@launch
                 }
                 val videoId = currentVideoId() ?: return@launch
-                val channelId = _engagement.value[videoId]?.channelId?.takeIf { it.isNotBlank() } ?: return@launch
-                // ShortEngagement has no subscription params field; only the channel id is available here.
-                repo.subscribe(channelId, "").fold(
+                val current = _engagement.value[videoId] ?: return@launch
+                val channelId = current.channelId.takeIf { it.isNotBlank() } ?: return@launch
+                val params = if (current.subscribed) current.unsubscribeParams else current.subscribeParams
+                repo.subscribe(channelId, params).fold(
                     onSuccess = {
                         _actionError.value = null
                         updateEngagement(videoId) { it.copy(subscribed = !it.subscribed) }

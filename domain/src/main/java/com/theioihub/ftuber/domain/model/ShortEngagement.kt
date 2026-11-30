@@ -11,6 +11,8 @@ data class ShortEngagement(
     val removeLikeParams: String = "",
     val dislikeParams: String = "",
     val commentParams: String = "",
+    val subscribeParams: String = "",
+    val unsubscribeParams: String = "",
     val channelId: String = "",
     val channelAvatarUrl: String = "",
 )

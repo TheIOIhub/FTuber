@@ -19,6 +19,8 @@ class EngagementModelsTest {
         assertEquals("", engagement.removeLikeParams)
         assertEquals("", engagement.dislikeParams)
         assertEquals("", engagement.commentParams)
+        assertEquals("", engagement.subscribeParams)
+        assertEquals("", engagement.unsubscribeParams)
         assertEquals("", engagement.channelId)
         assertEquals("", engagement.channelAvatarUrl)
     }

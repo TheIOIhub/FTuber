@@ -348,6 +348,8 @@ object RendererParser {
                 isToggled(findFirst(primaryInfo, dislikeButtonKeys)) || status.equals("DISLIKE", ignoreCase = true)
             val (playerLikeParams, playerRemoveLikeParams) = likeParamsOf(playerActions)
             val (nextLikeParams, nextRemoveLikeParams) = likeParamsOf(nextActions)
+            val (playerSubscribeParams, playerUnsubscribeParams) = subscriptionParams(playerJson)
+            val (nextSubscribeParams, nextUnsubscribeParams) = subscriptionParams(nextJson)
 
             ShortEngagement(
                 likeCountText = likeCountText.ifBlank { nextLikeCount },
@@ -367,6 +369,8 @@ object RendererParser {
                         .firstOrNull()
                         .orEmpty()
                         .ifBlank { nextActions.comments.firstOrNull().orEmpty() },
+                subscribeParams = playerSubscribeParams.ifBlank { nextSubscribeParams },
+                unsubscribeParams = playerUnsubscribeParams.ifBlank { nextUnsubscribeParams },
                 channelId = channelId,
                 channelAvatarUrl = channelAvatarUrl,
             )
@@ -434,6 +438,36 @@ object RendererParser {
     private fun likeParamsOf(actions: EngagementActions): Pair<String, String> {
         val like = actions.likes.firstOrNull().orEmpty()
         return like to actions.removeLike.ifBlank { actions.likes.firstOrNull { it != like }.orEmpty() }
+    }
+
+    /**
+     * Subscribe/unsubscribe tokens sit on the button's tap commands. The modern
+     * view-model paths and the legacy `*Endpoints` arrays are both found by key,
+     * so an unknown wrapper still yields a token; absent shapes stay blank.
+     */
+    private fun subscriptionParams(root: JSONObject): Pair<String, String> {
+        var subscribe = ""
+        var unsubscribe = ""
+        visit(root) { key, value ->
+            when (key) {
+                "subscribeEndpoint" ->
+                    if (subscribe.isBlank() && value is JSONObject) subscribe = value.optString("params").trim()
+                "unsubscribeEndpoint" ->
+                    if (unsubscribe.isBlank() && value is JSONObject) unsubscribe = value.optString("params").trim()
+                "onSubscribeEndpoints" -> if (subscribe.isBlank()) subscribe = firstParam(value)
+                "onUnsubscribeEndpoints" -> if (unsubscribe.isBlank()) unsubscribe = firstParam(value)
+            }
+        }
+        return subscribe to unsubscribe
+    }
+
+    /** First usable `params` token below an endpoint array, tolerant of wrappers. */
+    private fun firstParam(value: Any?): String {
+        var found = ""
+        visit(value) { key, child ->
+            if (found.isBlank() && key == "params" && child is String) found = child.trim()
+        }
+        return found
     }
 
     /** Counts/titles are wrapped differently per renderer, so take the first usable text. */

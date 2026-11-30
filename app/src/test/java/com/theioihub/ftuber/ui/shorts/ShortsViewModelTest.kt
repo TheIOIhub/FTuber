@@ -586,6 +586,39 @@ class ShortsViewModelTest {
             viewModel.viewModelScope.cancel()
         }
 
+    @Test
+    fun toggleSubscribe_usesParamsMatchingCurrentState() =
+        runTest(mainDispatcher.dispatcher) {
+            val accounts = FakeAccounts(AccountState.SignedIn(Account("Власник", null, null)))
+            val repo =
+                FakeVideoRepository(
+                    shortsPages = mutableListOf(ShortsPage(listOf(short("a")), null)),
+                    videoDetailsResult = { Result.success(details(it).copy(engagement = engagement(it))) },
+                )
+            val viewModel = ShortsViewModel(repo, accounts, FakeSettingsRepository())
+
+            viewModel.load()
+            advanceUntilIdle()
+            viewModel.resolve("a")
+            advanceUntilIdle()
+
+            viewModel.toggleSubscribe()
+            advanceUntilIdle()
+
+            assertEquals(listOf("ch-a" to "subscribe-a"), repo.subscribeCalls)
+            assertTrue(viewModel.engagement.value["a"]?.subscribed == true)
+
+            viewModel.toggleSubscribe()
+            advanceUntilIdle()
+
+            assertEquals(
+                listOf("ch-a" to "subscribe-a", "ch-a" to "unsubscribe-a"),
+                repo.subscribeCalls,
+            )
+            assertEquals(false, viewModel.engagement.value["a"]?.subscribed)
+            viewModel.viewModelScope.cancel()
+        }
+
     private fun engagement(videoId: String) =
         ShortEngagement(
             likeCountText = "10",
@@ -594,6 +627,8 @@ class ShortsViewModelTest {
             removeLikeParams = "unlike-$videoId",
             dislikeParams = "dislike-$videoId",
             commentParams = "comment-$videoId",
+            subscribeParams = "subscribe-$videoId",
+            unsubscribeParams = "unsubscribe-$videoId",
             channelId = "ch-$videoId",
         )
 

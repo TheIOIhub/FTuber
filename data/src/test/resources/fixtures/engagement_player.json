@@ -74,7 +74,37 @@
       },
       "subscribeButtonViewModel": {
         "subscribeButtonViewModel": {
-          "isToggled": false
+          "isToggled": false,
+          "subscribeButtonContent": {
+            "onTapCommand": {
+              "innertubeCommand": {
+                "subscribeEndpoint": { "params": "SUBSCRIBE_PARAMS" }
+              }
+            }
+          },
+          "unsubscribeButtonContent": {
+            "onTapCommand": {
+              "innertubeCommand": {
+                "signalServiceEndpoint": {
+                  "actions": [
+                    {
+                      "openPopupAction": {
+                        "popup": {
+                          "confirmDialogRenderer": {
+                            "confirmButton": {
+                              "serviceEndpoint": {
+                                "unsubscribeEndpoint": { "params": "UNSUBSCRIBE_PARAMS" }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
         }
       }
     }
