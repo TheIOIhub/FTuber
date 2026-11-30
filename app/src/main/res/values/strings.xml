@@ -18,6 +18,17 @@
 
     <string name="notifications">Сповіщення</string>
     <string name="search">Пошук</string>
+
+    <!-- Task 9: search screen; Ukrainian default. -->
+    <string name="search_back">Назад</string>
+    <string name="search_hint">Пошук відео</string>
+    <string name="search_clear_query">Очистити запит</string>
+    <string name="search_history">Історія пошуку</string>
+    <string name="search_history_empty">Історія пошуку порожня</string>
+    <string name="search_clear_history">Очистити</string>
+    <string name="search_suggestions">Пропозиції</string>
+    <string name="search_empty">Нічого не знайдено</string>
+
     <string name="unavailable">Недоступно</string>
     <string name="watch_title">Перегляд відео</string>
 

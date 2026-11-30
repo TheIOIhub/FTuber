@@ -18,6 +18,17 @@
 
     <string name="notifications">Notifications</string>
     <string name="search">Search</string>
+
+    <!-- Task 9: search screen; English fallback. -->
+    <string name="search_back">Back</string>
+    <string name="search_hint">Search videos</string>
+    <string name="search_clear_query">Clear query</string>
+    <string name="search_history">Search history</string>
+    <string name="search_history_empty">No search history yet</string>
+    <string name="search_clear_history">Clear</string>
+    <string name="search_suggestions">Suggestions</string>
+    <string name="search_empty">No results found</string>
+
     <string name="unavailable">Unavailable</string>
     <string name="watch_title">Watch video</string>
 

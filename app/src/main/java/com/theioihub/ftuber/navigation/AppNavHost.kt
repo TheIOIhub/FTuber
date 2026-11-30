@@ -46,6 +46,7 @@ import com.theioihub.ftuber.ui.channel.ChannelScreen
 import com.theioihub.ftuber.ui.history.HistoryScreen
 import com.theioihub.ftuber.ui.home.HomeScreen
 import com.theioihub.ftuber.ui.notifications.NotificationsScreen
+import com.theioihub.ftuber.ui.search.SearchScreen
 import com.theioihub.ftuber.ui.settings.DataSafetyScreen
 import com.theioihub.ftuber.ui.settings.SettingsHomeScreen
 import com.theioihub.ftuber.ui.settings.SettingsSectionScreen
@@ -56,6 +57,7 @@ import com.theioihub.ftuber.ui.theme.MotionSpec
 import com.theioihub.ftuber.ui.watch.WatchScreen
 
 private const val ROUTE_HOME = "home"
+private const val ROUTE_SEARCH = "search"
 private const val ROUTE_SHORTS = "shorts?videoId={videoId}"
 private const val ROUTE_WATCH = "watch/{videoId}"
 private const val ROUTE_CHANNEL = "channel/{channelId}"
@@ -109,6 +111,13 @@ fun AppNavHost() {
                     onVideoClick = { videoId -> navController.navigate("watch/$videoId") },
                     onShortClick = { videoId -> navController.navigate("shorts?videoId=$videoId") },
                     onNotifications = { navController.navigate(ROUTE_NOTIFICATIONS) },
+                    onSearch = { navController.navigate(ROUTE_SEARCH) },
+                )
+            }
+            composable(ROUTE_SEARCH) {
+                SearchScreen(
+                    onBack = { navController.popBackStack() },
+                    onVideoClick = { videoId -> navController.navigate("watch/$videoId") },
                 )
             }
             composable(

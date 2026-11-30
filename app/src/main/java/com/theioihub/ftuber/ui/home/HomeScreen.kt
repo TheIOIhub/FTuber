@@ -64,6 +64,7 @@ internal fun HomeScreen(
     onVideoClick: (String) -> Unit,
     onShortClick: (String) -> Unit,
     onNotifications: () -> Unit,
+    onSearch: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val viewModel: HomeViewModel = hiltViewModel()
@@ -91,7 +92,11 @@ internal fun HomeScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { padding ->
         Column(modifier = Modifier.padding(padding).fillMaxSize()) {
-            HomeTopBar(onNotifications = onNotifications, onRefresh = viewModel::refresh)
+            HomeTopBar(
+                onNotifications = onNotifications,
+                onRefresh = viewModel::refresh,
+                onSearch = onSearch,
+            )
             CategoryChips(selected = selectedCategory) { category -> viewModel.select(category) }
             when (val state = uiState) {
                 UiState.Loading -> FeedSkeleton()
@@ -139,6 +144,7 @@ internal fun HomeScreen(
 private fun HomeTopBar(
     onNotifications: () -> Unit,
     onRefresh: () -> Unit,
+    onSearch: () -> Unit,
 ) {
     Row(
         modifier =
@@ -166,7 +172,7 @@ private fun HomeTopBar(
                 contentDescription = stringResource(R.string.notifications),
             )
         }
-        IconButton(onClick = {}, enabled = false) {
+        IconButton(onClick = onSearch, enabled = true) {
             Icon(
                 imageVector = Icons.Filled.Search,
                 contentDescription = stringResource(R.string.search),
