@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.yield
 import javax.inject.Inject
 
 @HiltViewModel
@@ -44,7 +45,15 @@ class SearchViewModel
         private var searchJob: Job? = null
         private var suggestionsJob: Job? = null
 
+        /** Cancelled by the settings observer as soon as «Історія пошуку» turns OFF. */
+        private var historyWriteJob: Job? = null
+
         init {
+            viewModelScope.launch {
+                settingsRepository.settings.collect { settings ->
+                    if (!settings.searchHistory) historyWriteJob?.cancel()
+                }
+            }
             viewModelScope.launch {
                 combine(historyStore.history, settingsRepository.settings) { saved, settings ->
                     if (settings.searchHistory) saved else emptyList()
@@ -88,10 +97,17 @@ class SearchViewModel
             suggestionsJob?.cancel()
             _suggestions.value = emptyList()
             _query.value = trimmed
-            viewModelScope.launch {
-                // Read inside the coroutine so a freshly toggled OFF setting is respected.
-                if (settingsRepository.settings.first().searchHistory) historyStore.add(trimmed)
-            }
+            historyWriteJob?.cancel()
+            historyWriteJob =
+                viewModelScope.launch {
+                    // Re-read after a suspension point: a toggle landing between submit and
+                    // the write is seen here, and the settings observer cancels this job if
+                    // the toggle lands while add() is suspending.
+                    yield()
+                    if (settingsRepository.settings.first().searchHistory) {
+                        historyStore.add(trimmed)
+                    }
+                }
             search(trimmed, continuation = null, append = false)
         }
 

@@ -14,6 +14,7 @@ import com.theioihub.ftuber.domain.repository.VideoRepository
 import com.theioihub.ftuber.ui.common.UiState
 import com.theioihub.ftuber.ui.testing.Task5DispatcherRule
 import com.theioihub.ftuber.ui.testing.video
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
@@ -109,6 +110,26 @@ class SearchViewModelTest {
             viewModel.viewModelScope.cancel()
         }
 
+    @Test
+    fun togglingHistoryOffBeforeWriteCompletesSkipsPersistence() =
+        runTest(mainDispatcher.dispatcher) {
+            val gate = CompletableDeferred<Unit>()
+            val history = FakeSearchHistoryStore(gate = gate)
+            val settings = FakeSettingsRepository()
+            val viewModel = SearchViewModel(FakeSearchRepository(), history, settings)
+
+            viewModel.submit("kotlin")
+            advanceUntilIdle() // the write is now suspended inside the gated add()
+
+            settings.emit(AppSettings(searchHistory = false))
+            gate.complete(Unit)
+            advanceUntilIdle()
+
+            assertEquals(emptyList<String>(), history.added)
+            assertEquals(emptyList<String>(), viewModel.history.value)
+            viewModel.viewModelScope.cancel()
+        }
+
     private class FakeSearchRepository(
         private val searchResult: (String, String?) -> Result<FeedPage> = { query, _ ->
             Result.success(FeedPage(listOf(video(query)), null))
@@ -157,6 +178,7 @@ class SearchViewModelTest {
 
     private class FakeSearchHistoryStore(
         initial: List<String> = emptyList(),
+        private val gate: CompletableDeferred<Unit>? = null,
     ) : SearchHistoryStore {
         private val flow = MutableStateFlow(initial)
         override val history: Flow<List<String>> = flow
@@ -165,6 +187,7 @@ class SearchViewModelTest {
             private set
 
         override suspend fun add(query: String) {
+            gate?.await() // cancellation while suspended must leave no persisted query
             added += query
             flow.value = listOf(query) + flow.value.filterNot { it == query }
         }
@@ -192,5 +215,9 @@ class SearchViewModelTest {
         override suspend fun clearPlaybackPositions() = Unit
 
         override suspend fun clearSearchHistory() = Unit
+
+        fun emit(value: AppSettings) {
+            flow.value = value
+        }
     }
 }
