@@ -44,6 +44,7 @@
     <string name="player_settings_subtitles">Subtitles</string>
     <string name="player_indicator_brightness">Brightness: %1$d%%</string>
     <string name="player_indicator_volume">Volume: %1$d%%</string>
+    <string name="player_hold_hint">Hold…</string>
 
     <string-array name="player_language_codes">
         <item>uk</item>

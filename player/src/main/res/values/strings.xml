@@ -44,6 +44,7 @@
     <string name="player_settings_subtitles">Субтитри</string>
     <string name="player_indicator_brightness">Яскравість: %1$d%%</string>
     <string name="player_indicator_volume">Гучність: %1$d%%</string>
+    <string name="player_hold_hint">Утримуй…</string>
 
     <!-- Same order as player_language_codes; consumed by Formatters.audioTrackLabel. -->
     <string-array name="player_language_codes">

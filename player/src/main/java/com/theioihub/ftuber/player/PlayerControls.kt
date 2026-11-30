@@ -134,7 +134,15 @@ internal val qualityOptions: List<QualityOption> =
 fun QualitySelector(
     selectedMaxHeight: Int?,
     onSelect: (Int?) -> Unit,
+    showHigher: Boolean = false,
 ) {
+    // The sheet's catalog decides which rungs exist; the shared ladder remains
+    // the single source of their labels and heights.
+    val offered = PlayerSettingsRows.qualityOptions(showHigher)
+    val visibleOptions =
+        qualityOptions.filter { option ->
+            option.maxHeight == null || "${option.maxHeight}p" in offered
+        }
     Column(
         modifier =
             Modifier
@@ -149,7 +157,7 @@ fun QualitySelector(
             fontSize = 18.sp,
             modifier = Modifier.padding(bottom = 8.dp),
         )
-        qualityOptions.forEach { option ->
+        visibleOptions.forEach { option ->
             val selected = option.maxHeight == selectedMaxHeight
             Row(
                 modifier =

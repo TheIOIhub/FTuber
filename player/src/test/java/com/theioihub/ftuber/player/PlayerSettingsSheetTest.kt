@@ -128,6 +128,45 @@ class PlayerSettingsSheetTest {
         assertTrue("quality cap must be refreshed when it changes", "applyTrackCap(trackSelectionTarget" in player)
     }
 
+    @Test
+    fun higherRungsHiddenWhenDisabled() {
+        val options = PlayerSettingsRows.qualityOptions(showHigher = false)
+        assertEquals("auto", options.first())
+        assertTrue("240p" in options)
+        assertTrue("1080p" in options)
+        assertFalse("1440p must stay hidden", "1440p" in options)
+        assertFalse("2160p must stay hidden", "2160p" in options)
+    }
+
+    @Test
+    fun higherRungsVisibleWhenEnabled() {
+        val options = PlayerSettingsRows.qualityOptions(showHigher = true)
+        assertTrue("1440p" in options)
+        assertTrue("2160p" in options)
+        assertEquals(
+            PlayerSettingsRows.qualityOptions(false) + listOf("1440p", "2160p"),
+            options,
+        )
+
+        // The picker must actually use the catalog, not the unfiltered ladder.
+        val controls = source("player/src/main/java/com/theioihub/ftuber/player/PlayerControls.kt")
+        val selector = controls.substringAfter("fun QualitySelector(").substringBefore("/**\n * Custom Step 1 controls")
+        assertTrue("picker must consume the gated catalog", "PlayerSettingsRows.qualityOptions(showHigher)" in selector)
+    }
+
+    @Test
+    fun holdHintReachesGestureOverlay() {
+        val player = source("player/src/main/java/com/theioihub/ftuber/player/VideoPlayer.kt")
+        val overlay = source("player/src/main/java/com/theioihub/ftuber/player/PlayerGestureOverlay.kt")
+        assertTrue("hold hint preference must reach the overlay", "showHoldHint = settings.holdHint" in player)
+        assertTrue("overlay must expose the hold hint switch", "showHoldHint: Boolean" in overlay)
+        assertTrue("hint label must come from resources", "R.string.player_hold_hint" in overlay)
+
+        val uk = source("player/src/main/res/values/strings.xml")
+        val en = source("player/src/main/res/values-en/strings.xml")
+        assertTrue("player_hold_hint" in uk && "player_hold_hint" in en)
+    }
+
     private fun source(relativePath: String): String {
         val root = System.getProperty("ftuber.root") ?: "."
         return File(root, relativePath).readText()

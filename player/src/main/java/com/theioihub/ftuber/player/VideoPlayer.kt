@@ -403,6 +403,7 @@ fun VideoPlayer(
             gestureSides = gestureSides,
             initialBrightness = initialBrightness,
             initialVolume = initialVolume,
+            showHoldHint = settings.holdHint,
         )
 
         AnimatedVisibility(
@@ -476,6 +477,7 @@ fun VideoPlayer(
                 AnimatedSheetContent {
                     QualitySelector(
                         selectedMaxHeight = maxHeight,
+                        showHigher = settings.showHigherResolutions,
                         onSelect = { cap ->
                             showQualitySelector = false
                             onQualitySelected(cap)

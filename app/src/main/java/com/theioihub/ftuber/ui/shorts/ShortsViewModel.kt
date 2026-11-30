@@ -2,12 +2,15 @@ package com.theioihub.ftuber.ui.shorts
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.theioihub.ftuber.di.NetworkMetered
 import com.theioihub.ftuber.domain.model.Short
 import com.theioihub.ftuber.domain.model.ShortsPage
 import com.theioihub.ftuber.domain.model.VideoDetails
+import com.theioihub.ftuber.domain.repository.SettingsRepository
 import com.theioihub.ftuber.domain.repository.VideoRepository
 import com.theioihub.ftuber.domain.util.ShortsMerger
 import com.theioihub.ftuber.ui.common.UiState
+import com.theioihub.ftuber.ui.common.effectiveQualityCap
 import com.theioihub.ftuber.ui.common.reshuffleForRefresh
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -16,6 +19,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -25,6 +29,8 @@ class ShortsViewModel
     @Inject
     constructor(
         private val repo: VideoRepository,
+        private val settingsRepository: SettingsRepository,
+        @NetworkMetered private val isNetworkMetered: () -> Boolean = { false },
     ) : ViewModel() {
         private val _state = MutableStateFlow<UiState<List<Short>>>(UiState.Loading)
         val state: StateFlow<UiState<List<Short>>> = _state.asStateFlow()
@@ -115,8 +121,19 @@ class ShortsViewModel
             val job =
                 viewModelScope.launch(start = CoroutineStart.LAZY) {
                     try {
-                        repo.videoDetails(videoId, null).fold(
-                            onSuccess = { details -> publishStream(videoId, details, generation) },
+                        val settings = settingsRepository.settings.first()
+                        val cap =
+                            effectiveQualityCap(
+                                settings.shortsMaxHeight,
+                                settings.mobileDataLimit,
+                                isNetworkMetered(),
+                            )
+                        repo.videoDetails(videoId, cap, settings).fold(
+                            onSuccess = { details ->
+                                // Resolved but unplayable: the screen shows its retry
+                                // affordance instead of handing the clip to Media3.
+                                publishStream(videoId, details.takeIf { !it.ageRestricted }, generation)
+                            },
                             onFailure = { publishStream(videoId, null, generation) },
                         )
                     } catch (cancelled: CancellationException) {

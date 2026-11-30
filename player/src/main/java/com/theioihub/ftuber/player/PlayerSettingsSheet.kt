@@ -154,6 +154,18 @@ object PlayerSettingsRows {
 
     fun idsInGroup(group: String): List<String> = groupIds[group].orEmpty()
 
+    /**
+     * Quality rungs offered by the picker. 1440/2160 are opt-in; every lower
+     * rung (and «Авто`, keyed as `auto`) always stays reachable. Labels are
+     * composed from the heights so the ladder has a single source of truth.
+     */
+    fun qualityOptions(showHigher: Boolean): List<String> =
+        listOf("auto") +
+            (baseHeights + if (showHigher) higherHeights else emptyList()).map { "${it}p" }
+
+    private val baseHeights = listOf(144, 240, 360, 480, 720, 1080)
+    private val higherHeights = listOf(1440, 2160)
+
     fun isUnavailable(id: String): Boolean = id in unavailableIds
 
     /** Only [globalIds] may reach the repository; unknown and per-video ids are no-ops. */

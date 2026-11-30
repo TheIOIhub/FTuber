@@ -25,6 +25,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -425,6 +426,63 @@ class WatchViewModelTest {
             viewModel.viewModelScope.cancel()
         }
 
+    @Test
+    fun ageRestrictedVideoStaysInErrorInsteadOfPlayer() =
+        runTest(mainDispatcher.dispatcher) {
+            val repo =
+                FakeVideoRepository(
+                    responses = mutableListOf({ _, _ -> Result.success(details().copy(ageRestricted = true)) }),
+                )
+            val viewModel = WatchViewModel(repo, FakePositions(), FakeSettingsRepository())
+
+            viewModel.load("vid-1")
+            advanceUntilIdle()
+
+            assertTrue("age-restricted details must never reach the player", viewModel.state.value !is UiState.Success)
+            assertTrue("age restriction must leave a retryable error state", viewModel.state.value is UiState.Error)
+            assertEquals(listOf("vid-1" to null), repo.calls)
+            viewModel.viewModelScope.cancel()
+        }
+
+    @Test
+    fun settingsFlowUpdatesEffectiveCap() =
+        runTest(mainDispatcher.dispatcher) {
+            val settings = FakeSettingsRepository(AppSettings(maxHeight = 1080, mobileDataLimit = "480"))
+            val repo = FakeVideoRepository(responses = mutableListOf({ _, _ -> Result.success(details()) }))
+            val viewModel = WatchViewModel(repo, FakePositions(), settings, isNetworkMetered = { true })
+            advanceUntilIdle()
+            assertEquals("the seeded cap must already be clamped", 480, viewModel.effectiveMaxHeight.value)
+
+            viewModel.load("vid-1", viewModel.effectiveMaxHeight.value)
+            advanceUntilIdle()
+            assertEquals(listOf("vid-1" to 480), repo.calls)
+
+            settings.emit(AppSettings(maxHeight = 1080, mobileDataLimit = "720"))
+            advanceUntilIdle() // let the settings collector publish the new limit
+            viewModel.setQuality(null)
+            advanceUntilIdle()
+
+            assertEquals(720, viewModel.effectiveMaxHeight.value)
+            assertEquals(listOf("vid-1" to 480, "vid-1" to 720), repo.calls)
+            viewModel.viewModelScope.cancel()
+        }
+
+    @Test
+    fun repoReceivesPersistedSettings() =
+        runTest(mainDispatcher.dispatcher) {
+            val settings = FakeSettingsRepository(AppSettings(shortsMaxHeight = 480, recordWatchHistory = false))
+            val repo = FakeVideoRepository(responses = mutableListOf({ _, _ -> Result.success(details()) }))
+            val viewModel = WatchViewModel(repo, FakePositions(), settings)
+
+            viewModel.load("vid-1")
+            advanceUntilIdle()
+
+            assertEquals(1, repo.settingsCalls.size)
+            assertEquals(480, repo.settingsCalls.first().shortsMaxHeight)
+            assertFalse(repo.settingsCalls.first().recordWatchHistory)
+            viewModel.viewModelScope.cancel()
+        }
+
     private fun details() =
         VideoDetails(
             video =
@@ -456,6 +514,10 @@ class WatchViewModelTest {
         var updateCalls = 0
             private set
 
+        fun emit(value: AppSettings) {
+            flow.value = value
+        }
+
         override suspend fun update(transform: (AppSettings) -> AppSettings) {
             updateCalls++
             flow.value = transform(flow.value)
@@ -475,6 +537,7 @@ class WatchViewModelTest {
             mutableListOf({ _, _ -> Result.success(details()) }),
     ) : VideoRepository {
         val calls = mutableListOf<Pair<String, Int?>>()
+        val settingsCalls = mutableListOf<AppSettings>()
 
         override suspend fun home(
             category: HomeCategory,
@@ -490,6 +553,15 @@ class WatchViewModelTest {
             calls += videoId to maxHeight
             val response = if (responses.size == 1) responses.first() else responses.removeAt(0)
             return response(videoId, maxHeight)
+        }
+
+        override suspend fun videoDetails(
+            videoId: String,
+            maxHeight: Int?,
+            settings: AppSettings,
+        ): Result<VideoDetails> {
+            settingsCalls += settings
+            return videoDetails(videoId, maxHeight)
         }
 
         override suspend fun accountHistory(continuation: String?): Result<FeedPage> = Result.success(FeedPage(emptyList(), null))

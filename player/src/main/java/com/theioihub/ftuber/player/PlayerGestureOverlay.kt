@@ -40,6 +40,9 @@ import kotlinx.coroutines.delay
 // Step 5 pins both the visible lifetime and the fade to the same duration.
 private val INDICATOR_DURATION_MS = MotionSpec.GESTURE_INDICATOR_MS.toLong()
 
+/** A press is a hold once it survives this delay without a drag or release. */
+private const val HOLD_HINT_DELAY_MS = 400L
+
 private sealed interface GestureIndicator {
     data class Brightness(val value: Float) : GestureIndicator
 
@@ -78,6 +81,7 @@ fun PlayerGestureOverlay(
     initialBrightness: Float = 0.5f,
     initialVolume: Float = 0.5f,
     gestureSides: Pair<GestureSide, GestureSide> = GestureSide.LEFT to GestureSide.RIGHT,
+    showHoldHint: Boolean = true,
 ) {
     val density = LocalDensity.current
     var brightness by remember { mutableFloatStateOf(initialBrightness.coerceIn(0.05f, 1f)) }
@@ -85,6 +89,8 @@ fun PlayerGestureOverlay(
     var indicator by remember { mutableStateOf<GestureIndicator?>(null) }
     var indicatorVisible by remember { mutableStateOf(false) }
     var indicatorToken by remember { mutableIntStateOf(0) }
+    var pressed by remember { mutableStateOf(false) }
+    var holdHintVisible by remember { mutableStateOf(false) }
     val indicatorAlpha by
         animateFloatAsState(
             targetValue = if (indicatorVisible) 1f else 0f,
@@ -102,6 +108,17 @@ fun PlayerGestureOverlay(
         if (indicatorToken == 0) return@LaunchedEffect
         delay(INDICATOR_DURATION_MS)
         indicatorVisible = false
+    }
+
+    // The hint is only a label: it never consumes a pointer event, so edge
+    // gestures and the tap/double-tap detector keep their existing behavior.
+    LaunchedEffect(pressed, showHoldHint) {
+        if (!showHoldHint || !pressed) {
+            holdHintVisible = false
+            return@LaunchedEffect
+        }
+        delay(HOLD_HINT_DELAY_MS)
+        holdHintVisible = true
     }
 
     Box(
@@ -132,6 +149,7 @@ fun PlayerGestureOverlay(
                                 pass = PointerEventPass.Initial,
                             )
                         val start = down.position
+                        pressed = true
                         val edgePx = with(density) { 48.dp.toPx() }
                         val startedInEdge =
                             !PlayerGestures.shouldConsumeGesture(
@@ -144,6 +162,7 @@ fun PlayerGestureOverlay(
                         if (startedInEdge) {
                             // Leave the whole gesture untouched: no down, move or up
                             // change is consumed, so the OS keeps its edge gesture.
+                            pressed = false
                             return@awaitEachGesture
                         }
 
@@ -188,6 +207,7 @@ fun PlayerGestureOverlay(
                                 }
                             }
                             if (down.id !in active) {
+                                pressed = false
                                 onInteract()
                                 break
                             }
@@ -303,6 +323,18 @@ fun PlayerGestureOverlay(
                         .padding(horizontal = 20.dp, vertical = 10.dp),
             ) {
                 Text(text = label, color = Color.White, fontSize = 18.sp)
+            }
+        }
+        if (showHoldHint && holdHintVisible) {
+            Box(
+                modifier =
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 48.dp)
+                        .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(12.dp))
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+            ) {
+                Text(text = stringResource(R.string.player_hold_hint), color = Color.White, fontSize = 14.sp)
             }
         }
     }

@@ -2,6 +2,7 @@ package com.theioihub.ftuber.ui.watch
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.theioihub.ftuber.di.NetworkMetered
 import com.theioihub.ftuber.domain.model.AppSettings
 import com.theioihub.ftuber.domain.model.VideoDetails
 import com.theioihub.ftuber.domain.repository.PlaybackPositionRepository
@@ -9,6 +10,7 @@ import com.theioihub.ftuber.domain.repository.SettingsRepository
 import com.theioihub.ftuber.domain.repository.VideoRepository
 import com.theioihub.ftuber.player.PlayerSettingsRows
 import com.theioihub.ftuber.ui.common.UiState
+import com.theioihub.ftuber.ui.common.effectiveQualityCap
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -21,6 +23,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
+/** Age-restricted details are resolved but never rendered as a playable source. */
+internal class AgeRestrictedVideoException : IllegalStateException("Age-restricted video")
+
 /** Loads one video's details and owns its resumable playback position. */
 @HiltViewModel
 class WatchViewModel
@@ -29,6 +34,7 @@ class WatchViewModel
         private val repo: VideoRepository,
         private val positions: PlaybackPositionRepository,
         private val settingsRepository: SettingsRepository,
+        @NetworkMetered private val isNetworkMetered: () -> Boolean = { false },
     ) : ViewModel() {
         private val _state = MutableStateFlow<UiState<VideoDetails>>(UiState.Loading)
         val state: StateFlow<UiState<VideoDetails>> = _state.asStateFlow()
@@ -45,13 +51,23 @@ class WatchViewModel
 
         private var capSeeded = false
 
+        /** The user's choice, lowered by the mobile-data limit on metered links. */
+        private fun capFor(requested: Int?): Int? =
+            effectiveQualityCap(requested, _playerSettings.value.mobileDataLimit, isNetworkMetered())
+
+        /** One gate for every details read, so an age flag can never reach the player. */
+        private fun publish(details: VideoDetails) {
+            _state.value =
+                if (details.ageRestricted) UiState.Error(AgeRestrictedVideoException()) else UiState.Success(details)
+        }
+
         init {
             viewModelScope.launch {
                 settingsRepository.settings.collect { settings ->
                     _playerSettings.value = settings
                     if (!capSeeded) {
                         capSeeded = true
-                        _effectiveMaxHeight.value = settings.maxHeight
+                        _effectiveMaxHeight.value = capFor(settings.maxHeight)
                         _settingsReady.value = true
                     }
                 }
@@ -75,7 +91,8 @@ class WatchViewModel
         ) {
             this.videoId = videoId
             this.maxHeight = maxHeight
-            _effectiveMaxHeight.value = maxHeight
+            val cap = capFor(maxHeight)
+            _effectiveMaxHeight.value = cap
             autoFallbackTried = false
             loadJob?.cancel()
             _state.value = UiState.Loading
@@ -83,8 +100,8 @@ class WatchViewModel
             loadJob =
                 viewModelScope.launch {
                     _startPositionMs.value = storedPosition(videoId, 0L)
-                    repo.videoDetails(videoId, maxHeight).fold(
-                        onSuccess = { details -> _state.value = UiState.Success(details) },
+                    repo.videoDetails(videoId, cap, _playerSettings.value).fold(
+                        onSuccess = { details -> publish(details) },
                         onFailure = { error -> _state.value = UiState.Error(error) },
                     )
                 }
@@ -118,8 +135,9 @@ class WatchViewModel
             if (!autoFallbackTried && id != null && _effectiveMaxHeight.value != null) {
                 autoFallbackTried = true
                 maxHeight = null
-                _effectiveMaxHeight.value = null
-                refetchPreservingPlayer(id, null) { failure -> _state.value = UiState.Error(failure) }
+                val cap = capFor(null)
+                _effectiveMaxHeight.value = cap
+                refetchPreservingPlayer(id, cap) { failure -> _state.value = UiState.Error(failure) }
                 return
             }
             _state.value = UiState.Error(error)
@@ -134,8 +152,8 @@ class WatchViewModel
             loadJob?.cancel()
             loadJob =
                 viewModelScope.launch {
-                    repo.videoDetails(id, cap).fold(
-                        onSuccess = { details -> _state.value = UiState.Success(details) },
+                    repo.videoDetails(id, cap, _playerSettings.value).fold(
+                        onSuccess = { details -> publish(details) },
                         onFailure = onFailure,
                     )
                 }
@@ -166,25 +184,27 @@ class WatchViewModel
         fun setQuality(maxHeight: Int?) {
             val id = videoId ?: return
             val previousCap = _effectiveMaxHeight.value
+            val previousRequestedCap = this.maxHeight
             this.maxHeight = maxHeight
+            val cap = capFor(maxHeight)
             autoFallbackTried = false
             // Optimistic highlight for a responsive sheet; the cap is committed
             // only when the refetch succeeds and rolled back with the source.
-            _effectiveMaxHeight.value = maxHeight
+            _effectiveMaxHeight.value = cap
             // Deliberately does NOT publish Loading: that would unmount the
             // composable and release the ExoPlayer, restarting playback. The
             // player swaps the new source in place and keeps its position.
             loadJob?.cancel()
             loadJob =
                 viewModelScope.launch {
-                    repo.videoDetails(id, maxHeight).fold(
-                        onSuccess = { details -> _state.value = UiState.Success(details) },
+                    repo.videoDetails(id, cap, _playerSettings.value).fold(
+                        onSuccess = { details -> publish(details) },
                         onFailure = {
                             // Keep the still-playing source and its cap in sync;
                             // otherwise a failed upgrade filters out its only
                             // video rung and renders black with audio. The source
                             // never changed, so there is nothing to roll back.
-                            this@WatchViewModel.maxHeight = previousCap
+                            this@WatchViewModel.maxHeight = previousRequestedCap
                             _effectiveMaxHeight.value = previousCap
                         },
                     )
@@ -202,13 +222,14 @@ class WatchViewModel
         }
 
         private fun reloadPreservingPosition(id: String) {
+            val cap = capFor(maxHeight)
             loadJob?.cancel()
             _state.value = UiState.Loading
             loadJob =
                 viewModelScope.launch {
                     _startPositionMs.value = storedPosition(id, _startPositionMs.value ?: 0L)
-                    repo.videoDetails(id, maxHeight).fold(
-                        onSuccess = { details -> _state.value = UiState.Success(details) },
+                    repo.videoDetails(id, cap, _playerSettings.value).fold(
+                        onSuccess = { details -> publish(details) },
                         onFailure = { error -> _state.value = UiState.Error(error) },
                     )
                 }
