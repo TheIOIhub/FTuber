@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -81,7 +82,6 @@ class SettingsViewModel
             _pendingIntent.value = action
         }
 
-        fun consumeIntent() {
-            _pendingIntent.value = null
-        }
+        /** One-shot handoff: the action is returned to exactly one caller, then cleared atomically. */
+        fun consumePendingIntent(): String? = _pendingIntent.getAndUpdate { null }
     }

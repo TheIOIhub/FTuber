@@ -134,6 +134,7 @@
     <string name="settings_hold_hint_detail">Підказка під час натискання фону або кнопки у відео</string>
     <string name="settings_subtitles">Підписи</string>
     <string name="settings_subtitles_detail">Потрібен перезапуск застосунку, щоб зміни набули чинності</string>
+    <string name="settings_caption_unavailable">Не вдалося відкрити налаштування підписів</string>
     <string name="settings_tablet_mode">Режим планшета</string>
 
     <string name="settings_record_watch_history">Історія переглядів</string>

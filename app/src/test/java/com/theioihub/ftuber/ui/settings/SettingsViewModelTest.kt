@@ -310,15 +310,51 @@ class SettingsViewModelTest {
             viewModel.onIntent("subtitles")
             advanceUntilIdle()
 
-            assertEquals("android.settings.CAPTION_SETTINGS", viewModel.pendingIntent.value)
+            assertEquals("android.settings.CAPTIONING_SETTINGS", viewModel.pendingIntent.value)
             assertEquals("an intent handoff must not write preferences", 0, repo.updateCalls)
             assertEquals(AppSettings(), repo.latest)
 
             viewModel.onIntent("hold_hint")
             advanceUntilIdle()
-            assertEquals("non-intent keys must be ignored", "android.settings.CAPTION_SETTINGS", viewModel.pendingIntent.value)
-            viewModel.consumeIntent()
+            assertEquals(
+                "non-intent keys must be ignored",
+                "android.settings.CAPTIONING_SETTINGS",
+                viewModel.pendingIntent.value,
+            )
+            assertEquals("android.settings.CAPTIONING_SETTINGS", viewModel.consumePendingIntent())
             assertEquals(null, viewModel.pendingIntent.value)
             viewModel.viewModelScope.cancel()
         }
+
+    @Test
+    fun captionIntentIsConsumedOnce() =
+        runTest(mainDispatcher.dispatcher) {
+            val viewModel = SettingsViewModel(FakeSettingsRepository())
+            viewModel.onIntent("subtitles")
+
+            assertEquals("android.settings.CAPTIONING_SETTINGS", viewModel.consumePendingIntent())
+            assertEquals(null, viewModel.consumePendingIntent())
+
+            viewModel.onIntent("unknown_key")
+            assertEquals(null, viewModel.consumePendingIntent())
+            viewModel.viewModelScope.cancel()
+        }
+
+    @Test
+    fun captionIntentUi_launchesWithLocalizedToastFallback() {
+        val root = System.getProperty("ftuber.root") ?: "."
+        val screen =
+            File(root, "app/src/main/java/com/theioihub/ftuber/ui/settings/SettingsScreen.kt").readText()
+        assertTrue(
+            "caption settings must launch through an activity result launcher",
+            screen.contains("rememberLauncherForActivityResult"),
+        )
+        assertTrue("a missing activity must be handled", screen.contains("ActivityNotFoundException"))
+        assertTrue("failure must be surfaced as a toast", screen.contains("Toast.makeText"))
+        assertTrue("toast must use a localized string", screen.contains("R.string.settings_caption_unavailable"))
+        listOf("values", "values-en").forEach { locale ->
+            val strings = File(root, "app/src/main/res/$locale/strings.xml").readText()
+            assertTrue("$locale must localize the caption toast", strings.contains("name=\"settings_caption_unavailable\""))
+        }
+    }
 }

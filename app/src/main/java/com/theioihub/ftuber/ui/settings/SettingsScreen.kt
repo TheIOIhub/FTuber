@@ -2,7 +2,11 @@
 
 package com.theioihub.ftuber.ui.settings
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -110,11 +114,18 @@ internal fun SettingsSectionScreen(
     val context = LocalContext.current
     LaunchedEffect(section) { viewModel.section(section) }
     val state by viewModel.state.collectAsState()
+    val captionSettingsLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { }
     val pendingIntent by viewModel.pendingIntent.collectAsState()
     LaunchedEffect(pendingIntent) {
         val action = pendingIntent ?: return@LaunchedEffect
-        runCatching { context.startActivity(Intent(action)) }
-        viewModel.consumeIntent()
+        try {
+            captionSettingsLauncher.launch(Intent(action))
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(context, R.string.settings_caption_unavailable, Toast.LENGTH_SHORT).show()
+        } finally {
+            viewModel.consumePendingIntent()
+        }
     }
 
     Scaffold(

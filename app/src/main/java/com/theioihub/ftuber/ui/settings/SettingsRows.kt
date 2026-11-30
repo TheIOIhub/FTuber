@@ -70,7 +70,7 @@ object SettingsRows {
     const val DOWNLOAD = "download"
 
     /** System caption settings handoff: Task 6+ owns the in-app caption surface. */
-    const val CAPTION_INTENT = "android.settings.CAPTION_SETTINGS"
+    const val CAPTION_INTENT = "android.settings.CAPTIONING_SETTINGS"
 
     val SECTION_KEYS =
         listOf(VIDEO_AUDIO, APPEARANCE, HISTORY_CACHE, CONTENT, NOTIFICATIONS, DOWNLOAD)

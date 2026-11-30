@@ -101,7 +101,7 @@ class SettingsRowsTest {
         val rows = SettingsRows.rows(SettingsRows.APPEARANCE, AppSettings())
         val captions = rows.single { it.key == "subtitles" }
         assertTrue("subtitles must hand off to the system caption settings", captions is SettingRow.IntentAction)
-        assertEquals("android.settings.CAPTION_SETTINGS", (captions as SettingRow.IntentAction).intentAction)
+        assertEquals("android.settings.CAPTIONING_SETTINGS", (captions as SettingRow.IntentAction).intentAction)
         assertTrue(captions.isEnabled)
         assertTrue(rows.single { it.key == "hold_hint" } is SettingRow.Toggle)
         assertTrue(rows.single { it.key == "tablet_mode" } is SettingRow.Choice)

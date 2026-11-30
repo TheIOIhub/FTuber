@@ -134,6 +134,7 @@
     <string name="settings_hold_hint_detail">Hint shown when pressing the background or a video button</string>
     <string name="settings_subtitles">Subtitles</string>
     <string name="settings_subtitles_detail">Restart the app for changes to take effect</string>
+    <string name="settings_caption_unavailable">Could not open caption settings</string>
     <string name="settings_tablet_mode">Tablet mode</string>
 
     <string name="settings_record_watch_history">Watch history</string>
