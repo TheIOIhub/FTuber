@@ -517,6 +517,24 @@ class WatchViewModelTest {
         }
 
     @Test
+    fun ageRestrictedVideoIsAllowedWhenSettingIsEnabled() =
+        runTest(mainDispatcher.dispatcher) {
+            val repo =
+                FakeVideoRepository(
+                    responses = mutableListOf({ _, _ -> Result.success(details().copy(ageRestricted = true)) }),
+                )
+            val settings = FakeSettingsRepository(AppSettings(ageRestrictedContent = true))
+            val viewModel = WatchViewModel(repo, FakePositions(), settings)
+
+            viewModel.load("vid-1")
+            advanceUntilIdle()
+
+            assertTrue("the setting must allow age-restricted playback", viewModel.state.value is UiState.Success)
+            assertEquals(listOf("vid-1" to null), repo.calls)
+            viewModel.viewModelScope.cancel()
+        }
+
+    @Test
     fun settingsFlowUpdatesEffectiveCap() =
         runTest(mainDispatcher.dispatcher) {
             val settings = FakeSettingsRepository(AppSettings(maxHeight = 1080, mobileDataLimit = "480"))

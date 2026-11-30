@@ -288,7 +288,11 @@ The owner stopped further device QA before the final restoration pass: Shorts ca
 mobile limit `720p`, gesture sides `Права`/`Ліва`, higher resolutions ON and MP4 formats
 remain on the device, and `accelerometer_rotation` was set to 0 (original 1). Not isolatable:
 metered-network clamp, restricted-mode/`hl-gl` request signals, multi-touch pinch, hold-hint
-label, and clean high-cap stream upgrades. Concern: `age_restricted_content` is persisted but
-not consumed (age gate is unconditional) — follow-up work, no product code changed here.
+label, and clean high-cap stream upgrades. Follow-up fix after QA: `age_restricted_content`
+is now consumed by `WatchViewModel` — the age gate applies only when the setting is OFF, so
+enabling the row allows age-restricted playback. All values changed during QA were restored
+on device (Shorts cap Авто, mobile limit Без обмежень, gestures Ліва/Права, higher resolutions
+OFF, formats WebM, accelerometer_rotation=1, media volume 7). Focused `WatchViewModelTest`
+and ktlint green after the fix.
 Details: `docs/superpowers/plans/2026-11-30-ftuber-settings-functionality-qa.md`; full redacted
 report: `.superpowers/sdd/2026-11-30-ftuber-settings-functionality/task-11-report.md` (gitignored).

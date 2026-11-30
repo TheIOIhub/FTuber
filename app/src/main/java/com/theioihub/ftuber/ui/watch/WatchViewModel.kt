@@ -61,7 +61,11 @@ class WatchViewModel
         /** One gate for every details read, so an age flag can never reach the player. */
         private fun publish(details: VideoDetails) {
             _state.value =
-                if (details.ageRestricted) UiState.Error(AgeRestrictedVideoException()) else UiState.Success(details)
+                if (details.ageRestricted && !_playerSettings.value.ageRestrictedContent) {
+                    UiState.Error(AgeRestrictedVideoException())
+                } else {
+                    UiState.Success(details)
+                }
         }
 
         init {
