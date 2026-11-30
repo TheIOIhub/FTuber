@@ -1,0 +1,82 @@
+{
+  "playerOverlay": {
+    "reelPlayerOverlayViewModel": {
+      "actionBar": {
+        "reelActionBarViewModel": {
+          "buttonViewModels": [
+            {
+              "likeButtonViewModel": {
+                "likeButtonViewModel": {
+                  "toggleButtonViewModel": {
+                    "toggleButtonViewModel": {
+                      "defaultButtonViewModel": {
+                        "buttonViewModel": {
+                          "title": "53 тис.",
+                          "onClick": {
+                            "commandExecutorCommand": {
+                              "commands": [
+                                {
+                                  "likeEndpoint": {
+                                    "target": { "videoId": "reel_engagement" },
+                                    "likeParams": "LIKE_PARAMS"
+                                  }
+                                },
+                                {
+                                  "likeEndpoint": {
+                                    "target": { "videoId": "reel_engagement" },
+                                    "likeParams": "REMOVE_LIKE_PARAMS"
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      },
+                      "isToggled": false
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "commentButtonViewModel": {
+                "commentButtonViewModel": {
+                  "buttonViewModel": {
+                    "title": "12",
+                    "onClick": {
+                      "commandExecutorCommand": {
+                        "commands": [
+                          { "showCommentPanelEndpoint": { "params": "PLAYER_COMMENT_PARAMS" } }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "reelMetapanelViewModel": {
+      "avatar": {
+        "thumbnails": [
+          { "url": "https://i.ytimg.test/UC_REEL/avatar.jpg" }
+        ]
+      },
+      "byline": {
+        "runs": [
+          {
+            "text": "Канал Reel",
+            "navigationEndpoint": { "browseEndpoint": { "browseId": "UC_REEL" } }
+          }
+        ]
+      },
+      "subscribeButtonViewModel": {
+        "subscribeButtonViewModel": {
+          "isToggled": false
+        }
+      }
+    }
+  }
+}

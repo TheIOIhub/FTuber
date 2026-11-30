@@ -1,0 +1,89 @@
+{
+  "contents": {
+    "twoColumnWatchNextResults": {
+      "results": {
+        "results": {
+          "contents": [
+            {
+              "videoPrimaryInfoRenderer": {
+                "videoActions": {
+                  "menuRenderer": {
+                    "topLevelButtons": [
+                      {
+                        "segmentedLikeDislikeButtonRenderer": {
+                          "likeButton": {
+                            "toggleButtonRenderer": {
+                              "isToggled": true,
+                              "command": {
+                                "commandExecutorCommand": {
+                                  "commands": [
+                                    { "likeEndpoint": { "likeParams": "NEXT_LIKE_PARAMS" } }
+                                  ]
+                                }
+                              }
+                            }
+                          },
+                          "dislikeButton": {
+                            "toggleButtonRenderer": {
+                              "isToggled": false,
+                              "command": {
+                                "commandExecutorCommand": {
+                                  "commands": [
+                                    { "dislikeEndpoint": { "params": "DISLIKE_PARAMS" } }
+                                  ]
+                                }
+                              }
+                            }
+                          },
+                          "likeCount": { "simpleText": "53 тис." }
+                        },
+                        "segmentedLikeDislikeButtonViewModel": {
+                          "likeButtonViewModel": {
+                            "likeButtonViewModel": {
+                              "toggleButtonViewModel": {
+                                "toggleButtonViewModel": {
+                                  "isToggled": true
+                                }
+                              }
+                            }
+                          },
+                          "dislikeButtonViewModel": {
+                            "dislikeButtonViewModel": {
+                              "toggleButtonViewModel": {
+                                "toggleButtonViewModel": {
+                                  "isToggled": false
+                                }
+                              }
+                            }
+                          },
+                          "likeCountEntity": {
+                            "likeCountEntity": {
+                              "likeCountText": { "content": "54 тис." }
+                            }
+                          },
+                          "likeStatusEntity": {
+                            "likeStatusEntity": {
+                              "likeStatus": "LIKE"
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "buttonRenderer": {
+                          "text": { "simpleText": "8" },
+                          "serviceEndpoints": [
+                            { "showCommentPanelEndpoint": { "params": "COMMENT_PARAMS" } }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

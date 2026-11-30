@@ -7,6 +7,7 @@ import com.theioihub.ftuber.domain.model.FeedPage
 import com.theioihub.ftuber.domain.model.MediaFormat
 import com.theioihub.ftuber.domain.model.PlaybackSource
 import com.theioihub.ftuber.domain.model.Short
+import com.theioihub.ftuber.domain.model.ShortEngagement
 import com.theioihub.ftuber.domain.model.ShortsPage
 import com.theioihub.ftuber.domain.model.Video
 import com.theioihub.ftuber.domain.model.VideoDetails
@@ -262,6 +263,226 @@ object RendererParser {
             }
             nodes.mapNotNull(::relatedFrom).distinctBy { it.id }
         }.getOrDefault(emptyList())
+
+    /**
+     * Shorts engagement is split across two responses: the player's reel action
+     * bar and metapanel carry the counts and action params, while the watch
+     * `next` response carries the like/dislike state. Unknown shapes contribute
+     * nothing, and absent fields stay blank/false instead of being invented.
+     */
+    fun parseEngagement(
+        playerJson: JSONObject,
+        nextJson: JSONObject = JSONObject(),
+    ): ShortEngagement =
+        runCatching {
+            val actionBar =
+                playerJson
+                    .optJSONObject("playerOverlay")
+                    ?.optJSONObject("reelPlayerOverlayViewModel")
+                    ?.optJSONObject("actionBar")
+                    ?.optJSONObject("reelActionBarViewModel")
+                    ?: JSONObject()
+            val playerActions = engagementActions(actionBar)
+            var likeCountText = ""
+            var commentCountText = ""
+            val buttons = actionBar.optJSONArray("buttonViewModels")
+            if (buttons != null) {
+                for (index in 0 until buttons.length()) {
+                    val button = buttons.optJSONObject(index) ?: continue
+                    val text = engagementText(button)
+                    if (text.isBlank()) continue
+                    if (likeCountText.isBlank() && hasAnyKey(button, likeButtonKeys)) likeCountText = text
+                    if (commentCountText.isBlank() && hasAnyKey(button, commentButtonKeys)) {
+                        commentCountText = text
+                    }
+                }
+            }
+
+            val metapanel =
+                findFirst(playerJson, setOf("reelMetapanelViewModel", "reelMetaPanelViewModel")) ?: JSONObject()
+            var channelId = ""
+            visit(metapanel) { key, value ->
+                if (channelId.isBlank() && key == "browseEndpoint" && value is JSONObject) {
+                    channelId = value.optString("browseId").takeIf { it.startsWith("UC") }.orEmpty()
+                }
+            }
+            val channelAvatarUrl =
+                avatarFrom(metapanel)
+                    .ifBlank { thumbnailsFrom(metapanel.optJSONObject("thumbnail")).firstOrNull().orEmpty() }
+            val subscribed = isToggled(findFirst(metapanel, subscribeButtonKeys))
+
+            val primaryInfo =
+                nextJson
+                    .optJSONObject("contents")
+                    ?.optJSONObject("twoColumnWatchNextResults")
+                    ?.optJSONObject("results")
+                    ?.optJSONObject("results")
+                    ?.optJSONArray("contents")
+                    ?.optJSONObject(0)
+                    ?.optJSONObject("videoPrimaryInfoRenderer")
+                    ?: findFirst(nextJson, setOf("videoPrimaryInfoRenderer"))
+                    ?: JSONObject()
+            val nextActions = engagementActions(primaryInfo)
+            var nextCommentCount = ""
+            val topLevelButtons =
+                primaryInfo
+                    .optJSONObject("videoActions")
+                    ?.optJSONObject("menuRenderer")
+                    ?.optJSONArray("topLevelButtons")
+            if (topLevelButtons != null) {
+                for (index in 0 until topLevelButtons.length()) {
+                    val button = topLevelButtons.optJSONObject(index) ?: continue
+                    if (hasAnyKey(button, commentEndpointKeys + commentButtonKeys + setOf("commentButton"))) {
+                        nextCommentCount = nextCommentCount.ifBlank { engagementText(button) }
+                    }
+                }
+            }
+            val segmented = findFirst(primaryInfo, segmentedLikeDislikeKeys)
+            val nextLikeCount =
+                engagementText(findFirst(primaryInfo, setOf("likeCountEntity"))).ifBlank { engagementText(segmented) }
+            val status = likeStatus(primaryInfo)
+            val liked = isToggled(findFirst(primaryInfo, likeButtonKeys)) || status.equals("LIKE", ignoreCase = true)
+            val disliked =
+                isToggled(findFirst(primaryInfo, dislikeButtonKeys)) || status.equals("DISLIKE", ignoreCase = true)
+            val (playerLikeParams, playerRemoveLikeParams) = likeParamsOf(playerActions)
+            val (nextLikeParams, nextRemoveLikeParams) = likeParamsOf(nextActions)
+
+            ShortEngagement(
+                likeCountText = likeCountText.ifBlank { nextLikeCount },
+                commentCountText = commentCountText.ifBlank { nextCommentCount },
+                liked = liked,
+                disliked = disliked && !liked,
+                subscribed = subscribed,
+                likeParams = playerLikeParams.ifBlank { nextLikeParams },
+                removeLikeParams = playerRemoveLikeParams.ifBlank { nextRemoveLikeParams },
+                dislikeParams =
+                    playerActions.dislikes
+                        .firstOrNull()
+                        .orEmpty()
+                        .ifBlank { nextActions.dislikes.firstOrNull().orEmpty() },
+                commentParams =
+                    playerActions.comments
+                        .firstOrNull()
+                        .orEmpty()
+                        .ifBlank { nextActions.comments.firstOrNull().orEmpty() },
+                channelId = channelId,
+                channelAvatarUrl = channelAvatarUrl,
+            )
+        }.getOrDefault(ShortEngagement())
+
+    private val likeButtonKeys = setOf("likeButtonViewModel", "likeButton", "likeButtonRenderer")
+    private val dislikeButtonKeys = setOf("dislikeButtonViewModel", "dislikeButton", "dislikeButtonRenderer")
+    private val subscribeButtonKeys = setOf("subscribeButtonViewModel", "subscribeButtonRenderer", "subscribeButton")
+    private val segmentedLikeDislikeKeys =
+        setOf("segmentedLikeDislikeButtonRenderer", "segmentedLikeDislikeButtonViewModel")
+    private val commentButtonKeys = setOf("commentButtonViewModel", "commentButtonRenderer")
+    private val commentEndpointKeys =
+        setOf("showCommentPanelEndpoint", "showCommentsEndpoint", "commentEndpoint", "continueCommentEndpoint")
+    private val engagementTextKeys =
+        listOf("likeCountText", "title", "content", "simpleText", "likeCount", "text")
+    private val toggledKeys = setOf("isToggled", "subscribed", "isSubscribed")
+
+    private data class EngagementActions(
+        val likes: List<String> = emptyList(),
+        val removeLike: String = "",
+        val dislikes: List<String> = emptyList(),
+        val comments: List<String> = emptyList(),
+    )
+
+    /** Action params can sit on the renderer or inside an endpoint command. */
+    private fun engagementActions(root: JSONObject?): EngagementActions {
+        if (root == null) return EngagementActions()
+        val likes = mutableListOf<String>()
+        val dislikes = mutableListOf<String>()
+        val comments = mutableListOf<String>()
+        var removeLike = ""
+        visit(root) { key, value ->
+            when (value) {
+                is String ->
+                    when (key) {
+                        "likeParams" -> addParam(likes, value)
+                        "removeLikeParams" -> if (removeLike.isBlank()) removeLike = value.trim()
+                        "dislikeParams" -> addParam(dislikes, value)
+                    }
+                is JSONObject ->
+                    when (key) {
+                        "likeEndpoint" -> {
+                            addParam(likes, value.optString("likeParams"))
+                            addParam(likes, value.optString("params"))
+                        }
+                        "dislikeEndpoint" -> {
+                            addParam(dislikes, value.optString("dislikeParams"))
+                            addParam(dislikes, value.optString("params"))
+                        }
+                        in commentEndpointKeys -> addParam(comments, value.optString("params"))
+                    }
+            }
+        }
+        return EngagementActions(likes, removeLike, dislikes, comments)
+    }
+
+    private fun addParam(
+        into: MutableList<String>,
+        value: String,
+    ) {
+        val param = value.trim()
+        if (param.isNotBlank() && param !in into) into += param
+    }
+
+    private fun likeParamsOf(actions: EngagementActions): Pair<String, String> {
+        val like = actions.likes.firstOrNull().orEmpty()
+        return like to actions.removeLike.ifBlank { actions.likes.firstOrNull { it != like }.orEmpty() }
+    }
+
+    /** Counts/titles are wrapped differently per renderer, so take the first usable text. */
+    private fun engagementText(root: JSONObject?): String {
+        if (root == null) return ""
+        val texts = mutableMapOf<String, String>()
+        visit(root) { key, value ->
+            if (key !in engagementTextKeys || texts.containsKey(key)) return@visit
+            val text =
+                when (value) {
+                    is String -> value
+                    is Number -> value.toString()
+                    is JSONObject -> textContent(value, "content", "simpleText", "text")
+                    else -> ""
+                }
+            if (text.isNotBlank()) texts[key] = text.trim()
+        }
+        return engagementTextKeys.firstNotNullOfOrNull { texts[it] }.orEmpty()
+    }
+
+    private fun hasAnyKey(
+        root: JSONObject,
+        keys: Set<String>,
+    ): Boolean {
+        var found = false
+        visit(root) { key, _ -> if (key in keys) found = true }
+        return found
+    }
+
+    private fun isToggled(root: JSONObject?): Boolean {
+        if (root == null) return false
+        var toggled = false
+        visit(root) { key, value ->
+            if (key in toggledKeys && value == true) toggled = true
+        }
+        return toggled
+    }
+
+    private fun likeStatus(root: JSONObject?): String {
+        if (root == null) return ""
+        var status = ""
+        visit(root) { key, value ->
+            if (status.isBlank() && key == "likeStatusEntity" && value is JSONObject) {
+                status =
+                    value
+                        .optString("likeStatus")
+                        .ifBlank { value.optJSONObject("likeStatusEntity")?.optString("likeStatus").orEmpty() }
+            }
+        }
+        return status
+    }
 
     private fun relatedFrom(node: JSONObject): Video? {
         val id = relatedVideoIdFrom(node)
