@@ -15,6 +15,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -31,8 +32,19 @@ class ShortsViewModel
         private val settingsRepository: SettingsRepository,
         @NetworkMetered private val isNetworkMetered: () -> Boolean = { false },
     ) : ViewModel() {
+        companion object {
+            const val MAX_FEED_ITEMS = 80
+            const val KEEP_BEFORE = 40
+            const val PAGE_DEBOUNCE_MS = 700L
+            const val PREFETCH_MARGIN = 3
+        }
+
         private val _state = MutableStateFlow<UiState<List<Short>>>(UiState.Loading)
         val state: StateFlow<UiState<List<Short>>> = _state.asStateFlow()
+
+        /** Number of head items dropped so far; the screen subtracts it from the pager index. */
+        private val _indexOffset = MutableStateFlow(0)
+        val indexOffset: StateFlow<Int> = _indexOffset.asStateFlow()
 
         /** Absent = not resolved yet; `null` = resolved but no playable stream. */
         private val _streams = MutableStateFlow<Map<String, VideoDetails?>>(emptyMap())
@@ -44,6 +56,10 @@ class ShortsViewModel
 
         private var continuation: String? = null
         private var loadJob: Job? = null
+
+        private var currentIndex = 0
+        private var pageChangeDebouncing = false
+        private var pageChangeJob: Job? = null
 
         /** Bumped on refresh so a late resolution from the old feed cannot write. */
         private var resolutionGeneration = 0
@@ -64,10 +80,29 @@ class ShortsViewModel
                 }
         }
 
+        /**
+         * The settled pager index. Side effects are accepted at most once per
+         * [PAGE_DEBOUNCE_MS] so a fast swipe cannot trim, prefetch or resolve twice.
+         */
+        fun onPageChanged(index: Int) {
+            if (index < 0 || pageChangeDebouncing) return
+            currentIndex = index
+            pageChangeDebouncing = true
+            pageChangeJob?.cancel()
+            pageChangeJob =
+                viewModelScope.launch {
+                    delay(PAGE_DEBOUNCE_MS)
+                    pageChangeDebouncing = false
+                }
+            trimFeed()
+            prefetchIfNeeded()
+            resolveCurrentClip()
+        }
+
         fun loadMore() {
             val current = _state.value as? UiState.Success ?: return
             val next = continuation ?: return
-            if (current.isRefreshing) return
+            if (current.isRefreshing || loadJob?.isActive == true) return
             _state.value = current.copy(isRefreshing = true)
             loadJob =
                 viewModelScope.launch {
@@ -167,19 +202,53 @@ class ShortsViewModel
             _streams.value = _streams.value + (videoId to details)
         }
 
+        /** Drop the oldest head once the feed grows past the cap and the pager is deep enough. */
+        private fun trimFeed() {
+            val current = _state.value as? UiState.Success ?: return
+            val items = current.data
+            if (items.size <= MAX_FEED_ITEMS || currentIndex < KEEP_BEFORE) return
+            val removed = KEEP_BEFORE.coerceAtMost(items.size - 1)
+            if (removed <= 0) return
+
+            val removedIds = items.take(removed).map { it.id }.toSet()
+            removedIds.forEach { resolvingJobs.remove(it)?.cancel() }
+            _streams.value = _streams.value.filterKeys { it !in removedIds }
+            _state.value = UiState.Success(items.drop(removed))
+            _indexOffset.value += removed
+            currentIndex -= removed
+        }
+
+        private fun prefetchIfNeeded() {
+            val items = (_state.value as? UiState.Success)?.data ?: return
+            if (currentIndex >= items.size - PREFETCH_MARGIN) loadMore()
+        }
+
+        private fun resolveCurrentClip() {
+            val items = (_state.value as? UiState.Success)?.data ?: return
+            if (items.isEmpty()) return
+            resolve(items[currentIndex.coerceIn(items.indices)].id)
+        }
+
         private fun applyPage(
             page: ShortsPage,
             append: Boolean,
         ) {
-            val current = _state.value as? UiState.Success
-            val items =
+            val current = _state.value as? UiState.Success<List<Short>>
+            val items: List<Short> =
                 if (append && current != null) {
                     ShortsMerger.merge(current.data, page)
                 } else {
                     // A fresh feed keeps the endpoint order: it already contains new clips.
-                    ShortsMerger.merge(emptyList(), page)
+                    ShortsMerger.merge(emptyList<Short>(), page)
                 }
+            if (!append) {
+                _indexOffset.value = 0
+                currentIndex = 0
+                pageChangeJob?.cancel()
+                pageChangeDebouncing = false
+            }
             continuation = page.continuation
             _state.value = UiState.Success(items)
+            if (append) trimFeed()
         }
     }

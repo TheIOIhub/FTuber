@@ -318,6 +318,153 @@ class ShortsViewModelTest {
             viewModel.viewModelScope.cancel()
         }
 
+    @Test
+    fun onPageChanged_trimsOldItemsAndPublishesOffset() =
+        runTest(mainDispatcher.dispatcher) {
+            val items = (0 until 85).map { short("s$it") }
+            val repo =
+                FakeVideoRepository(
+                    shortsPages = mutableListOf(ShortsPage(items, "c1")),
+                )
+            val viewModel = ShortsViewModel(repo, FakeSettingsRepository())
+
+            viewModel.load()
+            advanceUntilIdle()
+            assertEquals(85, (viewModel.state.value as UiState.Success).data.size)
+            assertEquals(0, viewModel.indexOffset.value)
+
+            viewModel.onPageChanged(60)
+            advanceUntilIdle()
+
+            val state = viewModel.state.value as UiState.Success
+            assertEquals(45, state.data.size)
+            assertEquals(items.drop(40), state.data)
+            assertEquals(40, viewModel.indexOffset.value)
+            viewModel.viewModelScope.cancel()
+        }
+
+    @Test
+    fun trim_neverProducesNegativeOffset() =
+        runTest(mainDispatcher.dispatcher) {
+            val items = (0 until 85).map { short("s$it") }
+            val repo =
+                FakeVideoRepository(
+                    shortsPages = mutableListOf(ShortsPage(items, "c1")),
+                )
+            val viewModel = ShortsViewModel(repo, FakeSettingsRepository())
+
+            viewModel.load()
+            advanceUntilIdle()
+
+            viewModel.onPageChanged(2)
+            advanceUntilIdle()
+
+            val state = viewModel.state.value as UiState.Success
+            assertEquals(85, state.data.size)
+            assertEquals(items.first(), state.data.first())
+            assertEquals(0, viewModel.indexOffset.value)
+            viewModel.viewModelScope.cancel()
+        }
+
+    @Test
+    fun trim_dropsStreamsForRemovedIds() =
+        runTest(mainDispatcher.dispatcher) {
+            val items = (0 until 85).map { short("s$it") }
+            val repo =
+                FakeVideoRepository(
+                    shortsPages = mutableListOf(ShortsPage(items, null)),
+                )
+            val viewModel = ShortsViewModel(repo, FakeSettingsRepository())
+
+            viewModel.load()
+            advanceUntilIdle()
+            listOf("s0", "s1", "s39", "s60").forEach { viewModel.resolve(it) }
+            advanceUntilIdle()
+            assertTrue(viewModel.streams.value.keys.containsAll(listOf("s0", "s1", "s39", "s60")))
+
+            viewModel.onPageChanged(60)
+            advanceUntilIdle()
+
+            val streams = viewModel.streams.value
+            assertFalse(streams.containsKey("s0"))
+            assertFalse(streams.containsKey("s1"))
+            assertFalse(streams.containsKey("s39"))
+            assertTrue(streams.containsKey("s60"))
+            assertEquals(40, viewModel.indexOffset.value)
+            viewModel.viewModelScope.cancel()
+        }
+
+    @Test
+    fun rapidPageChanges_areDebounced() =
+        runTest(mainDispatcher.dispatcher) {
+            val items = (0 until 85).map { short("s$it") }
+            val repo =
+                FakeVideoRepository(
+                    shortsPages =
+                        mutableListOf(
+                            ShortsPage(items, "c1"),
+                            ShortsPage(listOf(short("s85"), short("s86")), null),
+                        ),
+                )
+            val viewModel = ShortsViewModel(repo, FakeSettingsRepository())
+
+            viewModel.load()
+            advanceUntilIdle()
+
+            viewModel.onPageChanged(82)
+            viewModel.onPageChanged(83)
+            advanceUntilIdle()
+
+            assertEquals(40, viewModel.indexOffset.value)
+            assertEquals(47, (viewModel.state.value as UiState.Success).data.size)
+            assertEquals(listOf<String?>("c1"), repo.shortsCalls.drop(1))
+            assertEquals(1, repo.videoDetailsCalls)
+            assertTrue(viewModel.streams.value.containsKey("s82"))
+            viewModel.viewModelScope.cancel()
+        }
+
+    @Test
+    fun loadMore_prefetchesThreeItemsEarly() =
+        runTest(mainDispatcher.dispatcher) {
+            val items = (0 until 10).map { short("s$it") }
+            val repo =
+                FakeVideoRepository(
+                    shortsPages =
+                        mutableListOf(
+                            ShortsPage(items, "c1"),
+                            ShortsPage(listOf(short("s10")), null),
+                        ),
+                )
+            val viewModel = ShortsViewModel(repo, FakeSettingsRepository())
+
+            viewModel.load()
+            advanceUntilIdle()
+
+            viewModel.onPageChanged(items.size - ShortsViewModel.PREFETCH_MARGIN)
+            advanceUntilIdle()
+
+            assertEquals(listOf<String?>(null, "c1"), repo.shortsCalls)
+            assertEquals(0, viewModel.indexOffset.value)
+
+            // One step earlier must not spend a continuation request.
+            val earlyRepo =
+                FakeVideoRepository(
+                    shortsPages =
+                        mutableListOf(
+                            ShortsPage(items, "c1"),
+                            ShortsPage(listOf(short("s10")), null),
+                        ),
+                )
+            val earlyViewModel = ShortsViewModel(earlyRepo, FakeSettingsRepository())
+            earlyViewModel.load()
+            advanceUntilIdle()
+            earlyViewModel.onPageChanged(items.size - ShortsViewModel.PREFETCH_MARGIN - 1)
+            advanceUntilIdle()
+            assertEquals(listOf<String?>(null), earlyRepo.shortsCalls)
+            viewModel.viewModelScope.cancel()
+            earlyViewModel.viewModelScope.cancel()
+        }
+
     private fun short(id: String) =
         Short(
             id = id,
