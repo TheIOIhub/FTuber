@@ -16,17 +16,20 @@ import kotlin.coroutines.resumeWithException
 open class InnerTubeClient(
     private val http: OkHttpClient = OkHttpClient(),
     private val config: ClientConfig = BundledConfig.default,
+    private val contextProvider: RequestContextProvider =
+        RequestContextProvider { RequestContext(config.hl, config.gl, false) },
 ) {
     open suspend fun browse(
         browseId: String,
         continuation: String? = null,
     ): JSONObject {
+        val current = context(config.browseClient)
         val body =
             JSONObject()
-                .put("context", context(config.browseClient))
+                .put("context", current.json)
                 .put("browseId", browseId)
         if (!continuation.isNullOrBlank()) body.put("continuation", continuation)
-        return post(ENDPOINT_BROWSE, body, config.browseClient)
+        return postPublic(ENDPOINT_BROWSE, body, config.browseClient, current.restricted)
     }
 
     /**
@@ -51,40 +54,50 @@ open class InnerTubeClient(
         query: String,
         continuation: String? = null,
     ): JSONObject {
+        val current = context(config.browseClient)
         val body =
             JSONObject()
-                .put("context", context(config.browseClient))
+                .put("context", current.json)
                 .put("query", query)
         if (!continuation.isNullOrBlank()) body.put("continuation", continuation)
-        return post(ENDPOINT_SEARCH, body, config.browseClient)
+        return postPublic(ENDPOINT_SEARCH, body, config.browseClient, current.restricted)
     }
 
     open suspend fun player(videoId: String): JSONObject {
+        val current = context(config.playerClient)
         val body =
             JSONObject()
-                .put("context", context(config.playerClient))
+                .put("context", current.json)
                 .put("videoId", videoId)
-        return post(ENDPOINT_PLAYER, body, config.playerClient)
+        return postPublic(ENDPOINT_PLAYER, body, config.playerClient, current.restricted)
     }
 
     /** Watch-page read: the related list now arrives here, not in the player response. */
     open suspend fun next(videoId: String): JSONObject {
+        val current = context(config.browseClient)
         val body =
             JSONObject()
-                .put("context", context(config.browseClient))
+                .put("context", current.json)
                 .put("videoId", videoId)
-        return post(ENDPOINT_NEXT, body, config.browseClient)
+        return postPublic(ENDPOINT_NEXT, body, config.browseClient, current.restricted)
     }
 
-    private fun context(clientName: String): JSONObject =
-        JSONObject().put(
-            "client",
-            JSONObject()
-                .put("clientName", clientName)
-                .put("clientVersion", UserAgent.versionForClient(clientName))
-                .put("hl", config.hl)
-                .put("gl", config.gl),
+    /** Reads the provider once per public call so hl/gl and restricted stay consistent. */
+    private suspend fun context(clientName: String): ClientContext {
+        val requestContext = contextProvider.current()
+        return ClientContext(
+            json =
+                JSONObject().put(
+                    "client",
+                    JSONObject()
+                        .put("clientName", clientName)
+                        .put("clientVersion", UserAgent.versionForClient(clientName))
+                        .put("hl", requestContext.hl)
+                        .put("gl", requestContext.gl),
+                ),
+            restricted = requestContext.restricted,
         )
+    }
 
     /** Account reads pin uk/UA instead of following a caller-supplied config. */
     private fun accountContext(): JSONObject =
@@ -97,24 +110,57 @@ open class InnerTubeClient(
                 .put("gl", ACCOUNT_GL),
         )
 
+    /** Public reads: restricted mode adds the PREF header and the matching query flag. */
+    private suspend fun postPublic(
+        endpoint: String,
+        body: JSONObject,
+        clientName: String,
+        restricted: Boolean,
+    ): JSONObject {
+        require(endpoint in READ_ENDPOINTS) { "Unsupported read endpoint: $endpoint" }
+        val builder = requestBuilder(endpoint, body, clientName, restricted = restricted)
+        if (restricted) builder.header("PREF", RESTRICTED_PREF)
+        return execute(endpoint, builder, accessToken = null)
+    }
+
+    /** Account reads keep their pinned context and never carry the restricted header. */
     private suspend fun post(
         endpoint: String,
         body: JSONObject,
         clientName: String,
         accessToken: String? = null,
     ): JSONObject {
-        // Explicit read-only allow-list: no write/delete endpoint can be reached
-        // through this transport, even if a future caller passes a new path.
         require(endpoint in READ_ENDPOINTS) { "Unsupported read endpoint: $endpoint" }
-        val builder =
-            Request.Builder()
-                .url("https://www.youtube.com/youtubei/v1/$endpoint")
-                .header("User-Agent", UserAgent.forClient(clientName))
-                .header("Content-Type", "application/json")
+        val builder = requestBuilder(endpoint, body, clientName)
         if (!accessToken.isNullOrBlank()) builder.header("Authorization", "Bearer $accessToken")
-        val request = builder.post(body.toString().toRequestBody(JSON_MEDIA_TYPE)).build()
+        return execute(endpoint, builder, accessToken)
+    }
 
-        http.newCall(request).await().use { response ->
+    private fun requestBuilder(
+        endpoint: String,
+        body: JSONObject,
+        clientName: String,
+        restricted: Boolean = false,
+    ): Request.Builder {
+        val url =
+            if (restricted) {
+                "https://www.youtube.com/youtubei/v1/$endpoint?$RESTRICTED_QUERY"
+            } else {
+                "https://www.youtube.com/youtubei/v1/$endpoint"
+            }
+        return Request.Builder()
+            .url(url)
+            .header("User-Agent", UserAgent.forClient(clientName))
+            .header("Content-Type", "application/json")
+            .post(body.toString().toRequestBody(JSON_MEDIA_TYPE))
+    }
+
+    private suspend fun execute(
+        endpoint: String,
+        builder: Request.Builder,
+        accessToken: String?,
+    ): JSONObject {
+        http.newCall(builder.build()).await().use { response ->
             if (!response.isSuccessful) {
                 if (response.code == HTTP_UNAUTHORIZED && !accessToken.isNullOrBlank()) {
                     throw AccountUnauthorizedException(endpoint)
@@ -149,6 +195,11 @@ open class InnerTubeClient(
             )
         }
 
+    private data class ClientContext(
+        val json: JSONObject,
+        val restricted: Boolean,
+    )
+
     private companion object {
         const val ENDPOINT_BROWSE = "browse"
         const val ENDPOINT_SEARCH = "search"
@@ -158,6 +209,8 @@ open class InnerTubeClient(
         val READ_ENDPOINTS = setOf("browse", "search", "player", "next")
         const val ACCOUNT_HL = "uk"
         const val ACCOUNT_GL = "UA"
+        const val RESTRICTED_PREF = "f2=8000000"
+        const val RESTRICTED_QUERY = "prettyPrint=false&f2=8000000"
         val JSON_MEDIA_TYPE = "application/json".toMediaType()
     }
 }

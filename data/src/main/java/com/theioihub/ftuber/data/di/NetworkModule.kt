@@ -1,7 +1,10 @@
 package com.theioihub.ftuber.data.di
 
+import com.theioihub.ftuber.data.datastore.SettingsDataStore
 import com.theioihub.ftuber.data.network.BundledConfig
 import com.theioihub.ftuber.data.network.InnerTubeClient
+import com.theioihub.ftuber.data.network.RequestContextProvider
+import com.theioihub.ftuber.data.network.RequestContextProviderImpl
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -18,5 +21,12 @@ object NetworkModule {
 
     @Provides
     @Singleton
-    fun provideInnerTubeClient(http: OkHttpClient): InnerTubeClient = InnerTubeClient(http, BundledConfig.default)
+    fun provideRequestContextProvider(settings: SettingsDataStore): RequestContextProvider = RequestContextProviderImpl(settings)
+
+    @Provides
+    @Singleton
+    fun provideInnerTubeClient(
+        http: OkHttpClient,
+        contextProvider: RequestContextProvider,
+    ): InnerTubeClient = InnerTubeClient(http, BundledConfig.default, contextProvider)
 }
