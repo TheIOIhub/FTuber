@@ -16,6 +16,14 @@ interface VideoRepository {
 
     suspend fun shorts(continuation: String?): Result<ShortsPage>
 
+    /**
+     * A manual refresh must fetch clips that were not in the feed being
+     * replaced. The default keeps read-only fakes source-compatible; the real
+     * repository rotates through fresh search queries instead of re-reading
+     * the same first page.
+     */
+    suspend fun shortsRefresh(): Result<ShortsPage> = shorts(null)
+
     suspend fun videoDetails(
         videoId: String,
         maxHeight: Int?,

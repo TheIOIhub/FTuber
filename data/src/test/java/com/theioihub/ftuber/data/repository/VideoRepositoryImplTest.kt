@@ -179,6 +179,48 @@ class VideoRepositoryImplTest {
         }
 
     @Test
+    fun shortsRefresh_usesFreshQueriesAndReturnsDifferentClips() =
+        runBlocking {
+            val client =
+                FakeClient(
+                    browseFailures = 1,
+                    searchJson = fixture("shorts.json"),
+                    searchJsonByQuery =
+                        mapOf(
+                            "funny shorts" to shortsJson("refresh_a"),
+                            "music shorts" to shortsJson("refresh_b"),
+                        ),
+                )
+            val repository = VideoRepositoryImpl(client, FakeAccountRepository())
+
+            repository.shorts(null).getOrThrow()
+            val firstRefresh = repository.shortsRefresh().getOrThrow()
+            val secondRefresh = repository.shortsRefresh().getOrThrow()
+
+            assertEquals(
+                listOf("shorts" to null, "funny shorts" to null, "music shorts" to null),
+                client.searchCalls,
+            )
+            assertEquals(listOf("FEshorts" to null), client.browseCalls)
+            assertEquals(listOf("refresh_a"), firstRefresh.items.map { it.id })
+            assertEquals(listOf("refresh_b"), secondRefresh.items.map { it.id })
+            assertEquals("shorts-search-page:3", secondRefresh.continuation)
+
+            // The refreshed feed's continuation must stay on the search path.
+            repository.shorts(secondRefresh.continuation).getOrThrow()
+            assertEquals(
+                listOf(
+                    "shorts" to null,
+                    "funny shorts" to null,
+                    "music shorts" to null,
+                    "dance shorts" to null,
+                ),
+                client.searchCalls,
+            )
+            assertEquals(listOf("FEshorts" to null), client.browseCalls)
+        }
+
+    @Test
     fun shorts_searchFallbackPaginatesWithoutContinuation() =
         runBlocking {
             val client = FakeClient(browseFailures = 1, searchJson = JSONObject())
@@ -409,6 +451,45 @@ class VideoRepositoryImplTest {
             assertEquals(listOf("formats_video", "formats_video", "formats_video"), client.playerIds)
         }
 
+    private fun shortsJson(videoId: String) =
+        JSONObject(
+            """
+            {
+              "contents": {
+                "singleColumnBrowseResultsRenderer": {
+                  "tabs": [
+                    {
+                      "tabRenderer": {
+                        "content": {
+                          "sectionListRenderer": {
+                            "contents": [
+                              {
+                                "itemSectionRenderer": {
+                                  "contents": [
+                                    {
+                                      "reelItemRenderer": {
+                                        "videoId": "$videoId",
+                                        "headline": {"simpleText": "Свіже"},
+                                        "ownerText": {"simpleText": "Автор"},
+                                        "thumbnail": {"thumbnails": [{"url": "https://i.ytimg.test/$videoId/oar.jpg"}]},
+                                        "lengthSeconds": "20"
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+            """.trimIndent(),
+        )
+
     private fun fixture(name: String): JSONObject {
         val resource =
             requireNotNull(javaClass.getResource("/fixtures/$name")) { "Missing fixture $name" }
@@ -418,6 +499,7 @@ class VideoRepositoryImplTest {
     private class FakeClient(
         private val browseJson: JSONObject = JSONObject(),
         private val searchJson: JSONObject = JSONObject(),
+        private val searchJsonByQuery: Map<String, JSONObject> = emptyMap(),
         private val playerJson: JSONObject = JSONObject(),
         private val nextJson: JSONObject = JSONObject(),
         private val browseFailures: Int = 0,
@@ -443,7 +525,7 @@ class VideoRepositoryImplTest {
             continuation: String?,
         ): JSONObject {
             searchCalls += query to continuation
-            return searchJson
+            return searchJsonByQuery[query] ?: searchJson
         }
 
         override suspend fun player(videoId: String): JSONObject {

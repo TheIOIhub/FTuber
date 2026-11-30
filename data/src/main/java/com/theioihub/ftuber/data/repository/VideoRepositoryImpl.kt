@@ -32,6 +32,12 @@ class VideoRepositoryImpl(
     /** Sticky for the session: a rejected FEshorts browse stays rejected. */
     private var shortsUseSearch = false
 
+    /**
+     * A fresh feed request must not replay the query that produced the feed on
+     * screen. The first page uses query 0, so the first refresh starts at 1.
+     */
+    private var shortsRefreshCursor = 1
+
     override suspend fun home(
         category: HomeCategory,
         continuation: String?,
@@ -62,6 +68,20 @@ class VideoRepositoryImpl(
                         shortsFromSearch(null)
                     }
                 }
+            page.copy(items = page.items.distinctBy { it.id })
+        }
+
+    /**
+     * Manual refresh deliberately bypasses FEshorts (which returns the same
+     * ranked feed every time) and fetches the next direct-search query instead.
+     * That guarantees clips the current feed did not contain.
+     */
+    override suspend fun shortsRefresh(): Result<ShortsPage> =
+        result {
+            val index = shortsRefreshCursor % SHORTS_SEARCH_QUERIES.size
+            shortsRefreshCursor += 1
+            shortsUseSearch = true
+            val page = shortsFromSearch("$SHORTS_SEARCH_PAGE_PREFIX$index")
             page.copy(items = page.items.distinctBy { it.id })
         }
 

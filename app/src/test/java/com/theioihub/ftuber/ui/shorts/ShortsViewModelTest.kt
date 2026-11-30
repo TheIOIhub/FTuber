@@ -83,15 +83,13 @@ class ShortsViewModelTest {
         }
 
     @Test
-    fun refresh_reshuffles() =
+    fun refresh_loadsFreshClipsInsteadOfReshufflingTheOldFeed() =
         runTest(mainDispatcher.dispatcher) {
+            val fresh = listOf(short("x"), short("y"), short("z"))
             val repo =
                 FakeVideoRepository(
-                    shortsPages =
-                        mutableListOf(
-                            ShortsPage(listOf(short("a"), short("b")), "c1"),
-                            ShortsPage(listOf(short("b"), short("a")), "c2"),
-                        ),
+                    shortsPages = mutableListOf(ShortsPage(listOf(short("a"), short("b")), "c1")),
+                    refreshPage = ShortsPage(fresh, null),
                 )
             val viewModel = ShortsViewModel(repo, FakeSettingsRepository())
 
@@ -100,9 +98,9 @@ class ShortsViewModelTest {
             viewModel.refresh()
             advanceUntilIdle()
 
-            // Endpoint returns [b, a]; the refresh rotation puts it back to [a, b].
-            assertEquals(listOf(short("a"), short("b")), (viewModel.state.value as UiState.Success).data)
-            assertEquals(listOf<String?>(null, null), repo.shortsCalls)
+            assertEquals(fresh, (viewModel.state.value as UiState.Success).data)
+            assertEquals(listOf<String?>(null), repo.shortsCalls)
+            assertEquals(1, repo.refreshCalls.size)
             viewModel.viewModelScope.cancel()
         }
 
@@ -225,37 +223,33 @@ class ShortsViewModelTest {
         }
 
     @Test
-    fun shortsRefresh_changesOrderButNotContent() =
+    fun refresh_keepsTheFreshFeedOrderAndAppendsItsContinuation() =
         runTest(mainDispatcher.dispatcher) {
-            val clips = listOf(short("a"), short("b"), short("c"))
-            // Deterministic endpoint: the same first page on every fetch.
+            val fresh = listOf(short("c"), short("b"), short("a"))
             val repo =
                 FakeVideoRepository(
                     shortsPages = mutableListOf(ShortsPage(listOf(short("d")), null)),
-                    repeatedFirstPage = ShortsPage(clips, "c1"),
+                    repeatedFirstPage = ShortsPage(listOf(short("old")), "old-c"),
+                    refreshPage = ShortsPage(fresh, "fresh-c"),
                 )
             val viewModel = ShortsViewModel(repo, FakeSettingsRepository())
 
             viewModel.load()
             advanceUntilIdle()
-            val before = (viewModel.state.value as UiState.Success).data
-            assertEquals(clips, before)
-
             viewModel.refresh()
             advanceUntilIdle()
 
-            val after = (viewModel.state.value as UiState.Success).data
-            assertEquals(listOf(short("b"), short("c"), short("a")), after)
-            assertEquals(before.toSet(), after.toSet())
-            assertEquals(before.size, after.distinctBy { it.id }.size)
+            // No rotation: the order returned by the fresh feed is preserved.
+            assertEquals(fresh, (viewModel.state.value as UiState.Success).data)
 
-            // A continuation page after a refresh is appended, never reshuffled again.
+            // A continuation page after a refresh is appended, never reshuffled.
             viewModel.loadMore()
             advanceUntilIdle()
             assertEquals(
-                listOf(short("b"), short("c"), short("a"), short("d")),
+                listOf(short("c"), short("b"), short("a"), short("d")),
                 (viewModel.state.value as UiState.Success).data,
             )
+            assertEquals(listOf<String?>("fresh-c"), repo.shortsCalls.drop(1))
             viewModel.viewModelScope.cancel()
         }
 
@@ -384,8 +378,10 @@ class ShortsViewModelTest {
             Result.success(fakeDetails(it))
         },
         private val repeatedFirstPage: ShortsPage? = null,
+        private val refreshPage: ShortsPage? = null,
     ) : VideoRepository {
         val shortsCalls = mutableListOf<String?>()
+        val refreshCalls = mutableListOf<Unit>()
         val videoDetailsCalls: Int
             get() = detailsCalls.size
         val detailCaps = mutableListOf<Int?>()
@@ -403,6 +399,11 @@ class ShortsViewModelTest {
             if (continuation == null && repeatedFirstPage != null) return Result.success(repeatedFirstPage)
             val page = if (shortsPages.size == 1) shortsPages.first() else shortsPages.removeAt(0)
             return Result.success(page)
+        }
+
+        override suspend fun shortsRefresh(): Result<ShortsPage> {
+            refreshCalls += Unit
+            return Result.success(refreshPage ?: shortsPages.first())
         }
 
         override suspend fun videoDetails(
