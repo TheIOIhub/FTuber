@@ -5,16 +5,23 @@ import com.theioihub.ftuber.data.network.InnerTubeClient
 import com.theioihub.ftuber.data.parser.RendererParser
 import com.theioihub.ftuber.domain.model.AppSettings
 import com.theioihub.ftuber.domain.model.ChannelDetails
+import com.theioihub.ftuber.domain.model.CommentsPage
 import com.theioihub.ftuber.domain.model.FeedPage
 import com.theioihub.ftuber.domain.model.HomeCategory
+import com.theioihub.ftuber.domain.model.ReactionKind
+import com.theioihub.ftuber.domain.model.ShortEngagement
 import com.theioihub.ftuber.domain.model.ShortsPage
 import com.theioihub.ftuber.domain.model.Video
 import com.theioihub.ftuber.domain.model.VideoDetails
 import com.theioihub.ftuber.domain.repository.AccountRepository
 import com.theioihub.ftuber.domain.repository.VideoRepository
 import kotlinx.coroutines.CancellationException
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
+
+/** Typed local failure: no Bearer token was resolved, so no action request was sent. */
+class SignInRequiredException : IllegalStateException("Sign-in is required for this action")
 
 /**
  * Reads YouTube data through the direct InnerTube transport only.
@@ -107,7 +114,13 @@ class VideoRepositoryImpl(
                     settings.audioFormat,
                     settings.preferredOriginalAudio,
                 )
-            details.copy(related = (details.related + relatedFromNext(videoId)).distinctBy { it.id })
+            // One next response feeds both the related shelf and the engagement fallback.
+            val next = nextForDetails(videoId)
+            val engagement = parser.parseEngagement(json, next ?: JSONObject())
+            details.copy(
+                related = (details.related + next?.let(parser::parseRelated).orEmpty()).distinctBy { it.id },
+                engagement = engagement.takeUnless { it == ShortEngagement() },
+            )
         }
 
     override suspend fun search(
@@ -156,8 +169,109 @@ class VideoRepositoryImpl(
             )
         }
 
-    /** Resolve the Bearer token first; a failed token must never cause a network call. */
-    private suspend fun accountToken(): String = accounts.accessToken().getOrElse { throw it }
+    /** Signed-in read: both responses carry the Bearer token; public reads are never used. */
+    override suspend fun engagement(
+        videoId: String,
+        accessToken: String,
+    ): Result<ShortEngagement> =
+        result {
+            if (accessToken.isBlank()) throw SignInRequiredException()
+            val (player, next) =
+                withTokenRefresh(accessToken) { token ->
+                    client.playerAuthenticated(videoId, token) to client.nextAuthenticated(videoId, token)
+                }
+            parser.parseEngagement(player, next)
+        }
+
+    override suspend fun react(
+        videoId: String,
+        kind: ReactionKind,
+        params: String,
+    ): Result<Unit> =
+        result {
+            val endpoint =
+                when (kind) {
+                    ReactionKind.LIKE -> LIKE_ENDPOINT
+                    ReactionKind.REMOVE_LIKE -> REMOVE_LIKE_ENDPOINT
+                    ReactionKind.DISLIKE -> DISLIKE_ENDPOINT
+                }
+            val body =
+                JSONObject()
+                    .put("target", JSONObject().put("videoId", videoId))
+                    .put("params", params)
+            actionWithRefresh(endpoint, body)
+        }
+
+    override suspend fun subscribe(
+        channelId: String,
+        params: String,
+    ): Result<Unit> =
+        result {
+            actionWithRefresh(
+                SUBSCRIBE_ENDPOINT,
+                JSONObject()
+                    .put("channelIds", JSONArray().put(channelId))
+                    .put("params", params),
+            )
+        }
+
+    /** Comment reads stay public; the create params are only used by the write methods. */
+    override suspend fun comments(
+        videoId: String,
+        continuation: String?,
+        params: String,
+    ): Result<CommentsPage> =
+        result {
+            parser.parseComments(client.next(videoId, continuation))
+        }
+
+    override suspend fun postComment(
+        text: String,
+        params: String,
+    ): Result<Unit> =
+        result {
+            actionWithRefresh(
+                CREATE_COMMENT_ENDPOINT,
+                JSONObject().put("commentText", text).put("createCommentParams", params),
+            )
+        }
+
+    override suspend fun postReply(
+        text: String,
+        params: String,
+    ): Result<Unit> =
+        result {
+            actionWithRefresh(
+                CREATE_REPLY_ENDPOINT,
+                JSONObject().put("commentText", text).put("createReplyParams", params),
+            )
+        }
+
+    /** Resolve the Bearer token first; a missing token must never cause a network call. */
+    private suspend fun accountToken(): String =
+        accounts.accessToken()
+            .getOrElse { throw it }
+            .takeIf { it.isNotBlank() }
+            ?: throw SignInRequiredException()
+
+    /** An early 401 forces one invalidate and one retry; a second 401 propagates. */
+    private suspend fun <T> withTokenRefresh(
+        accessToken: String,
+        call: suspend (String) -> T,
+    ): T =
+        try {
+            call(accessToken)
+        } catch (unauthorized: AccountUnauthorizedException) {
+            val fresh = accounts.invalidateAccessToken().getOrElse { throw it }
+            call(fresh)
+        }
+
+    private suspend fun actionWithRefresh(
+        endpoint: String,
+        body: JSONObject,
+    ) {
+        withTokenRefresh(accountToken()) { token -> client.action(endpoint, body, token) }
+    }
 
     /**
      * An early 401 means the token was revoked before its local expiry. Force one
@@ -168,15 +282,7 @@ class VideoRepositoryImpl(
     private suspend fun browseAccountWithRefresh(
         browseId: String,
         continuation: String? = null,
-    ): JSONObject {
-        val token = accountToken()
-        return try {
-            client.browseAccount(browseId, token, continuation)
-        } catch (unauthorized: AccountUnauthorizedException) {
-            val fresh = accounts.invalidateAccessToken().getOrElse { throw it }
-            client.browseAccount(browseId, fresh, continuation)
-        }
-    }
+    ): JSONObject = withTokenRefresh(accountToken()) { token -> client.browseAccount(browseId, token, continuation) }
 
     private suspend fun <T> result(block: suspend () -> T): Result<T> =
         try {
@@ -220,17 +326,17 @@ class VideoRepositoryImpl(
         }
 
     /**
-     * The related shelf is a best-effort companion to the player response: a
-     * failed `next` read never fails playback details, and legacy related
+     * The related shelf and the engagement fallback share one best-effort `next`
+     * read: a failed response never fails playback details, and legacy related
      * renderers already parsed from the player are kept.
      */
-    private suspend fun relatedFromNext(videoId: String): List<Video> =
+    private suspend fun nextForDetails(videoId: String): JSONObject? =
         try {
-            parser.parseRelated(client.next(videoId))
+            client.next(videoId)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
-            emptyList()
+            null
         }
 
     private fun searchQuery(category: HomeCategory): String =
@@ -250,6 +356,12 @@ class VideoRepositoryImpl(
         const val HISTORY_BROWSE_ID = "FEhistory"
         const val SUBSCRIPTIONS_BROWSE_ID = "FEsubscriptions"
         const val NOTIFICATIONS_BROWSE_ID = "FEnotifications_inbox"
+        const val LIKE_ENDPOINT = "like/like"
+        const val REMOVE_LIKE_ENDPOINT = "like/removelike"
+        const val DISLIKE_ENDPOINT = "like/dislike"
+        const val SUBSCRIBE_ENDPOINT = "subscription/subscribe"
+        const val CREATE_COMMENT_ENDPOINT = "comment/create_comment"
+        const val CREATE_REPLY_ENDPOINT = "comment/create_comment_reply"
         const val SHORTS_SEARCH_PAGE_PREFIX = "shorts-search-page:"
         val SHORTS_SEARCH_QUERIES =
             listOf("shorts", "funny shorts", "music shorts", "dance shorts", "shorts Ukraine")
