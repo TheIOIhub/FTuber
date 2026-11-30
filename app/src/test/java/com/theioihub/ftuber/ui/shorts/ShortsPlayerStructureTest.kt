@@ -36,6 +36,20 @@ class ShortsPlayerStructureTest {
     }
 
     @Test
+    fun shortsPlayer_exposesPlayerWithoutBreakingSingleInstance() {
+        val player = source(PLAYER)
+
+        assertTrue(
+            "player must expose an onPlayerReady callback",
+            player.contains("onPlayerReady: (Player) -> Unit = {}"),
+        )
+        assertTrue(
+            "the player is still released exactly once, on disposal",
+            Regex("""player\.release\(\)""").findAll(player).count() == 1,
+        )
+    }
+
+    @Test
     fun shortsEmptyState_andLoadMoreError_haveRetryAffordances() {
         val screen = source(SCREEN)
 

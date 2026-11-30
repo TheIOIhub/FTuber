@@ -25,7 +25,8 @@ import com.theioihub.ftuber.domain.model.PlaybackSource
  * the whole pager, so an unresolved clip must stop/clear the player rather than
  * removing the composable (which would release the player and break reuse).
  * Media URL failures are reported through [onError] so the screen can offer a
- * retry for the current clip.
+ * retry for the current clip. The single instance is handed to [onPlayerReady]
+ * once so hosts can drive their own overlay controls without owning an ExoPlayer.
  */
 @Composable
 @Suppress("FunctionName")
@@ -33,6 +34,7 @@ fun ShortsPlayer(
     source: PlaybackSource?,
     onError: (Throwable) -> Unit,
     modifier: Modifier = Modifier,
+    onPlayerReady: (Player) -> Unit = {},
 ) {
     val context = LocalContext.current
     val currentOnError by rememberUpdatedState(onError)
@@ -42,6 +44,8 @@ fun ShortsPlayer(
                 repeatMode = Player.REPEAT_MODE_ONE
             }
         }
+
+    LaunchedEffect(player) { onPlayerReady(player) }
 
     DisposableEffect(player) {
         val listener =
