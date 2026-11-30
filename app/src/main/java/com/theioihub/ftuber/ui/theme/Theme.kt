@@ -39,10 +39,38 @@ val FTuberLightColorScheme: ColorScheme =
         onSurfaceVariant = FTuberLightMutedText,
     )
 
+/** True AMOLED black: every large surface is pure black, not the dark grey scheme. */
+val FTuberBlackColorScheme: ColorScheme =
+    darkColorScheme(
+        primary = FTuberGreen,
+        onPrimary = Color.Black,
+        secondary = FTuberGreen,
+        onSecondary = Color.Black,
+        background = Color.Black,
+        onBackground = Color.White,
+        surface = Color.Black,
+        onSurface = Color.White,
+        surfaceVariant = Color(0xFF121212),
+        onSurfaceVariant = FTuberMutedText,
+        error = Color(0xFFFF6B6B),
+        onError = Color.Black,
+    )
+
 /** Dark is the default; light is opt-in via an explicit [FTuberTheme] override. */
 const val FTUBER_DARK_DEFAULT = true
 
 internal fun colorSchemeFor(darkTheme: Boolean): ColorScheme = if (darkTheme) FTuberDarkColorScheme else FTuberLightColorScheme
+
+/** BLACK bypasses the boolean dark mapping entirely and selects the AMOLED scheme. */
+internal fun colorSchemeForTheme(
+    themeMode: ThemeMode,
+    systemInDarkTheme: Boolean,
+): ColorScheme =
+    if (themeMode == ThemeMode.BLACK) {
+        FTuberBlackColorScheme
+    } else {
+        colorSchemeFor(darkThemeFor(themeMode, systemInDarkTheme))
+    }
 
 /** Pure mapping so the three modes can be pinned without a Compose test rule. */
 internal fun darkThemeFor(
@@ -53,7 +81,6 @@ internal fun darkThemeFor(
         ThemeMode.SYSTEM -> systemInDarkTheme
         ThemeMode.DARK -> true
         ThemeMode.LIGHT -> false
-        // Unblocking only: Task 10 owns the full BLACK/AMOLED color behavior.
         ThemeMode.BLACK -> true
     }
 
@@ -63,7 +90,7 @@ fun FTuberTheme(
     themeMode: ThemeMode = ThemeMode.DARK,
     content: @Composable () -> Unit,
 ) {
-    val colorScheme = colorSchemeFor(darkThemeFor(themeMode, isSystemInDarkTheme()))
+    val colorScheme = colorSchemeForTheme(themeMode, isSystemInDarkTheme())
     MaterialTheme(
         colorScheme = colorScheme,
         typography = FTuberTypography,

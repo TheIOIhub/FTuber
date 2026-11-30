@@ -34,4 +34,16 @@ class FTuberThemeTest {
         assertEquals(FTuberDarkColorScheme, colorSchemeFor(darkThemeFor(ThemeMode.DARK, false)))
         assertEquals(FTuberLightColorScheme, colorSchemeFor(darkThemeFor(ThemeMode.LIGHT, true)))
     }
+
+    @Test
+    fun blackThemeUsesPureBlackScheme() {
+        assertTrue(darkThemeFor(ThemeMode.BLACK, false))
+        assertEquals(Color(0xFF000000), FTuberBlackColorScheme.background)
+        assertEquals(Color(0xFF000000), FTuberBlackColorScheme.surface)
+        assertEquals(Color.White, FTuberBlackColorScheme.onSurface)
+        assertEquals(FTuberBlackColorScheme, colorSchemeForTheme(ThemeMode.BLACK, false))
+        assertEquals(FTuberBlackColorScheme, colorSchemeForTheme(ThemeMode.BLACK, true))
+        assertEquals(FTuberDarkColorScheme, colorSchemeForTheme(ThemeMode.DARK, false))
+        assertEquals(FTuberLightColorScheme, colorSchemeForTheme(ThemeMode.LIGHT, true))
+    }
 }

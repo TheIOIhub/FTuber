@@ -7,6 +7,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -22,12 +24,16 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -55,6 +61,7 @@ import com.theioihub.ftuber.ui.subscriptions.SubscriptionsScreen
 import com.theioihub.ftuber.ui.theme.FTuberGreen
 import com.theioihub.ftuber.ui.theme.MotionSpec
 import com.theioihub.ftuber.ui.watch.WatchScreen
+import com.theioihub.ftuber.util.shouldUseWideLayout
 
 private const val ROUTE_HOME = "home"
 private const val ROUTE_SEARCH = "search"
@@ -74,6 +81,9 @@ private const val ROUTE_DATA_SAFETY = "data_safety"
 private val tabRoutes =
     setOf(ROUTE_HOME, ROUTE_SHORTS, ROUTE_MUSIC, ROUTE_SUBSCRIPTIONS, ROUTE_PROFILE)
 
+/** Material expanded-width breakpoint: below this a bottom bar is the compact shell. */
+private const val WIDE_SCREEN_WIDTH_DP = 600
+
 @Composable
 private fun tabColors() =
     NavigationBarItemDefaults.colors(
@@ -83,19 +93,22 @@ private fun tabColors() =
     )
 
 @Composable
+private fun railColors() =
+    NavigationRailItemDefaults.colors(
+        selectedIconColor = FTuberGreen,
+        selectedTextColor = FTuberGreen,
+        indicatorColor = FTuberGreen.copy(alpha = 0.16f),
+    )
+
+@Composable
 @Suppress("FunctionName")
-fun AppNavHost() {
+fun AppNavHost(tabletMode: String = "AUTO") {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val route = backStackEntry?.destination?.route
+    val wide = shouldUseWideLayout(tabletMode, LocalConfiguration.current.screenWidthDp >= WIDE_SCREEN_WIDTH_DP)
 
-    Scaffold(
-        bottomBar = {
-            if (route in tabRoutes) {
-                FTuberBottomBar(route, navController)
-            }
-        },
-    ) { padding ->
+    val content: @Composable (PaddingValues) -> Unit = { padding ->
         NavHost(
             navController = navController,
             startDestination = ROUTE_HOME,
@@ -210,6 +223,67 @@ fun AppNavHost() {
                 DataSafetyScreen(onBack = { navController.popBackStack() })
             }
         }
+    }
+    if (wide) {
+        Row(Modifier.fillMaxSize()) {
+            if (route in tabRoutes) {
+                FTuberRail(route, navController)
+            }
+            Scaffold(modifier = Modifier.weight(1f), content = content)
+        }
+    } else {
+        Scaffold(
+            bottomBar = {
+                if (route in tabRoutes) {
+                    FTuberBottomBar(route, navController)
+                }
+            },
+            content = content,
+        )
+    }
+}
+
+@Composable
+private fun FTuberRail(
+    route: String?,
+    navController: NavController,
+) {
+    NavigationRail {
+        NavigationRailItem(
+            selected = route == ROUTE_HOME,
+            onClick = { navController.navigate(ROUTE_HOME) { launchSingleTop = true } },
+            icon = { Icon(Icons.Filled.Home, contentDescription = null) },
+            label = { TabLabel(stringResource(R.string.tab_home)) },
+            colors = railColors(),
+        )
+        NavigationRailItem(
+            selected = route == ROUTE_SHORTS,
+            onClick = { navController.navigate("shorts") { launchSingleTop = true } },
+            icon = { Icon(Icons.Filled.PlayArrow, contentDescription = null) },
+            label = { TabLabel(stringResource(R.string.tab_shorts)) },
+            colors = railColors(),
+        )
+        NavigationRailItem(
+            selected = route == ROUTE_MUSIC,
+            onClick = { navController.navigate(ROUTE_MUSIC) { launchSingleTop = true } },
+            icon = { Icon(Icons.Filled.MusicNote, contentDescription = null) },
+            label = { TabLabel(stringResource(R.string.tab_music)) },
+            colors = railColors(),
+        )
+        NavigationRailItem(
+            selected = route == ROUTE_SUBSCRIPTIONS,
+            onClick = { navController.navigate(ROUTE_SUBSCRIPTIONS) { launchSingleTop = true } },
+            icon = { Icon(Icons.Filled.Subscriptions, contentDescription = null) },
+            label = { TabLabel(stringResource(R.string.tab_subscriptions)) },
+            colors = railColors(),
+        )
+        NavigationRailItem(
+            selected = route == ROUTE_PROFILE,
+            onClick = { navController.navigate(ROUTE_PROFILE) { launchSingleTop = true } },
+            icon = { Icon(Icons.Filled.Person, contentDescription = null) },
+            label = { TabLabel(stringResource(R.string.tab_profile)) },
+            colors = railColors(),
+        )
     }
 }
 

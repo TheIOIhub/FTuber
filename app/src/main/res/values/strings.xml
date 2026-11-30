@@ -169,6 +169,7 @@
     <string name="settings_clear_confirm_button">Очистити</string>
 
     <string name="settings_app_language">Мова додатка</string>
+    <string name="settings_language_changed">Мову додатка змінено</string>
     <string name="settings_original_audio">Надавати перевагу оригінальній аудіодоріжці</string>
     <string name="settings_content_language">Мова контента за замовчуванням</string>
     <string name="settings_content_country">Країна контента за замовчуванням</string>

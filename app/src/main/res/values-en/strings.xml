@@ -169,6 +169,7 @@
     <string name="settings_clear_confirm_button">Clear</string>
 
     <string name="settings_app_language">App language</string>
+    <string name="settings_language_changed">App language changed</string>
     <string name="settings_original_audio">Prefer original audio track</string>
     <string name="settings_content_language">Default content language</string>
     <string name="settings_content_country">Default content country</string>
