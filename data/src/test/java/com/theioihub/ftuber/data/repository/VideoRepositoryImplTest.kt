@@ -1,7 +1,9 @@
 package com.theioihub.ftuber.data.repository
 
 import com.theioihub.ftuber.data.network.InnerTubeClient
+import com.theioihub.ftuber.domain.model.AppSettings
 import com.theioihub.ftuber.domain.model.HomeCategory
+import com.theioihub.ftuber.domain.model.MediaFormat
 import com.theioihub.ftuber.domain.model.PlaybackSource
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
@@ -332,6 +334,79 @@ class VideoRepositoryImplTest {
             assertTrue(details.streams.isNotEmpty())
             assertEquals(listOf("player_video"), client.playerIds)
             assertEquals(listOf("player_video"), client.nextIds)
+        }
+
+    @Test
+    fun searchReturnsFeedFromSearchEndpoint() =
+        runBlocking {
+            val client = FakeClient(searchJson = fixture("browse_mixed.json"))
+
+            val result = VideoRepositoryImpl(client, FakeAccountRepository()).search("музика", "NEXT")
+
+            assertTrue(result.isSuccess)
+            val page = result.getOrThrow()
+            assertEquals(listOf("vid_alpha", "vid_beta"), page.items.map { it.id })
+            assertEquals("NEXT_PAGE_TOKEN", page.continuation)
+            assertEquals(listOf("музика" to "NEXT"), client.searchCalls)
+            assertTrue(client.browseCalls.isEmpty())
+        }
+
+    @Test
+    fun suggestionsReturnsStrings() =
+        runBlocking {
+            val json =
+                JSONObject(
+                    """
+                    {"contents":{"searchSuggestionsRenderer":{"suggestions":[
+                      {"searchSuggestionRenderer":{"suggestion":{"runs":[{"text":"музика"}]}}},
+                      {"searchSuggestionRenderer":{"suggestion":{"simpleText":"ігри"}}}
+                    ]}}}
+                    """.trimIndent(),
+                )
+            val client = FakeClient(searchJson = json)
+
+            val result = VideoRepositoryImpl(client, FakeAccountRepository()).suggestions("муз")
+
+            assertEquals(listOf("музика", "ігри"), result.getOrThrow())
+            assertEquals(listOf("муз" to null), client.searchCalls)
+            assertTrue(client.browseCalls.isEmpty())
+        }
+
+    @Test
+    fun videoDetails_settingsOverloadAppliesFormatPreference() =
+        runBlocking {
+            val player =
+                JSONObject(
+                    """
+                    {"videoDetails":{"videoId":"formats_video","title":"Формати"},"streamingData":{"formats":[
+                      {"mimeType":"video/mp4","url":"https://googlevideo.test/mp4-720","height":720,"qualityLabel":"720p"},
+                      {"mimeType":"video/webm","url":"https://googlevideo.test/webm-720","height":720,"qualityLabel":"720p"}
+                    ]}}
+                    """.trimIndent(),
+                )
+            val client = FakeClient(playerJson = player)
+            val repository = VideoRepositoryImpl(client, FakeAccountRepository())
+
+            val webm =
+                repository
+                    .videoDetails("formats_video", 720, AppSettings(videoFormat = MediaFormat.WEBM))
+                    .getOrThrow()
+                    .streams
+                    .singleOrNull()
+            val mp4 =
+                repository
+                    .videoDetails("formats_video", 720, AppSettings(videoFormat = MediaFormat.MP4))
+                    .getOrThrow()
+                    .streams
+                    .singleOrNull()
+            val legacy = repository.videoDetails("formats_video", 720).getOrThrow().streams.singleOrNull()
+
+            assertTrue(webm is PlaybackSource.Progressive)
+            assertEquals("https://googlevideo.test/webm-720", (webm as PlaybackSource.Progressive).url)
+            assertTrue(mp4 is PlaybackSource.Progressive)
+            assertEquals("https://googlevideo.test/mp4-720", (mp4 as PlaybackSource.Progressive).url)
+            assertEquals("https://googlevideo.test/webm-720", (legacy as PlaybackSource.Progressive).url)
+            assertEquals(listOf("formats_video", "formats_video", "formats_video"), client.playerIds)
         }
 
     private fun fixture(name: String): JSONObject {

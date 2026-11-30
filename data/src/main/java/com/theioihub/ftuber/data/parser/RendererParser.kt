@@ -4,6 +4,7 @@ import com.theioihub.ftuber.domain.model.AudioTrack
 import com.theioihub.ftuber.domain.model.ChannelDetails
 import com.theioihub.ftuber.domain.model.ChannelInfo
 import com.theioihub.ftuber.domain.model.FeedPage
+import com.theioihub.ftuber.domain.model.MediaFormat
 import com.theioihub.ftuber.domain.model.PlaybackSource
 import com.theioihub.ftuber.domain.model.Short
 import com.theioihub.ftuber.domain.model.ShortsPage
@@ -28,6 +29,9 @@ object RendererParser {
             "channelNameRenderer",
         )
     private val heightLabel = Regex("""(\d+)[pP]""")
+
+    /** Age gates say "confirm your age" / "підтвердьте свій вік" in different locales. */
+    private val ageReason = Regex("""(?i)\bage\b|age[- ]restricted|вік|повнолітт|old enough""")
     private const val MIN_SHORT_MILLIS = 1_000L
     private const val MAX_SHORT_MILLIS = 180_000L
     private const val RELATED_THUMBNAIL_MAX_WIDTH = 176
@@ -43,6 +47,60 @@ object RendererParser {
 
     /** Search responses use the same renderer shape as browse feeds. */
     fun parseSearch(json: JSONObject): FeedPage = parseHome(json)
+
+    /** Named alias for the search read; the tolerant walk is shared with browse feeds. */
+    fun search(json: JSONObject): FeedPage = parseSearch(json)
+
+    /**
+     * Suggestions ride on the already-allowed `search` response, so no extra
+     * endpoint is needed. Unknown shapes contribute nothing and duplicates are
+     * removed while preserving the server's order.
+     */
+    fun suggestions(json: JSONObject): List<String> =
+        runCatching {
+            val found = mutableListOf<String>()
+            visit(json) { key, value ->
+                if (key == "searchSuggestionsRenderer" && value is JSONObject) collectSuggestions(value, found)
+            }
+            if (found.isEmpty()) {
+                visit(json) { key, value ->
+                    if (key in suggestionRendererKeys && value is JSONObject) {
+                        addSuggestion(textContent(value, "suggestion", "text", "title", "query"), found)
+                    }
+                }
+            }
+            found
+        }.getOrDefault(emptyList())
+
+    private val suggestionRendererKeys =
+        setOf("searchSuggestionRenderer", "suggestionRenderer", "suggestionViewModel")
+
+    private fun collectSuggestions(
+        renderer: JSONObject,
+        into: MutableList<String>,
+    ) {
+        val items = renderer.optJSONArray("suggestions") ?: return
+        for (index in 0 until items.length()) {
+            when (val item = items.opt(index)) {
+                is JSONObject -> {
+                    val text =
+                        textContent(item, "suggestion", "text", "title", "query")
+                            .ifBlank { textContent(item.optJSONObject("searchSuggestionRenderer"), "suggestion", "text") }
+                            .ifBlank { textContent(item.optJSONObject("suggestionRenderer"), "suggestion", "text") }
+                    addSuggestion(text, into)
+                }
+                is String -> addSuggestion(item, into)
+            }
+        }
+    }
+
+    private fun addSuggestion(
+        text: String,
+        into: MutableList<String>,
+    ) {
+        val value = text.trim()
+        if (value.isNotBlank() && value !in into) into += value
+    }
 
     /** History and subscriptions browse feeds reuse the same tolerant renderer walk. */
     fun parseAccountFeed(json: JSONObject): FeedPage = parseHome(json)
@@ -117,9 +175,26 @@ object RendererParser {
             ShortsPage(items = items, continuation = extractContinuation(json))
         }.getOrElse { ShortsPage(emptyList(), null) }
 
+    /** Settings-aware entry point used by the repository's three-argument read. */
+    fun playback(
+        json: JSONObject,
+        cap: Int?,
+        videoFormat: MediaFormat,
+        audioFormat: MediaFormat,
+        preferOriginalAudio: Boolean,
+    ): VideoDetails = details(json, cap, videoFormat, audioFormat, preferOriginalAudio)
+
     fun parseVideoDetails(
         json: JSONObject,
         maxHeight: Int? = null,
+    ): VideoDetails = details(json, maxHeight, null, null, false)
+
+    private fun details(
+        json: JSONObject,
+        maxHeight: Int?,
+        videoFormat: MediaFormat?,
+        audioFormat: MediaFormat?,
+        preferOriginalAudio: Boolean,
     ): VideoDetails =
         runCatching {
             val details = json.optJSONObject("videoDetails") ?: JSONObject()
@@ -149,10 +224,29 @@ object RendererParser {
             VideoDetails(
                 video = video,
                 description = description,
-                streams = extractStreams(json, maxHeight),
+                streams = extractStreams(json, maxHeight, videoFormat, audioFormat, preferOriginalAudio),
                 related = collectRenderers(json, relatedRenderers).mapNotNull { videoFrom(it) },
+                ageRestricted = ageRestricted(json),
             )
         }.getOrElse { VideoDetails(emptyVideo, "", emptyList(), emptyList()) }
+
+    /**
+     * Only an explicit verification requirement or an age-worded login wall is
+     * an age gate; an ordinary sign-in prompt must not hide the player.
+     */
+    private fun ageRestricted(json: JSONObject): Boolean {
+        val status = json.optJSONObject("playabilityStatus") ?: return false
+        val code = status.optString("status")
+        if (code.equals("AGE_VERIFICATION_REQUIRED", ignoreCase = true)) return true
+        if (!code.equals("LOGIN_REQUIRED", ignoreCase = true)) return false
+        val errorMessage = status.optJSONObject("errorScreen")?.optJSONObject("playerErrorMessageRenderer")
+        val reason =
+            status
+                .optString("reason")
+                .ifBlank { status.optString("reasonText") }
+                .ifBlank { errorMessage?.let { textFrom(it, "reason", "subreason") }.orEmpty() }
+        return ageReason.containsMatchIn(reason)
+    }
 
     /**
      * Watch-page related videos moved from the player's `videoRenderer` keys to
@@ -381,8 +475,16 @@ object RendererParser {
     fun extractStreams(
         json: JSONObject,
         maxHeight: Int?,
+    ): List<PlaybackSource> = extractStreams(json, maxHeight, null, null, false)
+
+    private fun extractStreams(
+        json: JSONObject,
+        maxHeight: Int?,
+        videoFormat: MediaFormat?,
+        audioFormat: MediaFormat?,
+        preferOriginalAudio: Boolean,
     ): List<PlaybackSource> =
-        runCatching { preferredStream(json, maxHeight) }
+        runCatching { preferredStream(json, maxHeight, videoFormat, audioFormat, preferOriginalAudio) }
             .getOrNull()
             ?.let { listOf(it) }
             ?: emptyList()
@@ -390,22 +492,25 @@ object RendererParser {
     private fun preferredStream(
         json: JSONObject,
         maxHeight: Int?,
+        videoFormat: MediaFormat?,
+        audioFormat: MediaFormat?,
+        preferOriginalAudio: Boolean,
     ): PlaybackSource? {
         val streaming = json.optJSONObject("streamingData") ?: return null
         val cap = maxHeight?.takeIf { it > 0 }
 
-        val progressive = bestFormat(streaming.optJSONArray("formats"), cap)
+        val progressive = bestFormat(streaming.optJSONArray("formats"), cap, videoFormat)
         val progressiveUrl = progressive?.optString("url")?.takeIf { it.isNotBlank() }
         val progressiveHeight = progressive?.let(::heightOf) ?: 0
         val adaptive = streaming.optJSONArray("adaptiveFormats")
-        val adaptiveVideo = bestFormat(adaptive, cap)
+        val adaptiveVideo = bestFormat(adaptive, cap, videoFormat)
         val adaptiveUrl = adaptiveVideo?.optString("url")?.takeIf { it.isNotBlank() }
         val adaptiveHeight = adaptiveVideo?.let(::heightOf)
         val merged: PlaybackSource.Merged? =
             if (adaptiveUrl != null && adaptiveHeight != null) {
                 PlaybackSource.Merged(
                     videoUrl = adaptiveUrl,
-                    audioTracks = audioTracks(adaptive),
+                    audioTracks = audioTracks(adaptive, audioFormat, preferOriginalAudio),
                     height = adaptiveHeight,
                 )
             } else {
@@ -711,26 +816,43 @@ object RendererParser {
         return live
     }
 
+    /**
+     * Preferred MIME wins over height, but only among rungs that fit the cap.
+     * A preference with no matching rung is a no-op so the only playable stream
+     * is never thrown away (the HTTP 403 workaround relies on that fallback).
+     */
     private fun bestFormat(
         formats: JSONArray?,
         maxHeight: Int?,
+        preferredFormat: MediaFormat? = null,
     ): JSONObject? {
         if (formats == null) return null
-        var best: JSONObject? = null
-        var bestHeight = -1
+        val candidates = mutableListOf<JSONObject>()
         for (index in 0 until formats.length()) {
             val format = formats.optJSONObject(index) ?: continue
             if (format.optString("url").isBlank()) continue
             if (!format.optString("mimeType").startsWith("video/", ignoreCase = true)) continue
             val height = heightOf(format)
             if (maxHeight != null && (height <= 0 || height > maxHeight)) continue
-            if (height > bestHeight) {
-                best = format
-                bestHeight = height
-            }
+            candidates += format
         }
-        return best
+        if (preferredFormat != null) {
+            val prefix = mimePrefix(preferredFormat, "video")
+            val matching = candidates.filter { it.optString("mimeType").startsWith(prefix, ignoreCase = true) }
+            if (matching.isNotEmpty()) return matching.tallest()
+        }
+        return candidates.tallest()
     }
+
+    private fun List<JSONObject>.tallest(): JSONObject? =
+        fold<JSONObject, JSONObject?>(null) { best, format ->
+            if (best == null || heightOf(format) > heightOf(best)) format else best
+        }
+
+    private fun mimePrefix(
+        format: MediaFormat,
+        kind: String,
+    ): String = "$kind/${format.name.lowercase()}"
 
     private fun heightOf(format: JSONObject): Int {
         val direct = format.optInt("height", 0)
@@ -738,9 +860,23 @@ object RendererParser {
         return heightLabel.find(format.optString("qualityLabel"))?.groupValues?.get(1)?.toIntOrNull() ?: 0
     }
 
-    private fun audioTracks(formats: JSONArray?): List<AudioTrack> {
+    private data class AudioCandidate(
+        val track: AudioTrack,
+        val original: Boolean,
+    )
+
+    /**
+     * All tracks stay available to the player's own selector; preferences only
+     * decide which one is first (the default selection). An absent preferred
+     * MIME or original flag never empties the list.
+     */
+    private fun audioTracks(
+        formats: JSONArray?,
+        audioFormat: MediaFormat? = null,
+        preferOriginalAudio: Boolean = false,
+    ): List<AudioTrack> {
         if (formats == null) return emptyList()
-        val tracks = mutableListOf<AudioTrack>()
+        val candidates = mutableListOf<AudioCandidate>()
         for (index in 0 until formats.length()) {
             val format = formats.optJSONObject(index) ?: continue
             val mimeType = format.optString("mimeType")
@@ -766,15 +902,45 @@ object RendererParser {
             val bitrate =
                 (metadata?.optString("bitrate") ?: format.optString("bitrate")).toIntOrNull()
                     ?: format.optInt("bitrate", 0).takeIf { it > 0 }
-            tracks +=
-                AudioTrack(
-                    url = url,
-                    languageCode = languageCode,
-                    label = label,
-                    mimeType = mimeType,
-                    bitrate = bitrate,
+            candidates +=
+                AudioCandidate(
+                    AudioTrack(
+                        url = url,
+                        languageCode = languageCode,
+                        label = label,
+                        mimeType = mimeType,
+                        bitrate = bitrate,
+                    ),
+                    isOriginalAudio(format, metadata),
                 )
         }
-        return tracks
+        // A single stable sort keeps original audio ahead of the MIME preference
+        // when both are requested, and preserves the server order for ties.
+        val prefix = audioFormat?.let { mimePrefix(it, "audio") }
+        return candidates
+            .sortedWith(
+                compareByDescending<AudioCandidate> { preferOriginalAudio && it.original }
+                    .thenByDescending { prefix == null || it.track.mimeType.startsWith(prefix, ignoreCase = true) },
+            ).map { it.track }
+    }
+
+    private fun isOriginalAudio(
+        format: JSONObject,
+        metadata: JSONObject?,
+    ): Boolean {
+        val names =
+            listOfNotNull(
+                metadata?.optString("displayName").takeUnless { it.isNullOrBlank() },
+                metadata?.let { textFrom(it, "name") }.takeUnless { it.isNullOrBlank() },
+            )
+        return format.optBoolean("isOriginal") ||
+            format.optBoolean("is_original") ||
+            metadata?.optBoolean("isOriginal") == true ||
+            metadata?.optBoolean("is_original") == true ||
+            format.optString("audioTrackId").equals("original", ignoreCase = true) ||
+            metadata?.optString("id").orEmpty().equals("original", ignoreCase = true) ||
+            names.any {
+                it.contains("original", ignoreCase = true) || it.contains("оригінал", ignoreCase = true)
+            }
     }
 }

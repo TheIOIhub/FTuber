@@ -1,5 +1,6 @@
 package com.theioihub.ftuber.data.parser
 
+import com.theioihub.ftuber.domain.model.MediaFormat
 import com.theioihub.ftuber.domain.model.PlaybackSource
 import com.theioihub.ftuber.domain.util.Formatters
 import org.json.JSONArray
@@ -473,6 +474,225 @@ class RendererParserTest {
         assertTrue(RendererParser.parseShorts(malformed).items.isEmpty())
         assertTrue(RendererParser.extractStreams(malformed, null).isEmpty())
         assertTrue(RendererParser.extractContinuation(malformed).isNullOrBlank())
+    }
+
+    @Test
+    fun prefersSelectedVideoFormatAtEqualHeight() {
+        val json =
+            JSONObject(
+                """
+                {"streamingData":{"formats":[
+                  {"mimeType":"video/mp4; codecs=\"avc1\"","url":"https://googlevideo.test/mp4-720",
+                   "height":720,"qualityLabel":"720p"},
+                  {"mimeType":"video/webm; codecs=\"vp9\"","url":"https://googlevideo.test/webm-720",
+                   "height":720,"qualityLabel":"720p"}
+                ]}}
+                """.trimIndent(),
+            )
+
+        val webm =
+            RendererParser
+                .playback(json, 720, MediaFormat.WEBM, MediaFormat.WEBM, false)
+                .streams
+                .singleOrNull()
+        assertTrue(webm is PlaybackSource.Progressive)
+        assertEquals("https://googlevideo.test/webm-720", (webm as PlaybackSource.Progressive).url)
+
+        val mp4 =
+            RendererParser
+                .playback(json, 720, MediaFormat.MP4, MediaFormat.MP4, false)
+                .streams
+                .singleOrNull()
+        assertTrue(mp4 is PlaybackSource.Progressive)
+        assertEquals("https://googlevideo.test/mp4-720", (mp4 as PlaybackSource.Progressive).url)
+    }
+
+    @Test
+    fun formatPreferenceKeepsTheOnlyAvailableRung() {
+        val json =
+            JSONObject(
+                """
+                {"streamingData":{"formats":[
+                  {"mimeType":"video/mp4; codecs=\"avc1\"","url":"https://googlevideo.test/mp4-360",
+                   "height":360,"qualityLabel":"360p"}
+                ]}}
+                """.trimIndent(),
+            )
+
+        val source =
+            RendererParser
+                .playback(json, 360, MediaFormat.WEBM, MediaFormat.WEBM, false)
+                .streams
+                .singleOrNull()
+
+        assertTrue("a preferred format with no rung must not discard the only playable rung", source is PlaybackSource.Progressive)
+        assertEquals("https://googlevideo.test/mp4-360", (source as PlaybackSource.Progressive).url)
+    }
+
+    @Test
+    fun playback_preferenceDoesNotOverrideProgressive403Workaround() {
+        val json =
+            JSONObject(
+                """
+                {"streamingData":{
+                  "formats":[{"mimeType":"video/mp4","url":"https://googlevideo.test/progressive-360",
+                    "height":360,"qualityLabel":"360p"}],
+                  "adaptiveFormats":[
+                    {"mimeType":"video/webm","url":"https://googlevideo.test/video-1080",
+                     "height":1080,"qualityLabel":"1080p"},
+                    {"mimeType":"audio/webm","url":"https://googlevideo.test/audio-uk",
+                     "audioTrack":{"languageCode":"uk"}}
+                  ]
+                }}
+                """.trimIndent(),
+            )
+
+        val source =
+            RendererParser
+                .playback(json, null, MediaFormat.WEBM, MediaFormat.WEBM, false)
+                .streams
+                .singleOrNull()
+
+        assertTrue("auto must still avoid the 403-ing adaptive URL", source is PlaybackSource.Progressive)
+        assertEquals("https://googlevideo.test/progressive-360", (source as PlaybackSource.Progressive).url)
+    }
+
+    @Test
+    fun prefersSelectedAudioFormat() {
+        val json =
+            JSONObject(
+                """
+                {"streamingData":{"adaptiveFormats":[
+                  {"mimeType":"video/mp4","url":"https://googlevideo.test/video-720","height":720,"qualityLabel":"720p"},
+                  {"mimeType":"audio/webm","url":"https://googlevideo.test/audio-webm","bitrate":128000},
+                  {"mimeType":"audio/mp4","url":"https://googlevideo.test/audio-mp4","bitrate":128000}
+                ]}}
+                """.trimIndent(),
+            )
+
+        val mp4 =
+            RendererParser
+                .playback(json, null, MediaFormat.MP4, MediaFormat.MP4, false)
+                .streams
+                .singleOrNull() as PlaybackSource.Merged
+        assertEquals("https://googlevideo.test/audio-mp4", mp4.audioTracks.first().url)
+        assertEquals(2, mp4.audioTracks.size)
+
+        val webm =
+            RendererParser
+                .playback(json, null, MediaFormat.MP4, MediaFormat.WEBM, false)
+                .streams
+                .singleOrNull() as PlaybackSource.Merged
+        assertEquals("https://googlevideo.test/audio-webm", webm.audioTracks.first().url)
+    }
+
+    @Test
+    fun prefersOriginalAudioTrack() {
+        val json =
+            JSONObject(
+                """
+                {"streamingData":{"adaptiveFormats":[
+                  {"mimeType":"video/mp4","url":"https://googlevideo.test/video-720","height":720,"qualityLabel":"720p"},
+                  {"mimeType":"audio/mp4","url":"https://googlevideo.test/audio-dub","bitrate":128000,
+                   "audioTrack":{"languageCode":"en","name":{"simpleText":"English"}},"isDubbed":true},
+                  {"mimeType":"audio/mp4","url":"https://googlevideo.test/audio-original","bitrate":128000,
+                   "audioTrack":{"languageCode":"uk","name":{"simpleText":"Українська"}},"isOriginal":true}
+                ]}}
+                """.trimIndent(),
+            )
+
+        val default =
+            RendererParser
+                .playback(json, null, MediaFormat.MP4, MediaFormat.MP4, false)
+                .streams
+                .singleOrNull() as PlaybackSource.Merged
+        assertEquals("https://googlevideo.test/audio-dub", default.audioTracks.first().url)
+
+        val original =
+            RendererParser
+                .playback(json, null, MediaFormat.MP4, MediaFormat.MP4, true)
+                .streams
+                .singleOrNull() as PlaybackSource.Merged
+        assertEquals("https://googlevideo.test/audio-original", original.audioTracks.first().url)
+        assertEquals(2, original.audioTracks.size)
+
+        val originalWinsOverMime =
+            RendererParser
+                .playback(
+                    JSONObject(
+                        """
+                        {"streamingData":{"adaptiveFormats":[
+                          {"mimeType":"video/webm","url":"https://googlevideo.test/video-720","height":720,"qualityLabel":"720p"},
+                          {"mimeType":"audio/webm","url":"https://googlevideo.test/audio-dub","bitrate":128000},
+                          {"mimeType":"audio/mp4","url":"https://googlevideo.test/audio-original","bitrate":128000,"isOriginal":true}
+                        ]}}
+                        """.trimIndent(),
+                    ),
+                    null,
+                    MediaFormat.WEBM,
+                    MediaFormat.WEBM,
+                    true,
+                ).streams
+                .singleOrNull() as PlaybackSource.Merged
+        assertEquals("https://googlevideo.test/audio-original", originalWinsOverMime.audioTracks.first().url)
+    }
+
+    @Test
+    fun marksAgeRestrictedFromPlayabilityStatus() {
+        val template =
+            """
+            {"videoDetails":{"videoId":"age_video","title":"Відео"},"playabilityStatus":%s}
+            """.trimIndent()
+
+        fun playback(status: String) =
+            RendererParser
+                .playback(JSONObject(template.format(status)), null, MediaFormat.WEBM, MediaFormat.WEBM, false)
+
+        assertTrue(playback("""{"status":"AGE_VERIFICATION_REQUIRED"}""").ageRestricted)
+        assertTrue(playback("""{"status":"LOGIN_REQUIRED","reason":"Sign in to confirm your age"}""").ageRestricted)
+        assertFalse(playback("""{"status":"OK"}""").ageRestricted)
+    }
+
+    @Test
+    fun parsesSearchFeed() {
+        val json =
+            JSONObject(
+                """
+                {"contents":{"twoColumnSearchResultsRenderer":{"primaryContents":{"sectionListRenderer":{
+                  "contents":[{"itemSectionRenderer":{"contents":[
+                    {"videoRenderer":{"videoId":"search_one","title":{"runs":[{"text":"Пошукове відео"}]},
+                     "ownerText":{"runs":[{"text":"Канал Пошук"}]}}},
+                    {"channelRenderer":{"channelId":"UC_IGNORE"}}
+                  ]}}],
+                  "continuations":[{"continuationItemRenderer":{
+                    "continuationEndpoint":{"continuationCommand":{"token":"SEARCH_NEXT"}}}}]
+                }}}}}
+                """.trimIndent(),
+            )
+
+        val page = RendererParser.search(json)
+
+        assertEquals(listOf("search_one"), page.items.map { it.id })
+        assertEquals("Пошукове відео", page.items.first().title)
+        assertEquals("Канал Пошук", page.items.first().channelName)
+        assertEquals("SEARCH_NEXT", page.continuation)
+    }
+
+    @Test
+    fun parsesSearchSuggestions() {
+        val json =
+            JSONObject(
+                """
+                {"contents":{"searchSuggestionsRenderer":{"suggestions":[
+                  {"searchSuggestionRenderer":{"suggestion":{"runs":[{"text":"музика"}]}}},
+                  {"searchSuggestionRenderer":{"suggestion":{"simpleText":"ігри"}}},
+                  {"searchSuggestionRenderer":{"suggestion":{"runs":[{"text":"музика"}]}}}
+                ]}}}
+                """.trimIndent(),
+            )
+
+        assertEquals(listOf("музика", "ігри"), RendererParser.suggestions(json))
+        assertTrue(RendererParser.suggestions(JSONObject()).isEmpty())
     }
 
     private fun fixture(name: String): JSONObject {

@@ -1,5 +1,6 @@
 package com.theioihub.ftuber.domain.repository
 
+import com.theioihub.ftuber.domain.model.AppSettings
 import com.theioihub.ftuber.domain.model.ChannelDetails
 import com.theioihub.ftuber.domain.model.FeedPage
 import com.theioihub.ftuber.domain.model.HomeCategory
@@ -19,6 +20,25 @@ interface VideoRepository {
         videoId: String,
         maxHeight: Int?,
     ): Result<VideoDetails>
+
+    /**
+     * Settings-aware read. The default keeps existing implementations source-
+     * compatible: only the real repository applies format preferences.
+     */
+    suspend fun videoDetails(
+        videoId: String,
+        maxHeight: Int?,
+        settings: AppSettings,
+    ): Result<VideoDetails> = videoDetails(videoId, maxHeight)
+
+    /** Search reuses the existing read-only `search` endpoint. */
+    suspend fun search(
+        query: String,
+        continuation: String? = null,
+    ): Result<FeedPage> = Result.success(FeedPage(emptyList(), null))
+
+    /** Suggestions are parsed from the same search response; no extra endpoint. */
+    suspend fun suggestions(query: String): Result<List<String>> = Result.success(emptyList())
 
     suspend fun accountHistory(continuation: String? = null): Result<FeedPage>
 

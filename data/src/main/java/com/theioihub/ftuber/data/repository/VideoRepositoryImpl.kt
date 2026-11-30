@@ -3,6 +3,7 @@ package com.theioihub.ftuber.data.repository
 import com.theioihub.ftuber.data.network.AccountUnauthorizedException
 import com.theioihub.ftuber.data.network.InnerTubeClient
 import com.theioihub.ftuber.data.parser.RendererParser
+import com.theioihub.ftuber.domain.model.AppSettings
 import com.theioihub.ftuber.domain.model.ChannelDetails
 import com.theioihub.ftuber.domain.model.FeedPage
 import com.theioihub.ftuber.domain.model.HomeCategory
@@ -64,15 +65,43 @@ class VideoRepositoryImpl(
             page.copy(items = page.items.distinctBy { it.id })
         }
 
+    /** Legacy callers keep their signature and get the default format preferences. */
     override suspend fun videoDetails(
         videoId: String,
         maxHeight: Int?,
+    ): Result<VideoDetails> = videoDetails(videoId, maxHeight, AppSettings())
+
+    override suspend fun videoDetails(
+        videoId: String,
+        maxHeight: Int?,
+        settings: AppSettings,
     ): Result<VideoDetails> =
         result {
             val json = freshPlayer(videoId)
-            // The parser owns audio-track selection; keep its list verbatim.
-            val details = parser.parseVideoDetails(json, maxHeight)
+            // The parser owns stream ranking and keeps every audio track available.
+            val details =
+                parser.playback(
+                    json,
+                    maxHeight,
+                    settings.videoFormat,
+                    settings.audioFormat,
+                    settings.preferredOriginalAudio,
+                )
             details.copy(related = (details.related + relatedFromNext(videoId)).distinctBy { it.id })
+        }
+
+    override suspend fun search(
+        query: String,
+        continuation: String?,
+    ): Result<FeedPage> =
+        result {
+            val page = parser.search(client.search(query, continuation))
+            page.copy(items = page.items.distinctBy { it.id })
+        }
+
+    override suspend fun suggestions(query: String): Result<List<String>> =
+        result {
+            parser.suggestions(client.search(query))
         }
 
     override suspend fun accountHistory(continuation: String?): Result<FeedPage> =
