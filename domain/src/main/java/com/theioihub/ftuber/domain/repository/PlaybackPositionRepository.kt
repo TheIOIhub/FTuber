@@ -1,5 +1,7 @@
 package com.theioihub.ftuber.domain.repository
 
+import kotlinx.coroutines.flow.Flow
+
 interface PlaybackPositionRepository {
     suspend fun get(videoId: String): Long
 
@@ -9,4 +11,6 @@ interface PlaybackPositionRepository {
     )
 
     suspend fun clearAll()
+
+    suspend fun all(): Flow<Map<String, Long>>
 }

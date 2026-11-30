@@ -5,4 +5,5 @@ data class VideoDetails(
     val description: String,
     val streams: List<PlaybackSource>,
     val related: List<Video>,
+    val ageRestricted: Boolean = false,
 )

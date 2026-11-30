@@ -25,4 +25,10 @@ data class AppSettings(
     val newNotifications: Boolean = true,
     val popularVideos: Boolean = true,
     val quickSearchBar: Boolean = true,
+    val appLanguage: String = "SYSTEM",
+    val shortsMaxHeight: Int? = null,
+    val mobileDataLimit: String = "none",
+    val showHigherResolutions: Boolean = false,
+    val tabletMode: String = "AUTO",
+    val searchSuggestions: Boolean = true,
 )

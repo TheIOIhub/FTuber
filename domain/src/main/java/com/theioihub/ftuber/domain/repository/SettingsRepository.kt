@@ -13,4 +13,6 @@ interface SettingsRepository {
     suspend fun clearWatchHistory()
 
     suspend fun clearPlaybackPositions()
+
+    suspend fun clearSearchHistory()
 }

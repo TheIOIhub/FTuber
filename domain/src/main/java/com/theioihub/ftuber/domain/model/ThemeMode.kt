@@ -4,4 +4,5 @@ enum class ThemeMode {
     SYSTEM,
     DARK,
     LIGHT,
+    BLACK,
 }
