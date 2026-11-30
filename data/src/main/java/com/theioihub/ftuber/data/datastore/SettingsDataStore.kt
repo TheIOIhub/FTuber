@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.theioihub.ftuber.domain.model.AppSettings
 import com.theioihub.ftuber.domain.model.MediaFormat
@@ -34,7 +35,7 @@ interface HistorySourceStore {
 /** Single DataStore ("settings") backing every persisted preference. */
 @Singleton
 class SettingsDataStore internal constructor(
-    private val store: DataStore<Preferences>,
+    internal val store: DataStore<Preferences>,
 ) : HistorySourceStore {
     @Inject
     constructor(
@@ -75,6 +76,20 @@ class SettingsDataStore internal constructor(
             preferences[NEW_NOTIFICATIONS_KEY] = updated.newNotifications
             preferences[POPULAR_VIDEOS_KEY] = updated.popularVideos
             preferences[QUICK_SEARCH_BAR_KEY] = updated.quickSearchBar
+            preferences[APP_LANGUAGE_KEY] = updated.appLanguage
+            writeInt(preferences, SHORTS_MAX_HEIGHT_KEY, updated.shortsMaxHeight)
+            preferences[MOBILE_DATA_LIMIT_KEY] = updated.mobileDataLimit
+            preferences[SHOW_HIGHER_RESOLUTIONS_KEY] = updated.showHigherResolutions
+            preferences[TABLET_MODE_KEY] = updated.tabletMode
+            preferences[SEARCH_SUGGESTIONS_KEY] = updated.searchSuggestions
+        }
+    }
+
+    /** Removes the persisted search queries; unrelated preferences are untouched. */
+    suspend fun clearSearchHistory() {
+        store.edit { preferences ->
+            preferences.remove(SEARCH_HISTORY_QUERIES_KEY)
+            preferences.remove(SEARCH_HISTORY_ORDER_KEY)
         }
     }
 
@@ -86,7 +101,7 @@ class SettingsDataStore internal constructor(
         store.edit { preferences -> preferences[USE_REMOTE_HISTORY_KEY] = value }
     }
 
-    private companion object {
+    internal companion object {
         val THEME_MODE_KEY = stringPreferencesKey("theme_mode")
         val MAX_HEIGHT_KEY = intPreferencesKey("max_height")
         val BRIGHTNESS_GESTURE_SIDE_KEY = stringPreferencesKey("brightness_gesture_side")
@@ -107,6 +122,14 @@ class SettingsDataStore internal constructor(
         val POPULAR_VIDEOS_KEY = booleanPreferencesKey("popular_videos")
         val QUICK_SEARCH_BAR_KEY = booleanPreferencesKey("quick_search_bar")
         val USE_REMOTE_HISTORY_KEY = booleanPreferencesKey("use_remote_history")
+        val APP_LANGUAGE_KEY = stringPreferencesKey("app_language")
+        val SHORTS_MAX_HEIGHT_KEY = intPreferencesKey("shorts_max_height")
+        val MOBILE_DATA_LIMIT_KEY = stringPreferencesKey("mobile_data_limit")
+        val SHOW_HIGHER_RESOLUTIONS_KEY = booleanPreferencesKey("show_higher_resolutions")
+        val TABLET_MODE_KEY = stringPreferencesKey("tablet_mode")
+        val SEARCH_SUGGESTIONS_KEY = booleanPreferencesKey("search_suggestions")
+        val SEARCH_HISTORY_QUERIES_KEY = stringSetPreferencesKey("search_history_queries")
+        val SEARCH_HISTORY_ORDER_KEY = stringPreferencesKey("search_history_order")
 
         fun toSettings(preferences: Preferences): AppSettings {
             val defaults = AppSettings()
@@ -139,6 +162,14 @@ class SettingsDataStore internal constructor(
                 newNotifications = preferences[NEW_NOTIFICATIONS_KEY] ?: defaults.newNotifications,
                 popularVideos = preferences[POPULAR_VIDEOS_KEY] ?: defaults.popularVideos,
                 quickSearchBar = preferences[QUICK_SEARCH_BAR_KEY] ?: defaults.quickSearchBar,
+                appLanguage = preferences[APP_LANGUAGE_KEY] ?: defaults.appLanguage,
+                shortsMaxHeight = preferences[SHORTS_MAX_HEIGHT_KEY] ?: defaults.shortsMaxHeight,
+                mobileDataLimit = preferences[MOBILE_DATA_LIMIT_KEY] ?: defaults.mobileDataLimit,
+                showHigherResolutions =
+                    preferences[SHOW_HIGHER_RESOLUTIONS_KEY] ?: defaults.showHigherResolutions,
+                tabletMode = preferences[TABLET_MODE_KEY] ?: defaults.tabletMode,
+                searchSuggestions =
+                    preferences[SEARCH_SUGGESTIONS_KEY] ?: defaults.searchSuggestions,
             )
         }
 

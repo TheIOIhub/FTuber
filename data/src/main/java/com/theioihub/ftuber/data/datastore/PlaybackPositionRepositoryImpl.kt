@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.theioihub.ftuber.domain.repository.PlaybackPositionRepository
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
@@ -31,4 +32,11 @@ class PlaybackPositionRepositoryImpl(
     override suspend fun clearAll() {
         dataStore.edit { it.clear() }
     }
+
+    override suspend fun all(): Flow<Map<String, Long>> =
+        dataStore.data.map { preferences ->
+            preferences.asMap().mapNotNull { (key, value) ->
+                if (value is Long) key.name to value else null
+            }.toMap()
+        }
 }

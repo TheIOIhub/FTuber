@@ -188,6 +188,100 @@ class SettingsRepositoryImplTest {
             }
         }
 
+    @Test
+    fun settingsRoundTripKeepsNewDefaults() =
+        runBlocking {
+            val file = File.createTempFile("ftuber-settings", ".preferences_pb")
+            val (firstScope, firstJob) = newScope()
+            val (secondScope, secondJob) = newScope()
+            try {
+                val first = repositoryFor(file, firstScope)
+                first.update { it.copy(newNotifications = false) }
+
+                // Recreate the store so the values must come back from disk.
+                firstJob.cancelAndJoin()
+                val restored = repositoryFor(file, secondScope).settings.first()
+
+                assertEquals(AppSettings(newNotifications = false), restored)
+                assertEquals("SYSTEM", restored.appLanguage)
+                assertEquals(null, restored.shortsMaxHeight)
+                assertEquals("none", restored.mobileDataLimit)
+                assertFalse(restored.showHigherResolutions)
+                assertEquals("AUTO", restored.tabletMode)
+                assertTrue(restored.searchSuggestions)
+                assertEquals(MediaFormat.WEBM, restored.videoFormat)
+            } finally {
+                firstJob.cancelAndJoin()
+                secondJob.cancelAndJoin()
+                file.delete()
+            }
+        }
+
+    @Test
+    fun settingsRoundTripPersistsEveryNewField() =
+        runBlocking {
+            val file = File.createTempFile("ftuber-settings", ".preferences_pb")
+            val (firstScope, firstJob) = newScope()
+            val (secondScope, secondJob) = newScope()
+            try {
+                val first = repositoryFor(file, firstScope)
+                first.update {
+                    it.copy(
+                        appLanguage = "en",
+                        shortsMaxHeight = 1080,
+                        mobileDataLimit = "wifi",
+                        showHigherResolutions = true,
+                        tabletMode = "TABLET",
+                        searchSuggestions = false,
+                    )
+                }
+
+                firstJob.cancelAndJoin()
+                val restored = repositoryFor(file, secondScope).settings.first()
+
+                assertEquals("en", restored.appLanguage)
+                assertEquals(1080, restored.shortsMaxHeight)
+                assertEquals("wifi", restored.mobileDataLimit)
+                assertTrue(restored.showHigherResolutions)
+                assertEquals("TABLET", restored.tabletMode)
+                assertFalse(restored.searchSuggestions)
+            } finally {
+                firstJob.cancelAndJoin()
+                secondJob.cancelAndJoin()
+                file.delete()
+            }
+        }
+
+    @Test
+    fun clearSearchHistoryRemovesQueries() =
+        runBlocking {
+            val file = File.createTempFile("ftuber-settings", ".preferences_pb")
+            val (scope, job) = newScope()
+            try {
+                val store: DataStore<Preferences> =
+                    PreferenceDataStoreFactory.create(scope = scope, produceFile = { file })
+                val history = SearchHistoryStoreImpl(store)
+                val repository =
+                    SettingsRepositoryImpl(
+                        settingsDataStore = SettingsDataStore(store),
+                        videoDao = FakeVideoDao(),
+                        feedCacheDao = FakeFeedCacheDao(),
+                        positions = FakePlaybackPositions(),
+                    )
+
+                history.add("alpha")
+                history.add("beta")
+                assertEquals(listOf("beta", "alpha"), history.history.first())
+
+                repository.clearSearchHistory()
+
+                assertTrue(history.history.first().isEmpty())
+            } finally {
+                job.cancelAndJoin()
+                file.delete()
+            }
+        }
+
     private fun newScope(): Pair<CoroutineScope, Job> {
         val job = SupervisorJob()
         return CoroutineScope(job + Dispatchers.IO) to job
@@ -249,6 +343,8 @@ class SettingsRepositoryImplTest {
         override suspend fun clearAll() {
             clearCalls++
         }
+
+        override suspend fun all(): Flow<Map<String, Long>> = flowOf(emptyMap())
     }
 
     private class RecordingTokenStore : TokenStore {

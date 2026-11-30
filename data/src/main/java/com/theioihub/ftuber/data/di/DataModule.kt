@@ -5,6 +5,7 @@ import com.theioihub.ftuber.data.auth.AccountRepositoryImpl
 import com.theioihub.ftuber.data.auth.EncryptedTokenStore
 import com.theioihub.ftuber.data.auth.YouTubeOAuthApi
 import com.theioihub.ftuber.data.datastore.PlaybackPositionRepositoryImpl
+import com.theioihub.ftuber.data.datastore.SearchHistoryStoreImpl
 import com.theioihub.ftuber.data.datastore.SettingsDataStore
 import com.theioihub.ftuber.data.datastore.SettingsRepositoryImpl
 import com.theioihub.ftuber.data.db.dao.FeedCacheDao
@@ -13,6 +14,7 @@ import com.theioihub.ftuber.data.network.InnerTubeClient
 import com.theioihub.ftuber.data.repository.VideoRepositoryImpl
 import com.theioihub.ftuber.domain.repository.AccountRepository
 import com.theioihub.ftuber.domain.repository.PlaybackPositionRepository
+import com.theioihub.ftuber.domain.repository.SearchHistoryStore
 import com.theioihub.ftuber.domain.repository.SettingsRepository
 import com.theioihub.ftuber.domain.repository.VideoRepository
 import dagger.Module
@@ -48,6 +50,10 @@ object DataModule {
         feedCacheDao: FeedCacheDao,
         positions: PlaybackPositionRepository,
     ): SettingsRepository = SettingsRepositoryImpl(settings, videoDao, feedCacheDao, positions)
+
+    @Provides
+    @Singleton
+    fun provideSearchHistoryStore(settings: SettingsDataStore): SearchHistoryStore = SearchHistoryStoreImpl(settings.store)
 
     @Provides
     @Singleton

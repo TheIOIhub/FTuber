@@ -37,6 +37,10 @@ class SettingsRepositoryImpl(
         positions.clearAll()
     }
 
+    override suspend fun clearSearchHistory() {
+        settingsDataStore.clearSearchHistory()
+    }
+
     /**
      * The remote-history switch is deliberately NOT an `AppSettings` field:
      * `SettingsDataStore` remains its only source of truth. These members just

@@ -8,6 +8,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -60,6 +61,26 @@ class PlaybackPositionRepositoryImplTest {
                 repository.save("id", 1_000L)
                 repository.save("id", 9_000L)
                 assertEquals(9_000L, repository.get("id"))
+            } finally {
+                job.cancelAndJoin()
+                file.delete()
+            }
+        }
+
+    @Test
+    fun all_returnsEverySavedPosition() =
+        runBlocking {
+            val file = File.createTempFile("ftuber-positions", ".preferences_pb")
+            val (scope, job) = newScope()
+            try {
+                val repository = repositoryFor(file, scope)
+                repository.save("first", 1_000L)
+                repository.save("second", 2_000L)
+
+                assertEquals(
+                    mapOf("first" to 1_000L, "second" to 2_000L),
+                    repository.all().first(),
+                )
             } finally {
                 job.cancelAndJoin()
                 file.delete()
