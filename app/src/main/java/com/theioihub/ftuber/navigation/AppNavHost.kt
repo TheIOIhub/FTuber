@@ -147,6 +147,7 @@ fun AppNavHost(tabletMode: String = "AUTO") {
                     initialVideoId = entry.arguments?.getString("videoId"),
                     onBack = { navController.popBackStack() },
                     onChannelClick = { channelId -> navController.navigate("channel/$channelId") },
+                    onSignIn = { navController.navigate(ROUTE_LOGIN) },
                 )
             }
             composable(

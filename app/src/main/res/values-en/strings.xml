@@ -77,6 +77,14 @@
     <string name="shorts_action_failed">Could not complete the action. Please try again.</string>
     <string name="shorts_dismiss">Dismiss</string>
 
+    <!-- Task 10: comments overlay; English fallback for the Ukrainian defaults. -->
+    <string name="shorts_comments_empty">No comments yet</string>
+    <string name="shorts_comments_hint">Write a comment…</string>
+    <string name="shorts_comments_send">Post</string>
+    <string name="shorts_comments_reply">Reply</string>
+    <string name="shorts_comments_sign_in_required">Sign in with Google to comment.</string>
+    <string name="shorts_comments_failed">Could not post the comment. Please try again.</string>
+
     <string name="cancel">Cancel</string>
 
     <string name="login_title">Sign in</string>

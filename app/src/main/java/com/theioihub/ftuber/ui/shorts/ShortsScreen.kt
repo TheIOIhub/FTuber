@@ -90,9 +90,10 @@ import com.theioihub.ftuber.player.R as PlayerR
 internal fun ShortsScreen(
     initialVideoId: String? = null,
     onBack: () -> Unit,
-    /** Task 10 supplies the full-height comments sheet; this is its handoff. */
+    /** Optional hook fired when comments open; the full-height sheet is owned here. */
     onCommentsClick: () -> Unit = {},
     onChannelClick: (String) -> Unit = {},
+    onSignIn: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val viewModel: ShortsViewModel = hiltViewModel()
@@ -113,6 +114,10 @@ internal fun ShortsScreen(
     var selectedAudioIndex by remember { mutableIntStateOf(0) }
     var showAudioPicker by remember { mutableStateOf(false) }
     var showQualityPicker by remember { mutableStateOf(false) }
+    var showComments by remember { mutableStateOf(false) }
+    // Freeze the clip and its comment params when the sheet opens: the pager
+    // must stay where it was while the sheet covers it.
+    var commentsTarget by remember { mutableStateOf<Pair<String, String>?>(null) }
 
     fun pokeControls() {
         controlsVisible = true
@@ -410,6 +415,8 @@ internal fun ShortsScreen(
                             label = currentEngagement?.commentCountText?.takeIf { it.isNotBlank() },
                             onClick = {
                                 pokeControls()
+                                commentsTarget = current.id to currentEngagement?.commentParams.orEmpty()
+                                showComments = true
                                 onCommentsClick()
                             },
                         )
@@ -589,6 +596,18 @@ internal fun ShortsScreen(
                         showHigher = false,
                     )
                 }
+            }
+        }
+
+        // Drawn over the unchanged pager/player; no navigation route is pushed.
+        if (showComments) {
+            commentsTarget?.let { (videoId, params) ->
+                ShortsCommentsSheet(
+                    videoId = videoId,
+                    params = params,
+                    onDismiss = { showComments = false },
+                    onSignIn = onSignIn,
+                )
             }
         }
     }

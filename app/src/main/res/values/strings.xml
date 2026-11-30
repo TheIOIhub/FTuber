@@ -77,6 +77,14 @@
     <string name="shorts_action_failed">Не вдалося виконати дію. Спробуйте ще раз.</string>
     <string name="shorts_dismiss">Закрити</string>
 
+    <!-- Task 10: comments overlay; Ukrainian default, English fallback in values-en. -->
+    <string name="shorts_comments_empty">Коментарів немає</string>
+    <string name="shorts_comments_hint">Напишіть коментар…</string>
+    <string name="shorts_comments_send">Надіслати</string>
+    <string name="shorts_comments_reply">Відповісти</string>
+    <string name="shorts_comments_sign_in_required">Увійдіть в Google, щоб коментувати.</string>
+    <string name="shorts_comments_failed">Не вдалося надіслати коментар. Спробуйте ще раз.</string>
+
     <string name="cancel">Скасувати</string>
 
     <string name="login_title">Увійти в акаунт</string>
