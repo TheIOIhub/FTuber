@@ -1,0 +1,86 @@
+{
+  "contents": {
+    "twoColumnWatchNextResults": {
+      "engagementPanelSectionListRenderer": {
+        "panelIdentifier": "comments-panel",
+        "content": {
+          "sectionListRenderer": {
+            "contents": [
+              {
+                "commentRenderer": {
+                  "commentId": "c1",
+                  "authorText": { "runs": [{ "text": "Alice" }] },
+                  "authorThumbnail": {
+                    "thumbnails": [
+                      { "url": "https://i.ytimg.test/alice.jpg", "width": 48, "height": 48 }
+                    ]
+                  },
+                  "contentText": { "runs": [{ "text": "Great video!" }] },
+                  "publishedTimeText": { "simpleText": "2 days ago" },
+                  "likeCountText": { "simpleText": "5" },
+                  "replyCount": 3,
+                  "replyButton": {
+                    "buttonRenderer": {
+                      "serviceEndpoint": {
+                        "commandExecutorCommand": {
+                          "commands": [
+                            {
+                              "continuationCommand": {
+                                "token": "REPLY_C1",
+                                "request": "CONTINUATION_REQUEST"
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "commentViewModel": {
+                  "commentViewModel": {
+                    "commentId": "c2",
+                    "author": { "content": "Bob" },
+                    "avatar": {
+                      "image": {
+                        "sources": [
+                          { "url": "https://i.ytimg.test/bob.jpg", "width": 40, "height": 40 }
+                        ]
+                      }
+                    },
+                    "content": { "content": "Nice shorts" },
+                    "publishedTimeText": { "content": "1 day ago" },
+                    "likeCount": { "content": "2" },
+                    "replyCount": { "content": "1" }
+                  }
+                }
+              },
+              {
+                "commentRenderer": {
+                  "commentId": "c1",
+                  "authorText": { "simpleText": "Duplicate" },
+                  "contentText": { "simpleText": "Should be dropped" }
+                }
+              },
+              {
+                "unknownRenderer": {
+                  "commentId": "c3",
+                  "contentText": { "simpleText": "Unknown shape" }
+                }
+              },
+              {
+                "commentRenderer": "broken"
+              }
+            ]
+          }
+        }
+      },
+      "continuationItemRenderer": {
+        "continuationEndpoint": {
+          "continuationCommand": { "token": "NEXT_COMMENTS" }
+        }
+      }
+    }
+  }
+}

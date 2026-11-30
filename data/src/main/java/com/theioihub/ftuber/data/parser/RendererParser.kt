@@ -3,6 +3,8 @@ package com.theioihub.ftuber.data.parser
 import com.theioihub.ftuber.domain.model.AudioTrack
 import com.theioihub.ftuber.domain.model.ChannelDetails
 import com.theioihub.ftuber.domain.model.ChannelInfo
+import com.theioihub.ftuber.domain.model.Comment
+import com.theioihub.ftuber.domain.model.CommentsPage
 import com.theioihub.ftuber.domain.model.FeedPage
 import com.theioihub.ftuber.domain.model.MediaFormat
 import com.theioihub.ftuber.domain.model.PlaybackSource
@@ -482,6 +484,82 @@ object RendererParser {
             }
         }
         return status
+    }
+
+    /**
+     * Comment pages arrive as classic `commentRenderer` items, newer
+     * `commentViewModel` nodes (often wrapped in an engagement panel), or both.
+     * The tolerant walk ignores unknown shapes, dedupes by comment id, keeps
+     * absent fields blank and never throws.
+     */
+    fun parseComments(json: JSONObject): CommentsPage =
+        runCatching {
+            if (isCommentsDisabled(json)) return CommentsPage(emptyList(), null)
+            val nodes = mutableListOf<JSONObject>()
+            visit(json) { key, value ->
+                if (key in commentNodeKeys && value is JSONObject) nodes += value
+            }
+            CommentsPage(
+                items = nodes.mapNotNull(::commentFrom).distinctBy { it.id },
+                continuation = extractContinuation(json),
+            )
+        }.getOrElse { CommentsPage(emptyList(), null) }
+
+    private val commentNodeKeys = setOf("commentRenderer", "commentViewModel")
+
+    private fun isCommentsDisabled(json: JSONObject): Boolean {
+        var disabled = false
+        visit(json) { key, value ->
+            if (key == "commentsDisabled" && (value == true || value == "true")) disabled = true
+        }
+        return disabled
+    }
+
+    private fun commentFrom(node: JSONObject): Comment? {
+        // Newer payloads wrap the fields in a second `commentViewModel` object.
+        val root = node.optJSONObject("commentViewModel") ?: node
+        val id = root.optString("commentId").ifBlank { root.optString("id") }
+        if (id.isBlank()) return null
+        return Comment(
+            id = id,
+            author = textContent(root, "authorText", "author", "authorName"),
+            authorAvatarUrl = commentAvatar(root),
+            text = textContent(root, "contentText", "content", "text"),
+            publishedText = textContent(root, "publishedTimeText", "publishedTime"),
+            likeCountText = textContent(root, "likeCountText", "likeCount"),
+            replyCount = commentReplyCount(root),
+            replyContinuation = replyContinuationFrom(root),
+        )
+    }
+
+    private fun commentAvatar(root: JSONObject): String {
+        val legacy = thumbnailsFrom(root.optJSONObject("authorThumbnail")).firstOrNull().orEmpty()
+        if (legacy.isNotBlank()) return legacy
+        val avatar = root.optJSONObject("avatar") ?: return ""
+        val sources =
+            avatar.optJSONObject("image")?.optJSONArray("sources")
+                ?: avatar.optJSONArray("sources")
+                ?: return ""
+        return (0 until sources.length()).firstNotNullOfOrNull { index ->
+            sources.optJSONObject(index)?.optString("url")?.takeIf { it.isNotBlank() }
+        }.orEmpty()
+    }
+
+    private fun commentReplyCount(root: JSONObject): Int {
+        val direct = root.optInt("replyCount", 0)
+        if (direct > 0) return direct
+        return textContent(root, "replyCountText", "replyCount").toIntOrNull() ?: 0
+    }
+
+    /** A reply continuation is an ordinary `continuationCommand` inside a comment. */
+    private fun replyContinuationFrom(root: JSONObject): String? {
+        var token: String? = null
+        visit(root) { key, value ->
+            if (token == null && key == "continuationCommand" && value is JSONObject) {
+                token = value.optString("token").takeIf { it.isNotBlank() }
+            }
+        }
+        return token
     }
 
     private fun relatedFrom(node: JSONObject): Video? {
