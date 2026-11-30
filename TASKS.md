@@ -275,3 +275,20 @@ here; all such values use redaction placeholders and every evidence file stayed 
 `.superpowers/sdd/2026-11-29-step3-settings-player-polish/task-7-report.md`,
 `.superpowers/sdd/2026-11-29-step3-settings-player-polish/final-fix-report.md` and
 `.superpowers/sdd/2026-11-29-step3-settings-player-polish/final-fix-2-report.md` (gitignored).
+
+# Step 4 — Settings functionality (Tasks 1–11)
+
+Final implementation commit `93f2dbe`. Full verification
+`./gradlew.bat test ktlintCheck assembleDebug assembleRelease --no-daemon` → BUILD SUCCESSFUL,
+96 suites / 592 tests, zero failures/errors, ktlint clean; debug APK installed with
+`adb install -r`. Device QA covered all four settings sections and the requested regressions
+(search-history gating, suggestions, resume ON/OFF, history-off position clearing, theme,
+caption intent, rail layout, app language, quality ladder, gesture sides, Shorts pager).
+The owner stopped further device QA before the final restoration pass: Shorts cap `360p`,
+mobile limit `720p`, gesture sides `Права`/`Ліва`, higher resolutions ON and MP4 formats
+remain on the device, and `accelerometer_rotation` was set to 0 (original 1). Not isolatable:
+metered-network clamp, restricted-mode/`hl-gl` request signals, multi-touch pinch, hold-hint
+label, and clean high-cap stream upgrades. Concern: `age_restricted_content` is persisted but
+not consumed (age gate is unconditional) — follow-up work, no product code changed here.
+Details: `docs/superpowers/plans/2026-11-30-ftuber-settings-functionality-qa.md`; full redacted
+report: `.superpowers/sdd/2026-11-30-ftuber-settings-functionality/task-11-report.md` (gitignored).
