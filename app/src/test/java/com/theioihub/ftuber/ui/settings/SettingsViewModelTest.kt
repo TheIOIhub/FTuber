@@ -357,4 +357,20 @@ class SettingsViewModelTest {
             assertTrue("$locale must localize the caption toast", strings.contains("name=\"settings_caption_unavailable\""))
         }
     }
+
+    @Test
+    fun recordWatchHistoryToggleOffClearsStoredData() =
+        runTest(mainDispatcher.dispatcher) {
+            val repo = FakeSettingsRepository()
+            val viewModel = SettingsViewModel(repo)
+            advanceUntilIdle()
+
+            viewModel.onToggle("record_watch_history", false)
+            advanceUntilIdle()
+
+            assertFalse(repo.latest.recordWatchHistory)
+            assertEquals(1, repo.watchHistoryClears)
+            assertEquals(1, repo.playbackPositionClears)
+            viewModel.viewModelScope.cancel()
+        }
 }

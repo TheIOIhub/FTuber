@@ -7,6 +7,8 @@ import com.theioihub.ftuber.data.db.dao.VideoDao
 import com.theioihub.ftuber.domain.model.FeedPage
 import com.theioihub.ftuber.domain.model.HomeCategory
 import com.theioihub.ftuber.domain.model.Short
+import com.theioihub.ftuber.domain.repository.PlaybackPositionRepository
+import com.theioihub.ftuber.domain.repository.SettingsRepository
 import com.theioihub.ftuber.domain.repository.VideoRepository
 import com.theioihub.ftuber.domain.util.ShortsMerger
 import com.theioihub.ftuber.ui.common.Feedback
@@ -22,8 +24,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -35,9 +39,15 @@ class HomeViewModel
         private val repo: VideoRepository,
         private val videoDao: VideoDao,
         private val feedCacheDao: FeedCacheDao,
+        private val positionsRepo: PlaybackPositionRepository,
+        private val settingsRepository: SettingsRepository,
     ) : ViewModel() {
         private val _state = MutableStateFlow<UiState<FeedPage>>(UiState.Loading)
         val state: StateFlow<UiState<FeedPage>> = _state.asStateFlow()
+
+        /** Saved positions for list indicators; empty while «Позиції в списках» is OFF. */
+        private val _positions = MutableStateFlow<Map<String, Long>>(emptyMap())
+        val positions: StateFlow<Map<String, Long>> = _positions.asStateFlow()
 
         private val _feedback = MutableSharedFlow<Feedback>(extraBufferCapacity = 1)
         val feedback: Flow<Feedback> = _feedback.asSharedFlow()
@@ -56,6 +66,14 @@ class HomeViewModel
         private var refreshGeneration = 0
 
         init {
+            viewModelScope.launch {
+                // all() is a suspend repository read, so it must be opened in a coroutine.
+                combine(
+                    positionsRepo.all(),
+                    settingsRepository.settings.map { it.positionsInLists },
+                ) { saved, enabled -> if (enabled) saved else emptyMap() }
+                    .collect { _positions.value = it }
+            }
             viewModelScope.launch {
                 selectedCategory
                     .flatMapLatest { category -> videoDao.observeByKey(cacheKey(category)) }

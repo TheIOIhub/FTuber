@@ -70,6 +70,7 @@ internal fun HomeScreen(
     val uiState by viewModel.state.collectAsState()
     val selectedCategory by viewModel.category.collectAsState()
     val shorts by viewModel.shorts.collectAsState()
+    val positions by viewModel.positions.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     val loadFailedText = stringResource(R.string.error_load)
     val loadMoreFailedText = stringResource(R.string.error_load_more)
@@ -108,7 +109,11 @@ internal fun HomeScreen(
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         items(state.data.items, key = { it.id }) { video ->
-                            VideoCard(video = video, onClick = { onVideoClick(video.id) })
+                            VideoCard(
+                                video = video,
+                                onClick = { onVideoClick(video.id) },
+                                positionMs = positions[video.id],
+                            )
                         }
                         if (shorts.isNotEmpty()) {
                             item {

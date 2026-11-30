@@ -75,6 +75,78 @@ class WatchViewModelTest {
         }
 
     @Test
+    fun historyOffSkipsPositionSave() =
+        runTest(mainDispatcher.dispatcher) {
+            val positions = FakePositions()
+            val viewModel =
+                WatchViewModel(
+                    FakeVideoRepository(responses = mutableListOf({ _, _ -> Result.success(details()) })),
+                    positions,
+                    FakeSettingsRepository(AppSettings(recordWatchHistory = false)),
+                )
+            viewModel.load("vid-1")
+            advanceUntilIdle()
+
+            viewModel.savePosition(41_000L)
+            advanceUntilIdle()
+
+            assertTrue("history OFF must not write new positions", positions.saved.isEmpty())
+            viewModel.viewModelScope.cancel()
+        }
+
+    @Test
+    fun historyOffOnClearsStoredPositions() =
+        runTest(mainDispatcher.dispatcher) {
+            val settings = FakeSettingsRepository(AppSettings(recordWatchHistory = true))
+            val viewModel =
+                WatchViewModel(
+                    FakeVideoRepository(responses = mutableListOf({ _, _ -> Result.success(details()) })),
+                    FakePositions(),
+                    settings,
+                )
+            advanceUntilIdle()
+            assertEquals(0, settings.clearWatchHistoryCalls)
+            assertEquals(0, settings.clearPlaybackPositionsCalls)
+
+            settings.emit(AppSettings(recordWatchHistory = false))
+            advanceUntilIdle()
+
+            assertEquals(1, settings.clearWatchHistoryCalls)
+            assertEquals(1, settings.clearPlaybackPositionsCalls)
+            viewModel.viewModelScope.cancel()
+        }
+
+    @Test
+    fun resumeStillUsesOnlyResumePlaybackFlag() =
+        runTest(mainDispatcher.dispatcher) {
+            val historyOffResumeOnPositions = FakePositions(initial = mapOf("vid-1" to 42_000L))
+            val historyOffResumeOn =
+                WatchViewModel(
+                    FakeVideoRepository(responses = mutableListOf({ _, _ -> Result.success(details()) })),
+                    historyOffResumeOnPositions,
+                    FakeSettingsRepository(AppSettings(recordWatchHistory = false, resumePlayback = true)),
+                )
+            historyOffResumeOn.load("vid-1")
+            advanceUntilIdle()
+            assertEquals(42_000L, historyOffResumeOn.startPositionMs.value)
+            assertEquals("resume must ignore the history toggle", 1, historyOffResumeOnPositions.getCalls)
+            historyOffResumeOn.viewModelScope.cancel()
+
+            val historyOnResumeOffPositions = FakePositions(initial = mapOf("vid-1" to 42_000L))
+            val historyOnResumeOff =
+                WatchViewModel(
+                    FakeVideoRepository(responses = mutableListOf({ _, _ -> Result.success(details()) })),
+                    historyOnResumeOffPositions,
+                    FakeSettingsRepository(AppSettings(recordWatchHistory = true, resumePlayback = false)),
+                )
+            historyOnResumeOff.load("vid-1")
+            advanceUntilIdle()
+            assertEquals(0L, historyOnResumeOff.startPositionMs.value)
+            assertEquals("resume OFF must not read a stored position", 0, historyOnResumeOffPositions.getCalls)
+            historyOnResumeOff.viewModelScope.cancel()
+        }
+
+    @Test
     fun retry_refetchesAfterError() =
         runTest(mainDispatcher.dispatcher) {
             val details = details()
@@ -514,6 +586,12 @@ class WatchViewModelTest {
         var updateCalls = 0
             private set
 
+        var clearWatchHistoryCalls = 0
+            private set
+
+        var clearPlaybackPositionsCalls = 0
+            private set
+
         fun emit(value: AppSettings) {
             flow.value = value
         }
@@ -525,9 +603,13 @@ class WatchViewModelTest {
 
         override suspend fun clearCachedMetadata() = Unit
 
-        override suspend fun clearWatchHistory() = Unit
+        override suspend fun clearWatchHistory() {
+            clearWatchHistoryCalls++
+        }
 
-        override suspend fun clearPlaybackPositions() = Unit
+        override suspend fun clearPlaybackPositions() {
+            clearPlaybackPositionsCalls++
+        }
 
         override suspend fun clearSearchHistory() = Unit
     }

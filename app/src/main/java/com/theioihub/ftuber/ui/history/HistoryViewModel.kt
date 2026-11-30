@@ -8,6 +8,8 @@ import com.theioihub.ftuber.data.db.entity.VideoEntity
 import com.theioihub.ftuber.domain.model.AccountState
 import com.theioihub.ftuber.domain.model.FeedPage
 import com.theioihub.ftuber.domain.repository.AccountRepository
+import com.theioihub.ftuber.domain.repository.PlaybackPositionRepository
+import com.theioihub.ftuber.domain.repository.SettingsRepository
 import com.theioihub.ftuber.domain.repository.VideoRepository
 import com.theioihub.ftuber.ui.common.Feedback
 import com.theioihub.ftuber.ui.common.UiState
@@ -20,6 +22,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -39,9 +43,15 @@ class HistoryViewModel
         private val accounts: AccountRepository,
         private val videoDao: VideoDao,
         private val settings: HistorySourceStore,
+        private val positionsRepo: PlaybackPositionRepository,
+        private val settingsRepository: SettingsRepository,
     ) : ViewModel() {
         private val _state = MutableStateFlow<UiState<FeedPage>>(UiState.Loading)
         val state: StateFlow<UiState<FeedPage>> = _state.asStateFlow()
+
+        /** Same indicator source as Home; empty while «Позиції в списках» is OFF. */
+        private val _positions = MutableStateFlow<Map<String, Long>>(emptyMap())
+        val positions: StateFlow<Map<String, Long>> = _positions.asStateFlow()
 
         /** True when a failed YouTube load was replaced by the local feed. */
         private val _remoteFallback = MutableStateFlow(false)
@@ -70,6 +80,17 @@ class HistoryViewModel
 
         private var continuation: String? = null
         private var loadJob: Job? = null
+
+        init {
+            viewModelScope.launch {
+                // all() is a suspend repository read, so it must be opened in a coroutine.
+                combine(
+                    positionsRepo.all(),
+                    settingsRepository.settings.map { it.positionsInLists },
+                ) { saved, enabled -> if (enabled) saved else emptyMap() }
+                    .collect { _positions.value = it }
+            }
+        }
 
         fun load() = load(remoteOverride = null)
 

@@ -3,7 +3,10 @@ package com.theioihub.ftuber.ui.history
 import androidx.lifecycle.viewModelScope
 import com.theioihub.ftuber.domain.model.Account
 import com.theioihub.ftuber.domain.model.AccountState
+import com.theioihub.ftuber.domain.model.AppSettings
 import com.theioihub.ftuber.domain.model.FeedPage
+import com.theioihub.ftuber.domain.repository.PlaybackPositionRepository
+import com.theioihub.ftuber.domain.repository.SettingsRepository
 import com.theioihub.ftuber.ui.common.Feedback
 import com.theioihub.ftuber.ui.common.UiState
 import com.theioihub.ftuber.ui.testing.FakeAccounts
@@ -14,6 +17,8 @@ import com.theioihub.ftuber.ui.testing.Task5DispatcherRule
 import com.theioihub.ftuber.ui.testing.video
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -37,6 +42,8 @@ class HistoryViewModelTest {
             val viewModel =
                 HistoryViewModel(
                     repo = repo,
+                    positionsRepo = FakePositions(),
+                    settingsRepository = FakeSettingsRepository(),
                     accounts = FakeAccounts(AccountState.SignedIn(Account("Власник", null, null))),
                     videoDao = dao,
                     settings = FakeHistoryStore(initial = false),
@@ -68,6 +75,8 @@ class HistoryViewModelTest {
             val viewModel =
                 HistoryViewModel(
                     repo = repo,
+                    positionsRepo = FakePositions(),
+                    settingsRepository = FakeSettingsRepository(),
                     accounts = FakeAccounts(AccountState.SignedIn(Account("Власник", null, null))),
                     videoDao = dao,
                     settings = store,
@@ -104,6 +113,8 @@ class HistoryViewModelTest {
             val viewModel =
                 HistoryViewModel(
                     repo = repo,
+                    positionsRepo = FakePositions(),
+                    settingsRepository = FakeSettingsRepository(),
                     accounts = accounts,
                     videoDao = dao,
                     settings = FakeHistoryStore(initial = false),
@@ -140,6 +151,8 @@ class HistoryViewModelTest {
             val viewModel =
                 HistoryViewModel(
                     repo = repo,
+                    positionsRepo = FakePositions(),
+                    settingsRepository = FakeSettingsRepository(),
                     accounts = FakeAccounts(AccountState.SignedIn(Account("Власник", null, null))),
                     videoDao = FakeVideoDao(listOf(video("local-1"))),
                     settings = FakeHistoryStore(initial = false),
@@ -174,6 +187,8 @@ class HistoryViewModelTest {
             val viewModel =
                 HistoryViewModel(
                     repo = repo,
+                    positionsRepo = FakePositions(),
+                    settingsRepository = FakeSettingsRepository(),
                     accounts = FakeAccounts(AccountState.SignedIn(Account("Власник", null, null))),
                     videoDao = dao,
                     settings = FakeHistoryStore(initial = true),
@@ -208,6 +223,8 @@ class HistoryViewModelTest {
             val viewModel =
                 HistoryViewModel(
                     repo = repo,
+                    positionsRepo = FakePositions(),
+                    settingsRepository = FakeSettingsRepository(),
                     accounts = accounts,
                     videoDao = dao,
                     settings = FakeHistoryStore(initial = true),
@@ -222,4 +239,31 @@ class HistoryViewModelTest {
             assertEquals(0, dao.upsertCalls)
             viewModel.viewModelScope.cancel()
         }
+
+    private class FakePositions : PlaybackPositionRepository {
+        override suspend fun get(videoId: String): Long = 0L
+
+        override suspend fun save(
+            videoId: String,
+            positionMs: Long,
+        ) = Unit
+
+        override suspend fun clearAll() = Unit
+
+        override suspend fun all(): Flow<Map<String, Long>> = MutableStateFlow(emptyMap())
+    }
+
+    private class FakeSettingsRepository : SettingsRepository {
+        override val settings: Flow<AppSettings> = MutableStateFlow(AppSettings())
+
+        override suspend fun update(transform: (AppSettings) -> AppSettings) = Unit
+
+        override suspend fun clearCachedMetadata() = Unit
+
+        override suspend fun clearWatchHistory() = Unit
+
+        override suspend fun clearPlaybackPositions() = Unit
+
+        override suspend fun clearSearchHistory() = Unit
+    }
 }

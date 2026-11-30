@@ -51,6 +51,9 @@ class WatchViewModel
 
         private var capSeeded = false
 
+        /** Null until the first settings emission; only a real true→false transition clears. */
+        private var lastRecordWatchHistory: Boolean? = null
+
         /** The user's choice, lowered by the mobile-data limit on metered links. */
         private fun capFor(requested: Int?): Int? =
             effectiveQualityCap(requested, _playerSettings.value.mobileDataLimit, isNetworkMetered())
@@ -64,6 +67,16 @@ class WatchViewModel
         init {
             viewModelScope.launch {
                 settingsRepository.settings.collect { settings ->
+                    val previousRecordWatchHistory = lastRecordWatchHistory
+                    lastRecordWatchHistory = settings.recordWatchHistory
+                    // Turning the toggle off drops the data already collected. A cold
+                    // start with it off is not a transition: nothing new was recorded.
+                    if (previousRecordWatchHistory == true && !settings.recordWatchHistory) {
+                        viewModelScope.launch {
+                            settingsRepository.clearWatchHistory()
+                            settingsRepository.clearPlaybackPositions()
+                        }
+                    }
                     _playerSettings.value = settings
                     if (!capSeeded) {
                         capSeeded = true
@@ -242,9 +255,14 @@ class WatchViewModel
         fun savePosition(positionMs: Long) {
             val id = videoId ?: return
             // The player already throttles to 1 s; the final save on disposal must
-            // survive the ViewModel being cleared during back navigation.
+            // survive the ViewModel being cleared during back navigation. Both the
+            // gate and the write live in NonCancellable so a back-navigation cancel
+            // cannot skip a permitted save or leak one after the toggle goes OFF.
             viewModelScope.launch {
-                withContext(NonCancellable) { positions.save(id, positionMs) }
+                withContext(NonCancellable) {
+                    if (!settingsRepository.settings.first().recordWatchHistory) return@withContext
+                    positions.save(id, positionMs)
+                }
             }
         }
     }

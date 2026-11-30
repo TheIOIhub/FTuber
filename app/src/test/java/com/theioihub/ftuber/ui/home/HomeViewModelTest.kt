@@ -5,12 +5,15 @@ import com.theioihub.ftuber.data.db.dao.FeedCacheDao
 import com.theioihub.ftuber.data.db.dao.VideoDao
 import com.theioihub.ftuber.data.db.entity.FeedCacheEntity
 import com.theioihub.ftuber.data.db.entity.VideoEntity
+import com.theioihub.ftuber.domain.model.AppSettings
 import com.theioihub.ftuber.domain.model.FeedPage
 import com.theioihub.ftuber.domain.model.HomeCategory
 import com.theioihub.ftuber.domain.model.Short
 import com.theioihub.ftuber.domain.model.ShortsPage
 import com.theioihub.ftuber.domain.model.Video
 import com.theioihub.ftuber.domain.model.VideoDetails
+import com.theioihub.ftuber.domain.repository.PlaybackPositionRepository
+import com.theioihub.ftuber.domain.repository.SettingsRepository
 import com.theioihub.ftuber.domain.repository.VideoRepository
 import com.theioihub.ftuber.ui.common.UiState
 import kotlinx.coroutines.CompletableDeferred
@@ -47,7 +50,7 @@ class HomeViewModelTest {
         runTest(mainDispatcher.dispatcher) {
             val videos = listOf(video("one"), video("two"))
             val repo = FakeVideoRepository(responses = { _, _ -> Result.success(FeedPage(videos, "NEXT")) })
-            val viewModel = HomeViewModel(repo, FakeVideoDao(), FakeFeedCacheDao())
+            val viewModel = HomeViewModel(repo, FakeVideoDao(), FakeFeedCacheDao(), FakePositions(), FakeSettingsRepository())
 
             advanceUntilIdle()
 
@@ -69,7 +72,7 @@ class HomeViewModelTest {
                         Result.success(FeedPage(listOf(video(category.name.lowercase())), continuation))
                     },
                 )
-            val viewModel = HomeViewModel(repo, FakeVideoDao(), FakeFeedCacheDao())
+            val viewModel = HomeViewModel(repo, FakeVideoDao(), FakeFeedCacheDao(), FakePositions(), FakeSettingsRepository())
             advanceUntilIdle()
 
             viewModel.select(HomeCategory.MUSIC)
@@ -93,7 +96,7 @@ class HomeViewModelTest {
                         Result.success(FeedPage(listOf(video(category.name.lowercase())), continuation))
                     },
                 )
-            val viewModel = HomeViewModel(repo, FakeVideoDao(), FakeFeedCacheDao())
+            val viewModel = HomeViewModel(repo, FakeVideoDao(), FakeFeedCacheDao(), FakePositions(), FakeSettingsRepository())
             advanceUntilIdle()
             assertEquals(HomeCategory.FOR_YOU, viewModel.category.value)
 
@@ -117,14 +120,14 @@ class HomeViewModelTest {
                 )
             val videoDao = FakeVideoDao()
             val cacheDao = FakeFeedCacheDao()
-            val first = HomeViewModel(repo, videoDao, cacheDao)
+            val first = HomeViewModel(repo, videoDao, cacheDao, FakePositions(), FakeSettingsRepository())
             first.select(HomeCategory.NEWS)
             advanceUntilIdle()
             assertEquals(HomeCategory.NEWS, first.category.value)
             first.viewModelScope.cancel()
 
             // Simulates process death: a fresh ViewModel owns the category, no saved UI state.
-            val recreated = HomeViewModel(repo, videoDao, cacheDao)
+            val recreated = HomeViewModel(repo, videoDao, cacheDao, FakePositions(), FakeSettingsRepository())
             advanceUntilIdle()
 
             assertEquals(HomeCategory.FOR_YOU, recreated.category.value)
@@ -135,7 +138,7 @@ class HomeViewModelTest {
     fun refresh_setsIsRefreshingThenClears() =
         runTest(mainDispatcher.dispatcher) {
             val repo = FakeVideoRepository(responses = { _, _ -> Result.success(FeedPage(listOf(video("one")), null)) })
-            val viewModel = HomeViewModel(repo, FakeVideoDao(), FakeFeedCacheDao())
+            val viewModel = HomeViewModel(repo, FakeVideoDao(), FakeFeedCacheDao(), FakePositions(), FakeSettingsRepository())
             advanceUntilIdle()
 
             val gate = CompletableDeferred<Unit>()
@@ -164,7 +167,7 @@ class HomeViewModelTest {
     fun errorMapsToUiStateError() =
         runTest(mainDispatcher.dispatcher) {
             val repo = FakeVideoRepository(responses = { _, _ -> Result.failure(IOException("boom")) })
-            val viewModel = HomeViewModel(repo, FakeVideoDao(), FakeFeedCacheDao())
+            val viewModel = HomeViewModel(repo, FakeVideoDao(), FakeFeedCacheDao(), FakePositions(), FakeSettingsRepository())
 
             advanceUntilIdle()
 
@@ -186,7 +189,7 @@ class HomeViewModelTest {
             val gate = CompletableDeferred<Unit>()
             val repo =
                 FakeVideoRepository(responses = { _, _ -> Result.success(FeedPage(listOf(fresh), null)) }, gate = gate)
-            val viewModel = HomeViewModel(repo, videoDao, cacheDao)
+            val viewModel = HomeViewModel(repo, videoDao, cacheDao, FakePositions(), FakeSettingsRepository())
 
             advanceUntilIdle()
 
@@ -217,7 +220,7 @@ class HomeViewModelTest {
                         }
                     },
                 )
-            val viewModel = HomeViewModel(repo, FakeVideoDao(), FakeFeedCacheDao())
+            val viewModel = HomeViewModel(repo, FakeVideoDao(), FakeFeedCacheDao(), FakePositions(), FakeSettingsRepository())
             advanceUntilIdle()
 
             viewModel.loadMore()
@@ -247,7 +250,7 @@ class HomeViewModelTest {
                             ),
                         ),
                 )
-            val viewModel = HomeViewModel(repo, FakeVideoDao(), FakeFeedCacheDao())
+            val viewModel = HomeViewModel(repo, FakeVideoDao(), FakeFeedCacheDao(), FakePositions(), FakeSettingsRepository())
 
             advanceUntilIdle()
 
@@ -264,7 +267,7 @@ class HomeViewModelTest {
             // The endpoint is deterministic: every fetch returns this same order.
             val repo = FakeVideoRepository(responses = { _, _ -> Result.success(FeedPage(videos, null)) })
             val cacheDao = FakeFeedCacheDao()
-            val viewModel = HomeViewModel(repo, FakeVideoDao(), cacheDao)
+            val viewModel = HomeViewModel(repo, FakeVideoDao(), cacheDao, FakePositions(), FakeSettingsRepository())
             advanceUntilIdle()
             val before = (viewModel.state.value as UiState.Success).data.items
             assertEquals(videos, before)
@@ -296,7 +299,7 @@ class HomeViewModelTest {
                         }
                     },
                 )
-            val viewModel = HomeViewModel(repo, FakeVideoDao(), FakeFeedCacheDao())
+            val viewModel = HomeViewModel(repo, FakeVideoDao(), FakeFeedCacheDao(), FakePositions(), FakeSettingsRepository())
             advanceUntilIdle()
             viewModel.refresh() // generation is now non-zero: an append leak would show here
             advanceUntilIdle()
@@ -310,6 +313,52 @@ class HomeViewModelTest {
                 listOf(video("two"), video("three"), video("one"), video("four")),
                 (viewModel.state.value as UiState.Success).data.items,
             )
+            viewModel.viewModelScope.cancel()
+        }
+
+    @Test
+    fun positionsMapReflectsRepository() =
+        runTest(mainDispatcher.dispatcher) {
+            val positions = FakePositions(initial = mapOf("one" to 41_000L))
+            val viewModel =
+                HomeViewModel(
+                    repo = FakeVideoRepository(),
+                    videoDao = FakeVideoDao(),
+                    feedCacheDao = FakeFeedCacheDao(),
+                    positionsRepo = positions,
+                    settingsRepository = FakeSettingsRepository(),
+                )
+
+            advanceUntilIdle()
+            assertEquals(mapOf("one" to 41_000L), viewModel.positions.value)
+
+            positions.emit(mapOf("one" to 55_000L, "two" to 12_000L))
+            advanceUntilIdle()
+
+            assertEquals(mapOf("one" to 55_000L, "two" to 12_000L), viewModel.positions.value)
+            viewModel.viewModelScope.cancel()
+        }
+
+    @Test
+    fun positionsAreHiddenWhenSettingIsOff() =
+        runTest(mainDispatcher.dispatcher) {
+            val positions = FakePositions(initial = mapOf("one" to 41_000L))
+            val settings = FakeSettingsRepository(AppSettings(positionsInLists = false))
+            val viewModel =
+                HomeViewModel(
+                    repo = FakeVideoRepository(),
+                    videoDao = FakeVideoDao(),
+                    feedCacheDao = FakeFeedCacheDao(),
+                    positionsRepo = positions,
+                    settingsRepository = settings,
+                )
+            advanceUntilIdle()
+            assertEquals(emptyMap<String, Long>(), viewModel.positions.value)
+
+            settings.emit(AppSettings(positionsInLists = true))
+            advanceUntilIdle()
+
+            assertEquals(mapOf("one" to 41_000L), viewModel.positions.value)
             viewModel.viewModelScope.cancel()
         }
 
@@ -335,6 +384,55 @@ class HomeViewModelTest {
             isLive = false,
             thumbnailUrl = "https://example.test/$id/thumb.jpg",
         )
+
+    private class FakePositions(
+        initial: Map<String, Long> = emptyMap(),
+    ) : PlaybackPositionRepository {
+        private val flow = MutableStateFlow(initial)
+
+        override suspend fun get(videoId: String): Long = flow.value[videoId] ?: 0L
+
+        override suspend fun save(
+            videoId: String,
+            positionMs: Long,
+        ) {
+            flow.value = flow.value + (videoId to positionMs)
+        }
+
+        override suspend fun clearAll() {
+            flow.value = emptyMap()
+        }
+
+        override suspend fun all(): Flow<Map<String, Long>> = flow
+
+        fun emit(value: Map<String, Long>) {
+            flow.value = value
+        }
+    }
+
+    private class FakeSettingsRepository(
+        initial: AppSettings = AppSettings(),
+    ) : SettingsRepository {
+        private val flow = MutableStateFlow(initial)
+
+        override val settings: Flow<AppSettings> = flow
+
+        override suspend fun update(transform: (AppSettings) -> AppSettings) {
+            flow.value = transform(flow.value)
+        }
+
+        override suspend fun clearCachedMetadata() = Unit
+
+        override suspend fun clearWatchHistory() = Unit
+
+        override suspend fun clearPlaybackPositions() = Unit
+
+        override suspend fun clearSearchHistory() = Unit
+
+        fun emit(value: AppSettings) {
+            flow.value = value
+        }
+    }
 
     private class FakeVideoRepository(
         var responses: (HomeCategory, String?) -> Result<FeedPage> = { _, _ -> Result.success(FeedPage(emptyList(), null)) },

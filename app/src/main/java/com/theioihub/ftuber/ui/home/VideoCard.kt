@@ -34,12 +34,14 @@ import coil.compose.AsyncImage
 import com.theioihub.ftuber.R
 import com.theioihub.ftuber.domain.model.Video
 import com.theioihub.ftuber.domain.util.Formatters
+import com.theioihub.ftuber.ui.common.VideoProgress
 import com.theioihub.ftuber.ui.theme.FTuberSurfaceMuted
 
 @Composable
 internal fun VideoCard(
     video: Video,
     onClick: () -> Unit,
+    positionMs: Long? = null,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -63,6 +65,14 @@ internal fun VideoCard(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
             )
+            if (positionMs != null) {
+                VideoProgress(
+                    videoId = video.id,
+                    positionMs = positionMs,
+                    durationMillis = video.durationMillis,
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                )
+            }
             val badge =
                 if (video.isLive) {
                     stringResource(R.string.badge_live)

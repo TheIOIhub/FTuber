@@ -22,6 +22,7 @@
     <string name="watch_title">Watch video</string>
 
     <string name="badge_live">LIVE</string>
+    <string name="video_progress">Playback progress</string>
     <string name="shorts_shelf">Short videos</string>
     <string name="home_empty">The feed is empty</string>
     <string name="load_more">Load more</string>

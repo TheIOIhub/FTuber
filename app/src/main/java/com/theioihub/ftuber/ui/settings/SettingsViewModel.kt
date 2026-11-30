@@ -52,6 +52,12 @@ class SettingsViewModel
             if (!SettingsRows.isToggleable(key)) return
             viewModelScope.launch {
                 repo.update { settings -> SettingsRows.applyToggle(settings, key, value) }
+                // The settings screen is where the toggle is actually flipped, so the
+                // live WatchViewModel cannot be relied on to observe the transition.
+                if (key == "record_watch_history" && !value) {
+                    repo.clearWatchHistory()
+                    repo.clearPlaybackPositions()
+                }
             }
         }
 

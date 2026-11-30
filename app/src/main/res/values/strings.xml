@@ -22,6 +22,7 @@
     <string name="watch_title">Перегляд відео</string>
 
     <string name="badge_live">НАЖИВО</string>
+    <string name="video_progress">Прогрес перегляду</string>
     <string name="shorts_shelf">Короткі відео</string>
     <string name="home_empty">Стрічка порожня</string>
     <string name="load_more">Завантажити ще</string>

@@ -56,6 +56,7 @@ internal fun HistoryScreen(
     val useRemote by viewModel.useRemoteHistory.collectAsState()
     val needsSignIn by viewModel.needsSignIn.collectAsState()
     val remoteFallback by viewModel.remoteFallback.collectAsState()
+    val positions by viewModel.positions.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     val loadFailedText = stringResource(R.string.error_load)
     val loadMoreFailedText = stringResource(R.string.error_load_more)
@@ -140,7 +141,11 @@ internal fun HistoryScreen(
                             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                         ) {
                             items(current.data.items, key = { it.id }) { video ->
-                                VideoCard(video = video, onClick = { onVideoClick(video.id) })
+                                VideoCard(
+                                    video = video,
+                                    onClick = { onVideoClick(video.id) },
+                                    positionMs = positions[video.id],
+                                )
                             }
                             if (current.data.continuation != null && !current.isRefreshing) {
                                 item {
