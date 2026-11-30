@@ -2,8 +2,11 @@ package com.theioihub.ftuber.domain.repository
 
 import com.theioihub.ftuber.domain.model.AppSettings
 import com.theioihub.ftuber.domain.model.ChannelDetails
+import com.theioihub.ftuber.domain.model.CommentsPage
 import com.theioihub.ftuber.domain.model.FeedPage
 import com.theioihub.ftuber.domain.model.HomeCategory
+import com.theioihub.ftuber.domain.model.ReactionKind
+import com.theioihub.ftuber.domain.model.ShortEngagement
 import com.theioihub.ftuber.domain.model.ShortsPage
 import com.theioihub.ftuber.domain.model.Video
 import com.theioihub.ftuber.domain.model.VideoDetails
@@ -63,4 +66,42 @@ interface VideoRepository {
         channelId: String,
         continuation: String? = null,
     ): Result<ChannelDetails> = Result.failure(UnsupportedOperationException("Channel reads are not available"))
+
+    /**
+     * Authenticated engagement read. The default keeps existing read-only fakes
+     * source-compatible with an honest, blank baseline.
+     */
+    suspend fun engagement(
+        videoId: String,
+        accessToken: String,
+    ): Result<ShortEngagement> = Result.success(ShortEngagement())
+
+    /** Defaults keep read-only fakes source-compatible; the real repository performs the write. */
+    suspend fun react(
+        videoId: String,
+        kind: ReactionKind,
+        params: String,
+    ): Result<Unit> = Result.failure(UnsupportedOperationException("Reactions are not available"))
+
+    suspend fun subscribe(
+        channelId: String,
+        params: String,
+    ): Result<Unit> = Result.failure(UnsupportedOperationException("Subscriptions are not available"))
+
+    /** Continuation-capable comment read with the same defaulting contract as other reads. */
+    suspend fun comments(
+        videoId: String,
+        continuation: String?,
+        params: String,
+    ): Result<CommentsPage> = Result.success(CommentsPage())
+
+    suspend fun postComment(
+        text: String,
+        params: String,
+    ): Result<Unit> = Result.failure(UnsupportedOperationException("Comment writes are not available"))
+
+    suspend fun postReply(
+        text: String,
+        params: String,
+    ): Result<Unit> = Result.failure(UnsupportedOperationException("Comment writes are not available"))
 }

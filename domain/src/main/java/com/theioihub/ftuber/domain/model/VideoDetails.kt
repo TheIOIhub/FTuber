@@ -6,4 +6,5 @@ data class VideoDetails(
     val streams: List<PlaybackSource>,
     val related: List<Video>,
     val ageRestricted: Boolean = false,
+    val engagement: ShortEngagement? = null,
 )
