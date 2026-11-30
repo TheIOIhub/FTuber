@@ -293,7 +293,10 @@ class VideoRepositoryImplTest {
 
                     override suspend fun player(videoId: String): JSONObject = responses.removeAt(0).getOrThrow()
 
-                    override suspend fun next(videoId: String): JSONObject = JSONObject()
+                    override suspend fun next(
+                        videoId: String,
+                        continuation: String?,
+                    ): JSONObject = JSONObject()
                 }
             val repository = VideoRepositoryImpl(client, FakeAccountRepository())
 
@@ -534,7 +537,10 @@ class VideoRepositoryImplTest {
             return playerJson
         }
 
-        override suspend fun next(videoId: String): JSONObject {
+        override suspend fun next(
+            videoId: String,
+            continuation: String?,
+        ): JSONObject {
             nextIds += videoId
             if (nextIds.size <= nextFailures) throw IOException("HTTP 403")
             return nextJson

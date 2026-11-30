@@ -72,14 +72,60 @@ open class InnerTubeClient(
         return postPublic(ENDPOINT_PLAYER, body, config.playerClient, current.restricted)
     }
 
-    /** Watch-page read: the related list now arrives here, not in the player response. */
-    open suspend fun next(videoId: String): JSONObject {
+    /** Watch-page read: the related list and comment pages arrive here, not in the player response. */
+    open suspend fun next(
+        videoId: String,
+        continuation: String? = null,
+    ): JSONObject {
         val current = context(config.browseClient)
         val body =
             JSONObject()
                 .put("context", current.json)
                 .put("videoId", videoId)
+        if (!continuation.isNullOrBlank()) body.put("continuation", continuation)
         return postPublic(ENDPOINT_NEXT, body, config.browseClient, current.restricted)
+    }
+
+    /** Signed-in watch-page read; the token is attached to this request only. */
+    open suspend fun nextAuthenticated(
+        videoId: String,
+        accessToken: String,
+    ): JSONObject {
+        val body =
+            JSONObject()
+                .put("context", accountContext())
+                .put("videoId", videoId)
+        return post(ENDPOINT_NEXT, body, UserAgent.TV_CLIENT, accessToken)
+    }
+
+    /** Signed-in player read; keeps the same pinned account context as other reads. */
+    open suspend fun playerAuthenticated(
+        videoId: String,
+        accessToken: String,
+    ): JSONObject {
+        val body =
+            JSONObject()
+                .put("context", accountContext())
+                .put("videoId", videoId)
+        return post(ENDPOINT_PLAYER, body, UserAgent.TV_CLIENT, accessToken)
+    }
+
+    /** Social writes only: the key lives in the URL, the Bearer token in the header, neither in logs. */
+    open suspend fun action(
+        endpoint: String,
+        body: JSONObject,
+        accessToken: String,
+    ): JSONObject {
+        require(endpoint in ACTION_ENDPOINTS) { "Unsupported action endpoint: $endpoint" }
+        require(accessToken.isNotBlank()) { "An access token is required for actions" }
+        val builder =
+            requestBuilder(
+                endpoint,
+                body,
+                UserAgent.TV_CLIENT,
+                apiKey = BundledConfig.INNERTUBE_API_KEY,
+            ).header("Authorization", "Bearer $accessToken")
+        return execute(endpoint, builder, accessToken)
     }
 
     /** Reads the provider once per public call so hl/gl and restricted stay consistent. */
@@ -141,13 +187,16 @@ open class InnerTubeClient(
         body: JSONObject,
         clientName: String,
         restricted: Boolean = false,
+        apiKey: String? = null,
     ): Request.Builder {
-        val url =
-            if (restricted) {
-                "https://www.youtube.com/youtubei/v1/$endpoint?$RESTRICTED_QUERY"
-            } else {
-                "https://www.youtube.com/youtubei/v1/$endpoint"
+        val query =
+            when {
+                restricted -> RESTRICTED_QUERY
+                !apiKey.isNullOrBlank() -> "key=$apiKey"
+                else -> null
             }
+        val base = "https://www.youtube.com/youtubei/v1/$endpoint"
+        val url = if (query == null) base else "$base?$query"
         return Request.Builder()
             .url(url)
             .header("User-Agent", UserAgent.forClient(clientName))
@@ -207,6 +256,16 @@ open class InnerTubeClient(
         const val ENDPOINT_NEXT = "next"
         const val HTTP_UNAUTHORIZED = 401
         val READ_ENDPOINTS = setOf("browse", "search", "player", "next")
+        val ACTION_ENDPOINTS =
+            setOf(
+                "like/like",
+                "like/removelike",
+                "like/dislike",
+                "subscription/subscribe",
+                "subscription/unsubscribe",
+                "comment/create_comment",
+                "comment/create_comment_reply",
+            )
         const val ACCOUNT_HL = "uk"
         const val ACCOUNT_GL = "UA"
         const val RESTRICTED_PREF = "f2=8000000"
