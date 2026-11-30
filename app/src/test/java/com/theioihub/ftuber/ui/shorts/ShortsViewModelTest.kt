@@ -1,16 +1,21 @@
 package com.theioihub.ftuber.ui.shorts
 
 import androidx.lifecycle.viewModelScope
+import com.theioihub.ftuber.domain.model.Account
+import com.theioihub.ftuber.domain.model.AccountState
 import com.theioihub.ftuber.domain.model.AppSettings
 import com.theioihub.ftuber.domain.model.FeedPage
 import com.theioihub.ftuber.domain.model.HomeCategory
+import com.theioihub.ftuber.domain.model.ReactionKind
 import com.theioihub.ftuber.domain.model.Short
+import com.theioihub.ftuber.domain.model.ShortEngagement
 import com.theioihub.ftuber.domain.model.ShortsPage
 import com.theioihub.ftuber.domain.model.Video
 import com.theioihub.ftuber.domain.model.VideoDetails
 import com.theioihub.ftuber.domain.repository.SettingsRepository
 import com.theioihub.ftuber.domain.repository.VideoRepository
 import com.theioihub.ftuber.ui.common.UiState
+import com.theioihub.ftuber.ui.testing.FakeAccounts
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -47,7 +52,7 @@ class ShortsViewModelTest {
                 FakeVideoRepository(
                     shortsPages = mutableListOf(ShortsPage(listOf(short("a"), short("b")), "c1")),
                 )
-            val viewModel = ShortsViewModel(repo, FakeSettingsRepository())
+            val viewModel = ShortsViewModel(repo, FakeAccounts(), FakeSettingsRepository())
 
             viewModel.load()
             advanceUntilIdle()
@@ -68,7 +73,7 @@ class ShortsViewModelTest {
                             ShortsPage(listOf(short("b"), short("c"), short("d")), null),
                         ),
                 )
-            val viewModel = ShortsViewModel(repo, FakeSettingsRepository())
+            val viewModel = ShortsViewModel(repo, FakeAccounts(), FakeSettingsRepository())
 
             viewModel.load()
             advanceUntilIdle()
@@ -91,7 +96,7 @@ class ShortsViewModelTest {
                     shortsPages = mutableListOf(ShortsPage(listOf(short("a"), short("b")), "c1")),
                     refreshPage = ShortsPage(fresh, null),
                 )
-            val viewModel = ShortsViewModel(repo, FakeSettingsRepository())
+            val viewModel = ShortsViewModel(repo, FakeAccounts(), FakeSettingsRepository())
 
             viewModel.load()
             advanceUntilIdle()
@@ -112,7 +117,7 @@ class ShortsViewModelTest {
                     shortsPages = mutableListOf(ShortsPage(listOf(short("a")), "c1")),
                     shortsFailAt = 2,
                 )
-            val viewModel = ShortsViewModel(repo, FakeSettingsRepository())
+            val viewModel = ShortsViewModel(repo, FakeAccounts(), FakeSettingsRepository())
 
             viewModel.load()
             advanceUntilIdle()
@@ -145,7 +150,7 @@ class ShortsViewModelTest {
                         }
                     },
                 )
-            val viewModel = ShortsViewModel(repo, FakeSettingsRepository())
+            val viewModel = ShortsViewModel(repo, FakeAccounts(), FakeSettingsRepository())
 
             viewModel.load()
             advanceUntilIdle()
@@ -172,7 +177,7 @@ class ShortsViewModelTest {
                     shortsPages = mutableListOf(ShortsPage(listOf(short("a")), null)),
                     videoDetailsResult = { withContext(NonCancellable) { Result.success(gate.await()) } },
                 )
-            val viewModel = ShortsViewModel(repo, FakeSettingsRepository())
+            val viewModel = ShortsViewModel(repo, FakeAccounts(), FakeSettingsRepository())
 
             viewModel.load()
             advanceUntilIdle()
@@ -199,7 +204,7 @@ class ShortsViewModelTest {
                 FakeVideoRepository(
                     shortsPages = mutableListOf(ShortsPage(listOf(short("a")), null)),
                 )
-            val viewModel = ShortsViewModel(repo, FakeSettingsRepository())
+            val viewModel = ShortsViewModel(repo, FakeAccounts(), FakeSettingsRepository())
 
             viewModel.load()
             advanceUntilIdle()
@@ -232,7 +237,7 @@ class ShortsViewModelTest {
                     repeatedFirstPage = ShortsPage(listOf(short("old")), "old-c"),
                     refreshPage = ShortsPage(fresh, "fresh-c"),
                 )
-            val viewModel = ShortsViewModel(repo, FakeSettingsRepository())
+            val viewModel = ShortsViewModel(repo, FakeAccounts(), FakeSettingsRepository())
 
             viewModel.load()
             advanceUntilIdle()
@@ -261,7 +266,7 @@ class ShortsViewModelTest {
                 FakeVideoRepository(
                     shortsPages = mutableListOf(ShortsPage(listOf(short("a"), short("b")), null)),
                 )
-            val viewModel = ShortsViewModel(repo, settings)
+            val viewModel = ShortsViewModel(repo, FakeAccounts(), settings)
             viewModel.load()
             advanceUntilIdle()
 
@@ -286,7 +291,7 @@ class ShortsViewModelTest {
                 FakeVideoRepository(
                     shortsPages = mutableListOf(ShortsPage(listOf(short("a")), null)),
                 )
-            val viewModel = ShortsViewModel(repo, settings, isNetworkMetered = { true })
+            val viewModel = ShortsViewModel(repo, FakeAccounts(), settings, isNetworkMetered = { true })
             viewModel.load()
             advanceUntilIdle()
 
@@ -306,7 +311,7 @@ class ShortsViewModelTest {
                     shortsPages = mutableListOf(ShortsPage(listOf(short("a")), null)),
                     videoDetailsResult = { Result.success(details(it).copy(ageRestricted = true)) },
                 )
-            val viewModel = ShortsViewModel(repo, FakeSettingsRepository())
+            val viewModel = ShortsViewModel(repo, FakeAccounts(), FakeSettingsRepository())
             viewModel.load()
             advanceUntilIdle()
 
@@ -326,7 +331,7 @@ class ShortsViewModelTest {
                 FakeVideoRepository(
                     shortsPages = mutableListOf(ShortsPage(items, "c1")),
                 )
-            val viewModel = ShortsViewModel(repo, FakeSettingsRepository())
+            val viewModel = ShortsViewModel(repo, FakeAccounts(), FakeSettingsRepository())
 
             viewModel.load()
             advanceUntilIdle()
@@ -351,7 +356,7 @@ class ShortsViewModelTest {
                 FakeVideoRepository(
                     shortsPages = mutableListOf(ShortsPage(items, "c1")),
                 )
-            val viewModel = ShortsViewModel(repo, FakeSettingsRepository())
+            val viewModel = ShortsViewModel(repo, FakeAccounts(), FakeSettingsRepository())
 
             viewModel.load()
             advanceUntilIdle()
@@ -374,7 +379,7 @@ class ShortsViewModelTest {
                 FakeVideoRepository(
                     shortsPages = mutableListOf(ShortsPage(items, null)),
                 )
-            val viewModel = ShortsViewModel(repo, FakeSettingsRepository())
+            val viewModel = ShortsViewModel(repo, FakeAccounts(), FakeSettingsRepository())
 
             viewModel.load()
             advanceUntilIdle()
@@ -406,7 +411,7 @@ class ShortsViewModelTest {
                             ShortsPage(listOf(short("s85"), short("s86")), null),
                         ),
                 )
-            val viewModel = ShortsViewModel(repo, FakeSettingsRepository())
+            val viewModel = ShortsViewModel(repo, FakeAccounts(), FakeSettingsRepository())
 
             viewModel.load()
             advanceUntilIdle()
@@ -435,7 +440,7 @@ class ShortsViewModelTest {
                             ShortsPage(listOf(short("s10")), null),
                         ),
                 )
-            val viewModel = ShortsViewModel(repo, FakeSettingsRepository())
+            val viewModel = ShortsViewModel(repo, FakeAccounts(), FakeSettingsRepository())
 
             viewModel.load()
             advanceUntilIdle()
@@ -455,7 +460,7 @@ class ShortsViewModelTest {
                             ShortsPage(listOf(short("s10")), null),
                         ),
                 )
-            val earlyViewModel = ShortsViewModel(earlyRepo, FakeSettingsRepository())
+            val earlyViewModel = ShortsViewModel(earlyRepo, FakeAccounts(), FakeSettingsRepository())
             earlyViewModel.load()
             advanceUntilIdle()
             earlyViewModel.onPageChanged(items.size - ShortsViewModel.PREFETCH_MARGIN - 1)
@@ -464,6 +469,139 @@ class ShortsViewModelTest {
             viewModel.viewModelScope.cancel()
             earlyViewModel.viewModelScope.cancel()
         }
+
+    @Test
+    fun signedIn_resolvesAuthenticatedEngagementForCurrentClipOnly() =
+        runTest(mainDispatcher.dispatcher) {
+            val accounts = FakeAccounts(AccountState.SignedIn(Account("Власник", null, null)))
+            val repo =
+                FakeVideoRepository(
+                    shortsPages = mutableListOf(ShortsPage(listOf(short("a"), short("b"), short("c")), null)),
+                    videoDetailsResult = { Result.success(details(it).copy(engagement = engagement(it))) },
+                    engagementResult = { Result.success(engagement(it).copy(liked = true)) },
+                )
+            val viewModel = ShortsViewModel(repo, accounts, FakeSettingsRepository())
+
+            viewModel.load()
+            advanceUntilIdle()
+            viewModel.onPageChanged(1)
+            advanceUntilIdle()
+
+            // Only the settled clip is read with the account; its neighbours stay public.
+            assertEquals(listOf("b"), repo.engagementCalls)
+            assertEquals(listOf("test-token"), repo.engagementTokens)
+            assertTrue(viewModel.engagement.value["b"]?.liked == true)
+            viewModel.viewModelScope.cancel()
+        }
+
+    @Test
+    fun signedOut_reactionDoesNotCallRepositoryAction() =
+        runTest(mainDispatcher.dispatcher) {
+            val repo =
+                FakeVideoRepository(
+                    shortsPages = mutableListOf(ShortsPage(listOf(short("a")), null)),
+                    videoDetailsResult = { Result.success(details(it).copy(engagement = engagement(it))) },
+                )
+            val viewModel = ShortsViewModel(repo, FakeAccounts(AccountState.SignedOut), FakeSettingsRepository())
+
+            viewModel.load()
+            advanceUntilIdle()
+            viewModel.resolve("a")
+            advanceUntilIdle()
+            val before = viewModel.engagement.value
+
+            viewModel.react(ReactionKind.LIKE)
+            advanceUntilIdle()
+
+            assertEquals(emptyList<ReactionCall>(), repo.reactCalls)
+            assertEquals(before, viewModel.engagement.value)
+            assertEquals(ShortsActionError.SignInRequired, viewModel.actionError.value)
+            viewModel.viewModelScope.cancel()
+        }
+
+    @Test
+    fun failedReactionKeepsPreviousEngagement() =
+        runTest(mainDispatcher.dispatcher) {
+            val accounts = FakeAccounts(AccountState.SignedIn(Account("Власник", null, null)))
+            val repo =
+                FakeVideoRepository(
+                    shortsPages = mutableListOf(ShortsPage(listOf(short("a")), null)),
+                    videoDetailsResult = { Result.success(details(it).copy(engagement = engagement(it))) },
+                    reactResult = { Result.failure(IOException("boom")) },
+                )
+            val viewModel = ShortsViewModel(repo, accounts, FakeSettingsRepository())
+
+            viewModel.load()
+            advanceUntilIdle()
+            viewModel.resolve("a")
+            advanceUntilIdle()
+            val before = viewModel.engagement.value
+
+            viewModel.react(ReactionKind.LIKE)
+            advanceUntilIdle()
+
+            assertEquals(before, viewModel.engagement.value)
+            assertEquals(1, repo.reactCalls.size)
+            assertTrue(viewModel.actionError.value is ShortsActionError.Failed)
+            viewModel.viewModelScope.cancel()
+        }
+
+    @Test
+    fun successfulReactionFlipsLikedAndSwapsParams() =
+        runTest(mainDispatcher.dispatcher) {
+            val accounts = FakeAccounts(AccountState.SignedIn(Account("Власник", null, null)))
+            val repo =
+                FakeVideoRepository(
+                    shortsPages = mutableListOf(ShortsPage(listOf(short("a")), null)),
+                    videoDetailsResult = { Result.success(details(it).copy(engagement = engagement(it))) },
+                )
+            val viewModel = ShortsViewModel(repo, accounts, FakeSettingsRepository())
+
+            viewModel.load()
+            advanceUntilIdle()
+            viewModel.resolve("a")
+            advanceUntilIdle()
+
+            viewModel.react(ReactionKind.LIKE)
+            advanceUntilIdle()
+
+            assertTrue(viewModel.engagement.value["a"]?.liked == true)
+            assertEquals(
+                listOf(ReactionCall("a", ReactionKind.LIKE, "like-a")),
+                repo.reactCalls,
+            )
+
+            // The inverse action now consumes the inverse params from the same map entry.
+            viewModel.react(ReactionKind.REMOVE_LIKE)
+            advanceUntilIdle()
+
+            assertEquals(false, viewModel.engagement.value["a"]?.liked)
+            assertEquals(
+                listOf(
+                    ReactionCall("a", ReactionKind.LIKE, "like-a"),
+                    ReactionCall("a", ReactionKind.REMOVE_LIKE, "unlike-a"),
+                ),
+                repo.reactCalls,
+            )
+            viewModel.viewModelScope.cancel()
+        }
+
+    private fun engagement(videoId: String) =
+        ShortEngagement(
+            likeCountText = "10",
+            commentCountText = "2",
+            likeParams = "like-$videoId",
+            removeLikeParams = "unlike-$videoId",
+            dislikeParams = "dislike-$videoId",
+            commentParams = "comment-$videoId",
+            channelId = "ch-$videoId",
+        )
+
+    private data class ReactionCall(
+        val videoId: String,
+        val kind: ReactionKind,
+        val params: String,
+    )
 
     private fun short(id: String) =
         Short(
@@ -526,6 +664,8 @@ class ShortsViewModelTest {
         },
         private val repeatedFirstPage: ShortsPage? = null,
         private val refreshPage: ShortsPage? = null,
+        private val engagementResult: (String) -> Result<ShortEngagement> = { Result.success(ShortEngagement()) },
+        private val reactResult: () -> Result<Unit> = { Result.success(Unit) },
     ) : VideoRepository {
         val shortsCalls = mutableListOf<String?>()
         val refreshCalls = mutableListOf<Unit>()
@@ -533,6 +673,10 @@ class ShortsViewModelTest {
             get() = detailsCalls.size
         val detailCaps = mutableListOf<Int?>()
         val settingsCalls = mutableListOf<AppSettings>()
+        val engagementCalls = mutableListOf<String>()
+        val engagementTokens = mutableListOf<String>()
+        val reactCalls = mutableListOf<ReactionCall>()
+        val subscribeCalls = mutableListOf<Pair<String, String>>()
         private val detailsCalls = mutableListOf<String>()
 
         override suspend fun home(
@@ -576,6 +720,32 @@ class ShortsViewModelTest {
         override suspend fun subscriptions(continuation: String?): Result<FeedPage> = Result.success(FeedPage(emptyList(), null))
 
         override suspend fun notifications(): Result<List<Video>> = Result.success(emptyList())
+
+        override suspend fun engagement(
+            videoId: String,
+            accessToken: String,
+        ): Result<ShortEngagement> {
+            engagementCalls += videoId
+            engagementTokens += accessToken
+            return engagementResult(videoId)
+        }
+
+        override suspend fun react(
+            videoId: String,
+            kind: ReactionKind,
+            params: String,
+        ): Result<Unit> {
+            reactCalls += ReactionCall(videoId, kind, params)
+            return reactResult()
+        }
+
+        override suspend fun subscribe(
+            channelId: String,
+            params: String,
+        ): Result<Unit> {
+            subscribeCalls += channelId to params
+            return Result.success(Unit)
+        }
 
         companion object {
             private fun fakeDetails(videoId: String) =

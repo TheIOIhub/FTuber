@@ -3,9 +3,13 @@ package com.theioihub.ftuber.ui.shorts
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.theioihub.ftuber.di.NetworkMetered
+import com.theioihub.ftuber.domain.model.AccountState
+import com.theioihub.ftuber.domain.model.ReactionKind
 import com.theioihub.ftuber.domain.model.Short
+import com.theioihub.ftuber.domain.model.ShortEngagement
 import com.theioihub.ftuber.domain.model.ShortsPage
 import com.theioihub.ftuber.domain.model.VideoDetails
+import com.theioihub.ftuber.domain.repository.AccountRepository
 import com.theioihub.ftuber.domain.repository.SettingsRepository
 import com.theioihub.ftuber.domain.repository.VideoRepository
 import com.theioihub.ftuber.domain.util.ShortsMerger
@@ -23,12 +27,22 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+/** Why the last engagement action could not be applied; dismissed by [ShortsViewModel.onActionErrorShown]. */
+sealed interface ShortsActionError {
+    data object SignInRequired : ShortsActionError
+
+    data class Failed(
+        val cause: Throwable,
+    ) : ShortsActionError
+}
+
 /** Owns the deduped Shorts feed and resolves each clip's stream only when asked. */
 @HiltViewModel
 class ShortsViewModel
     @Inject
     constructor(
         private val repo: VideoRepository,
+        private val accounts: AccountRepository,
         private val settingsRepository: SettingsRepository,
         @NetworkMetered private val isNetworkMetered: () -> Boolean = { false },
     ) : ViewModel() {
@@ -53,6 +67,18 @@ class ShortsViewModel
         /** Transient continuation failure; the loaded clips stay in [state]. */
         private val _loadMoreError = MutableStateFlow<Throwable?>(null)
         val loadMoreError: StateFlow<Throwable?> = _loadMoreError.asStateFlow()
+
+        /** Public baseline per clip, upgraded by an authenticated read for the settled clip. */
+        private val _engagement = MutableStateFlow<Map<String, ShortEngagement>>(emptyMap())
+        val engagement: StateFlow<Map<String, ShortEngagement>> = _engagement.asStateFlow()
+
+        /** Clips already read with the account, plus their in-flight reads. */
+        private val authenticatedEngagementIds = mutableSetOf<String>()
+        private val pendingEngagementIds = mutableSetOf<String>()
+
+        /** One-off action failure; the engagement map is left untouched. */
+        private val _actionError = MutableStateFlow<ShortsActionError?>(null)
+        val actionError: StateFlow<ShortsActionError?> = _actionError.asStateFlow()
 
         private var continuation: String? = null
         private var loadJob: Job? = null
@@ -97,6 +123,7 @@ class ShortsViewModel
             trimFeed()
             prefetchIfNeeded()
             resolveCurrentClip()
+            resolveAuthenticatedEngagement()
         }
 
         fun loadMore() {
@@ -125,6 +152,9 @@ class ShortsViewModel
             resolvingJobs.values.forEach { it.cancel() }
             resolvingJobs.clear()
             _streams.value = emptyMap()
+            _engagement.value = emptyMap()
+            authenticatedEngagementIds.clear()
+            pendingEngagementIds.clear()
             _loadMoreError.value = null
             val previous = _state.value as? UiState.Success
             loadJob?.cancel()
@@ -161,6 +191,7 @@ class ShortsViewModel
                             )
                         repo.videoDetails(videoId, cap, settings).fold(
                             onSuccess = { details ->
+                                publishBaseline(videoId, details.engagement, generation)
                                 // Resolved but unplayable: the screen shows its retry
                                 // affordance instead of handing the clip to Media3.
                                 publishStream(videoId, details.takeIf { !it.ageRestricted }, generation)
@@ -193,6 +224,61 @@ class ShortsViewModel
             resolve(videoId)
         }
 
+        /** Apply a reaction to the settled clip using the params from its engagement entry. */
+        fun react(kind: ReactionKind) {
+            viewModelScope.launch {
+                if (accounts.state.first() !is AccountState.SignedIn) {
+                    _actionError.value = ShortsActionError.SignInRequired
+                    return@launch
+                }
+                val videoId = currentVideoId() ?: return@launch
+                val current = _engagement.value[videoId] ?: return@launch
+                val params =
+                    when (kind) {
+                        ReactionKind.LIKE -> current.likeParams
+                        ReactionKind.REMOVE_LIKE -> current.removeLikeParams
+                        ReactionKind.DISLIKE -> current.dislikeParams
+                    }
+                repo.react(videoId, kind, params).fold(
+                    onSuccess = {
+                        _actionError.value = null
+                        updateEngagement(videoId) { engagement ->
+                            when (kind) {
+                                ReactionKind.LIKE -> engagement.copy(liked = true, disliked = false)
+                                ReactionKind.REMOVE_LIKE -> engagement.copy(liked = false)
+                                ReactionKind.DISLIKE -> engagement.copy(disliked = true, liked = false)
+                            }
+                        }
+                    },
+                    onFailure = { error -> _actionError.value = ShortsActionError.Failed(error) },
+                )
+            }
+        }
+
+        /** Subscribe/unsubscribe uses the channel id carried by the public baseline. */
+        fun toggleSubscribe() {
+            viewModelScope.launch {
+                if (accounts.state.first() !is AccountState.SignedIn) {
+                    _actionError.value = ShortsActionError.SignInRequired
+                    return@launch
+                }
+                val videoId = currentVideoId() ?: return@launch
+                val channelId = _engagement.value[videoId]?.channelId?.takeIf { it.isNotBlank() } ?: return@launch
+                // ShortEngagement has no subscription params field; only the channel id is available here.
+                repo.subscribe(channelId, "").fold(
+                    onSuccess = {
+                        _actionError.value = null
+                        updateEngagement(videoId) { it.copy(subscribed = !it.subscribed) }
+                    },
+                    onFailure = { error -> _actionError.value = ShortsActionError.Failed(error) },
+                )
+            }
+        }
+
+        fun onActionErrorShown() {
+            _actionError.value = null
+        }
+
         private fun publishStream(
             videoId: String,
             details: VideoDetails?,
@@ -200,6 +286,55 @@ class ShortsViewModel
         ) {
             if (generation != resolutionGeneration) return
             _streams.value = _streams.value + (videoId to details)
+        }
+
+        /** Public counts and params come from the normal details read; flags start false. */
+        private fun publishBaseline(
+            videoId: String,
+            baseline: ShortEngagement?,
+            generation: Int,
+        ) {
+            if (generation != resolutionGeneration || baseline == null) return
+            if (videoId in authenticatedEngagementIds || _engagement.value.containsKey(videoId)) return
+            _engagement.value = _engagement.value + (videoId to baseline)
+        }
+
+        /**
+         * Signed-in accuracy is read only for the settled clip. No request at all
+         * while signed out, and a failed read leaves the public baseline in place.
+         */
+        private fun resolveAuthenticatedEngagement() {
+            val videoId = currentVideoId() ?: return
+            if (videoId in authenticatedEngagementIds || !pendingEngagementIds.add(videoId)) return
+            val generation = resolutionGeneration
+            viewModelScope.launch {
+                try {
+                    if (accounts.state.first() !is AccountState.SignedIn) return@launch
+                    val token =
+                        accounts.accessToken().getOrNull()?.takeIf { it.isNotBlank() } ?: return@launch
+                    repo.engagement(videoId, token).fold(
+                        onSuccess = { signedIn ->
+                            if (generation == resolutionGeneration) {
+                                authenticatedEngagementIds += videoId
+                                _engagement.value = _engagement.value + (videoId to signedIn)
+                            }
+                        },
+                        onFailure = { /* Keep the public baseline; a later settle may retry. */ },
+                    )
+                } finally {
+                    pendingEngagementIds.remove(videoId)
+                }
+            }
+        }
+
+        private fun currentVideoId(): String? = (_state.value as? UiState.Success)?.data?.getOrNull(currentIndex)?.id
+
+        private fun updateEngagement(
+            videoId: String,
+            transform: (ShortEngagement) -> ShortEngagement,
+        ) {
+            val current = _engagement.value[videoId] ?: return
+            _engagement.value = _engagement.value + (videoId to transform(current))
         }
 
         /** Drop the oldest head once the feed grows past the cap and the pager is deep enough. */
@@ -213,6 +348,9 @@ class ShortsViewModel
             val removedIds = items.take(removed).map { it.id }.toSet()
             removedIds.forEach { resolvingJobs.remove(it)?.cancel() }
             _streams.value = _streams.value.filterKeys { it !in removedIds }
+            _engagement.value = _engagement.value.filterKeys { it !in removedIds }
+            authenticatedEngagementIds.removeAll(removedIds)
+            pendingEngagementIds.removeAll(removedIds)
             _state.value = UiState.Success(items.drop(removed))
             _indexOffset.value += removed
             currentIndex -= removed
