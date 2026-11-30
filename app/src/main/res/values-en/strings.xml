@@ -196,6 +196,30 @@
     <string name="settings_download_replacement_symbol">Replacement character</string>
     <string name="settings_download_replacement_symbol_detail">Replaces invalid characters</string>
 
+    <!-- Task 5: functional settings rows; English fallback. -->
+    <string name="settings_video_format_detail">Default streaming video format</string>
+    <string name="settings_audio_format_detail">Default streaming audio format</string>
+    <string name="settings_tablet_mode_detail">Choose the tablet layout behavior</string>
+    <string name="settings_app_language_detail">Language used for the app interface</string>
+    <string name="settings_original_audio_detail">Prefer the original audio track</string>
+    <string name="settings_content_language_detail">Language used for search results</string>
+    <string name="settings_content_country_detail">Region used for search results</string>
+    <string name="settings_clear_search_history">Clear search history</string>
+    <string name="settings_clear_search_history_detail">Delete locally saved search queries</string>
+
+    <string name="settings_mobile_data_limit_none">No limit</string>
+    <string name="settings_language_ukrainian">Ukrainian</string>
+    <string name="settings_language_english">English</string>
+    <string name="settings_tablet_mode_phone">Phone</string>
+    <string name="settings_tablet_mode_tablet">Tablet</string>
+    <string name="settings_country_ua">Ukraine</string>
+    <string name="settings_country_us">United States</string>
+    <string name="settings_country_gb">United Kingdom</string>
+    <string name="settings_country_de">Germany</string>
+    <string name="settings_country_pl">Poland</string>
+    <string name="settings_format_webm">WebM</string>
+    <string name="settings_format_mp4">MP4</string>
+
     <string name="data_safety_storage">Settings, local history and playback positions are stored only on this device.</string>
     <string name="data_safety_token">The access token is kept encrypted in the device’s secure store. Settings never show an account name, email address, codes or tokens.</string>
     <string name="data_safety_remote">Data is read directly from YouTube and is not sent to third parties.</string>

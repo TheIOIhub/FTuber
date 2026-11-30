@@ -53,6 +53,8 @@ internal fun darkThemeFor(
         ThemeMode.SYSTEM -> systemInDarkTheme
         ThemeMode.DARK -> true
         ThemeMode.LIGHT -> false
+        // Unblocking only: Task 10 owns the full BLACK/AMOLED color behavior.
+        ThemeMode.BLACK -> true
     }
 
 @Composable

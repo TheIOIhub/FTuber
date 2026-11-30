@@ -2,6 +2,7 @@ package com.theioihub.ftuber.ui.settings
 
 import com.theioihub.ftuber.R
 import com.theioihub.ftuber.domain.model.AppSettings
+import com.theioihub.ftuber.domain.model.MediaFormat
 import com.theioihub.ftuber.domain.model.ThemeMode
 
 /** One rendered preference. Unavailable rows are a distinct type, never a live-looking toggle. */
@@ -31,6 +32,13 @@ sealed interface SettingRow {
         val enabled: Boolean = true,
     ) : SettingRow
 
+    /** Hands a system settings screen off through the ViewModel; never writes a preference. */
+    data class IntentAction(
+        override val key: String,
+        override val title: String,
+        val intentAction: String,
+    ) : SettingRow
+
     data class Unavailable(
         override val key: String,
         override val title: String,
@@ -44,12 +52,13 @@ val SettingRow.isEnabled: Boolean
             is SettingRow.Toggle -> enabled
             is SettingRow.Choice -> enabled
             is SettingRow.Action -> enabled
+            is SettingRow.IntentAction -> true
             is SettingRow.Unavailable -> false
         }
 
 /**
  * Pure catalog of the six sections. A row is real only when it persists a value
- * that the app consumes or triggers a scoped local clear action; every other
+ * the app consumes or triggers a scoped local clear action; every other
  * recon row is emitted as [SettingRow.Unavailable].
  */
 object SettingsRows {
@@ -59,6 +68,9 @@ object SettingsRows {
     const val CONTENT = "content"
     const val NOTIFICATIONS = "notifications"
     const val DOWNLOAD = "download"
+
+    /** System caption settings handoff: Task 6+ owns the in-app caption surface. */
+    const val CAPTION_INTENT = "android.settings.CAPTION_SETTINGS"
 
     val SECTION_KEYS =
         listOf(VIDEO_AUDIO, APPEARANCE, HISTORY_CACHE, CONTENT, NOTIFICATIONS, DOWNLOAD)
@@ -91,6 +103,7 @@ object SettingsRows {
             "clear_watch_history" to Copy("Очистити історію переглядів", R.string.settings_clear_watch_history),
             "clear_playback_positions" to
                 Copy("Видалити позиції відтворення", R.string.settings_clear_playback_positions),
+            "clear_search_history" to Copy("Очистити історію пошуку", R.string.settings_clear_search_history),
             "app_language" to Copy("Мова додатка", R.string.settings_app_language),
             "original_audio" to Copy("Перевага оригінальній аудіодоріжці", R.string.settings_original_audio),
             "content_language" to Copy("Мова контента", R.string.settings_content_language),
@@ -124,15 +137,24 @@ object SettingsRows {
                 Copy("Ліва або права сторона; «Вимкнено» вимикає жест", R.string.settings_brightness_gesture_side_detail),
             "volume_gesture_side" to
                 Copy("Ліва або права сторона; «Вимкнено» вимикає жест", R.string.settings_volume_gesture_side_detail),
+            "video_format" to Copy("Формат потоку відео", R.string.settings_video_format_detail),
+            "audio_format" to Copy("Формат потоку аудіо", R.string.settings_audio_format_detail),
             "hold_hint" to Copy("Підказка під час натискання фону або кнопки", R.string.settings_hold_hint_detail),
             "subtitles" to Copy("Потрібен перезапуск застосунку", R.string.settings_subtitles_detail),
+            "tablet_mode" to Copy("Вибір компонування для планшета", R.string.settings_tablet_mode_detail),
             "record_watch_history" to Copy("Відстежувати переглянуті відео", R.string.settings_record_watch_history_detail),
             "resume_playback" to Copy("Відновити останню позицію", R.string.settings_resume_playback_detail),
             "positions_in_lists" to Copy("Показувати індикатори позицій", R.string.settings_positions_in_lists_detail),
             "search_history" to Copy("Зберігати пошукові запити локально", R.string.settings_search_history_detail),
             "clear_cached_metadata" to Copy("Видалити завантажені дані сторінок", R.string.settings_clear_cached_metadata_detail),
             "clear_watch_history" to Copy("Видалити локальну історію і позиції", R.string.settings_clear_watch_history_detail),
-            "clear_playback_positions" to Copy("Видалити всі позиції відтворення", R.string.settings_clear_playback_positions_detail),
+            "clear_playback_positions" to
+                Copy("Видалити всі позиції відтворення", R.string.settings_clear_playback_positions_detail),
+            "clear_search_history" to Copy("Видалити локальні пошукові запити", R.string.settings_clear_search_history_detail),
+            "app_language" to Copy("Мова інтерфейсу застосунку", R.string.settings_app_language_detail),
+            "original_audio" to Copy("Вибирати оригінальну доріжку", R.string.settings_original_audio_detail),
+            "content_language" to Copy("Мова результатів пошуку", R.string.settings_content_language_detail),
+            "content_country" to Copy("Регіон результатів пошуку", R.string.settings_content_country_detail),
             "age_restricted_content" to Copy("Контент, можливо, не для дітей", R.string.settings_age_restricted_content_detail),
             "safe_mode" to Copy("Приховує потенційно дорослий контент", R.string.settings_safe_mode_detail),
             "search_suggestions" to Copy("Показувати пропозиції під час пошуку", R.string.settings_search_suggestions_detail),
@@ -158,6 +180,18 @@ object SettingsRows {
             "LEFT" to Copy("Ліва", R.string.settings_gesture_side_left),
             "RIGHT" to Copy("Права", R.string.settings_gesture_side_right),
             "OFF" to Copy("Вимкнено", R.string.settings_gesture_side_off),
+            "none" to Copy("Без обмежень", R.string.settings_mobile_data_limit_none),
+            "uk" to Copy("Українська", R.string.settings_language_ukrainian),
+            "en" to Copy("Англійська", R.string.settings_language_english),
+            "PHONE" to Copy("Телефон", R.string.settings_tablet_mode_phone),
+            "TABLET" to Copy("Планшет", R.string.settings_tablet_mode_tablet),
+            "UA" to Copy("Україна", R.string.settings_country_ua),
+            "US" to Copy("США", R.string.settings_country_us),
+            "GB" to Copy("Велика Британія", R.string.settings_country_gb),
+            "DE" to Copy("Німеччина", R.string.settings_country_de),
+            "PL" to Copy("Польща", R.string.settings_country_pl),
+            "WEBM" to Copy("WebM", R.string.settings_format_webm),
+            "MP4" to Copy("MP4", R.string.settings_format_mp4),
         )
 
     fun label(key: String): String = TITLES[key]?.text ?: key
@@ -172,19 +206,51 @@ object SettingsRows {
 
     fun optionTitleRes(value: String): Int? = OPTIONS[value]?.res
 
-    /**
-     * Only persisted values the app actually consumes may be toggled from Settings.
-     * All other recon switches stay in DataStore but are rendered as [SettingRow.Unavailable].
-     */
-    fun isToggleable(key: String): Boolean = key == "resume_playback"
+    /** Only these keys are written by [SettingsRows.applyToggle]; all other switches stay recon-only. */
+    fun isToggleable(key: String): Boolean =
+        key in
+            setOf(
+                "hold_hint",
+                "record_watch_history",
+                "resume_playback",
+                "positions_in_lists",
+                "search_history",
+                "original_audio",
+                "age_restricted_content",
+                "safe_mode",
+                "show_higher_resolution",
+                "search_suggestions",
+            )
 
+    /** Pinned option values for every live choice; recon row keys alias the persisted field keys. */
     fun optionValues(key: String): List<String> =
         when (key) {
             "theme" -> listOf("SYSTEM", "DARK", "LIGHT")
             "default_resolution" -> listOf("auto", "240", "360", "480", "720", "1080")
             "brightness_gesture_side", "volume_gesture_side" -> listOf("LEFT", "RIGHT", "OFF")
+            "mobile_data_limit", "limit_resolution" -> listOf("none", "240", "360", "480", "720", "1080")
+            "app_language" -> listOf("SYSTEM", "uk", "en")
+            "content_language" -> listOf("uk", "en")
+            "content_country" -> listOf("UA", "US", "GB", "DE", "PL")
+            "tablet_mode" -> listOf("AUTO", "PHONE", "TABLET")
+            "shorts_max_height", "stream_resolution" -> listOf("auto", "360", "480", "720", "1080")
+            "video_format", "audio_format" -> listOf("WEBM", "MP4")
             else -> emptyList()
         }
+
+    /** Higher (2K/4K) entries appear only when the user opted into them. */
+    fun options(
+        key: String,
+        showHigher: Boolean = false,
+    ): List<String> =
+        if (key == "default_resolution" && showHigher) {
+            optionValues(key) + listOf("1440", "2160")
+        } else {
+            optionValues(key)
+        }
+
+    /** System intent handed off by an [SettingRow.IntentAction]; null for every other key. */
+    fun intentFor(key: String): String? = if (key == "subtitles") CAPTION_INTENT else null
 
     fun rows(
         section: String,
@@ -194,41 +260,42 @@ object SettingsRows {
             VIDEO_AUDIO ->
                 listOf(
                     choice("default_resolution", settings),
+                    choice("stream_resolution", settings),
+                    choice("limit_resolution", settings),
                     choice("brightness_gesture_side", settings),
                     choice("volume_gesture_side", settings),
-                    unavailable("stream_resolution"),
-                    unavailable("limit_resolution"),
-                    unavailable("show_higher_resolution"),
-                    unavailable("video_format"),
-                    unavailable("audio_format"),
+                    toggle("show_higher_resolution", settings),
+                    choice("video_format", settings),
+                    choice("audio_format", settings),
                     unavailable("preview_thumbnails"),
                 )
             APPEARANCE ->
                 listOf(
                     choice("theme", settings),
-                    unavailable("hold_hint"),
-                    unavailable("subtitles"),
-                    unavailable("tablet_mode"),
+                    toggle("hold_hint", settings),
+                    intentAction("subtitles"),
+                    choice("tablet_mode", settings),
                 )
             HISTORY_CACHE ->
                 listOf(
-                    unavailable("record_watch_history"),
+                    toggle("record_watch_history", settings),
                     toggle("resume_playback", settings),
-                    unavailable("positions_in_lists"),
-                    unavailable("search_history"),
+                    toggle("positions_in_lists", settings),
+                    toggle("search_history", settings),
                     action("clear_cached_metadata"),
                     action("clear_watch_history"),
                     action("clear_playback_positions"),
+                    action("clear_search_history"),
                 )
             CONTENT ->
                 listOf(
-                    unavailable("app_language"),
-                    unavailable("original_audio"),
-                    unavailable("content_language"),
-                    unavailable("content_country"),
-                    unavailable("age_restricted_content"),
-                    unavailable("safe_mode"),
-                    unavailable("search_suggestions"),
+                    choice("app_language", settings),
+                    toggle("original_audio", settings),
+                    choice("content_language", settings),
+                    choice("content_country", settings),
+                    toggle("age_restricted_content", settings),
+                    toggle("safe_mode", settings),
+                    toggle("search_suggestions", settings),
                 )
             NOTIFICATIONS ->
                 listOf(
@@ -261,12 +328,18 @@ object SettingsRows {
     ): AppSettings =
         when (key) {
             "hold_hint" -> settings.copy(holdHint = value)
+            "record_watch_history" -> settings.copy(recordWatchHistory = value)
             "resume_playback" -> settings.copy(resumePlayback = value)
             "positions_in_lists" -> settings.copy(positionsInLists = value)
+            "search_history" -> settings.copy(searchHistory = value)
             "original_audio" -> settings.copy(preferredOriginalAudio = value)
+            "age_restricted_content" -> settings.copy(ageRestrictedContent = value)
+            "safe_mode" -> settings.copy(safeMode = value)
             "new_notifications" -> settings.copy(newNotifications = value)
             "popular_videos" -> settings.copy(popularVideos = value)
             "quick_search_bar" -> settings.copy(quickSearchBar = value)
+            "show_higher_resolution" -> settings.copy(showHigherResolutions = value)
+            "search_suggestions" -> settings.copy(searchSuggestions = value)
             else -> settings
         }
 
@@ -280,13 +353,31 @@ object SettingsRows {
                 settings.copy(
                     themeMode = runCatching { ThemeMode.valueOf(value) }.getOrDefault(settings.themeMode),
                 )
-            "default_resolution" -> settings.copy(maxHeight = value.toIntOrNull())
+            "default_resolution" -> settings.copy(maxHeight = resolutionOrNull(value))
             "brightness_gesture_side" ->
-                if (value in listOf("LEFT", "RIGHT", "OFF")) settings.copy(brightnessGestureSide = value) else settings
+                if (value in optionValues(key)) settings.copy(brightnessGestureSide = value) else settings
             "volume_gesture_side" ->
-                if (value in listOf("LEFT", "RIGHT", "OFF")) settings.copy(volumeGestureSide = value) else settings
+                if (value in optionValues(key)) settings.copy(volumeGestureSide = value) else settings
+            "video_format" -> mediaFormat(value)?.let { settings.copy(videoFormat = it) } ?: settings
+            "audio_format" -> mediaFormat(value)?.let { settings.copy(audioFormat = it) } ?: settings
+            "app_language" ->
+                if (value in optionValues(key)) settings.copy(appLanguage = value) else settings
+            "content_language" ->
+                if (value in optionValues(key)) settings.copy(contentLanguage = value) else settings
+            "content_country" ->
+                if (value in optionValues(key)) settings.copy(contentCountry = value) else settings
+            "tablet_mode" ->
+                if (value in optionValues(key)) settings.copy(tabletMode = value) else settings
+            "mobile_data_limit", "limit_resolution" ->
+                if (value in optionValues(key)) settings.copy(mobileDataLimit = value) else settings
+            "shorts_max_height", "stream_resolution" -> settings.copy(shortsMaxHeight = resolutionOrNull(value))
             else -> settings
         }
+
+    private fun resolutionOrNull(value: String): Int? = if (value == "auto") null else value.toIntOrNull()
+
+    private fun mediaFormat(value: String): MediaFormat? =
+        runCatching { MediaFormat.valueOf(value) }.getOrNull()?.takeIf { it.name in optionValues("video_format") }
 
     private fun choice(
         key: String,
@@ -298,9 +389,18 @@ object SettingsRows {
                 "default_resolution" -> settings.maxHeight?.toString() ?: "auto"
                 "brightness_gesture_side" -> settings.brightnessGestureSide
                 "volume_gesture_side" -> settings.volumeGestureSide
+                "video_format" -> settings.videoFormat.name
+                "audio_format" -> settings.audioFormat.name
+                "stream_resolution" -> settings.shortsMaxHeight?.toString() ?: "auto"
+                "limit_resolution" -> settings.mobileDataLimit
+                "app_language" -> settings.appLanguage
+                "content_language" -> settings.contentLanguage
+                "content_country" -> settings.contentCountry
+                "tablet_mode" -> settings.tabletMode
                 else -> ""
             }
-        return SettingRow.Choice(key, label(key), value, optionValues(key))
+        val values = if (key == "default_resolution") options(key, settings.showHigherResolutions) else optionValues(key)
+        return SettingRow.Choice(key, label(key), value, values)
     }
 
     private fun toggle(
@@ -310,16 +410,22 @@ object SettingsRows {
         val checked =
             when (key) {
                 "hold_hint" -> settings.holdHint
+                "record_watch_history" -> settings.recordWatchHistory
                 "resume_playback" -> settings.resumePlayback
                 "positions_in_lists" -> settings.positionsInLists
+                "search_history" -> settings.searchHistory
                 "original_audio" -> settings.preferredOriginalAudio
-                "new_notifications" -> settings.newNotifications
-                "popular_videos" -> settings.popularVideos
-                "quick_search_bar" -> settings.quickSearchBar
+                "age_restricted_content" -> settings.ageRestrictedContent
+                "safe_mode" -> settings.safeMode
+                "show_higher_resolution" -> settings.showHigherResolutions
+                "search_suggestions" -> settings.searchSuggestions
                 else -> false
             }
         return SettingRow.Toggle(key, label(key), checked)
     }
+
+    private fun intentAction(key: String): SettingRow.IntentAction =
+        SettingRow.IntentAction(key, label(key), requireNotNull(intentFor(key)))
 
     private fun action(key: String): SettingRow.Action = SettingRow.Action(key, label(key), confirmation = true)
 

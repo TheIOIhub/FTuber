@@ -196,6 +196,30 @@
     <string name="settings_download_replacement_symbol">Символ заміни</string>
     <string name="settings_download_replacement_symbol_detail">Заміна недійсних символів</string>
 
+    <!-- Task 5: functional settings rows; Ukrainian defaults. -->
+    <string name="settings_video_format_detail">Формат потоку відео</string>
+    <string name="settings_audio_format_detail">Формат потоку аудіо</string>
+    <string name="settings_tablet_mode_detail">Вибір компонування для планшета</string>
+    <string name="settings_app_language_detail">Мова інтерфейсу застосунку</string>
+    <string name="settings_original_audio_detail">Вибирати оригінальну доріжку</string>
+    <string name="settings_content_language_detail">Мова результатів пошуку</string>
+    <string name="settings_content_country_detail">Регіон результатів пошуку</string>
+    <string name="settings_clear_search_history">Очистити історію пошуку</string>
+    <string name="settings_clear_search_history_detail">Видалити локальні пошукові запити</string>
+
+    <string name="settings_mobile_data_limit_none">Без обмежень</string>
+    <string name="settings_language_ukrainian">Українська</string>
+    <string name="settings_language_english">Англійська</string>
+    <string name="settings_tablet_mode_phone">Телефон</string>
+    <string name="settings_tablet_mode_tablet">Планшет</string>
+    <string name="settings_country_ua">Україна</string>
+    <string name="settings_country_us">США</string>
+    <string name="settings_country_gb">Велика Британія</string>
+    <string name="settings_country_de">Німеччина</string>
+    <string name="settings_country_pl">Польща</string>
+    <string name="settings_format_webm">WebM</string>
+    <string name="settings_format_mp4">MP4</string>
+
     <string name="data_safety_storage">Налаштування, локальна історія та позиції відтворення зберігаються лише на цьому пристрої.</string>
     <string name="data_safety_token">Токен доступу зберігається у зашифрованому сховищі пристрою. Налаштування не показують ім\'я акаунта, адресу пошти, коди чи токени.</string>
     <string name="data_safety_remote">Дані читаються безпосередньо з YouTube. Застосунок не надсилає їх третім сторонам.</string>

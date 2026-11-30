@@ -39,6 +39,8 @@ class SettingsViewModelTest {
             private set
         var playbackPositionClears = 0
             private set
+        var searchHistoryClears = 0
+            private set
 
         override suspend fun update(transform: (AppSettings) -> AppSettings) {
             updateCalls++
@@ -55,6 +57,10 @@ class SettingsViewModelTest {
 
         override suspend fun clearPlaybackPositions() {
             playbackPositionClears++
+        }
+
+        override suspend fun clearSearchHistory() {
+            searchHistoryClears++
         }
     }
 
@@ -130,9 +136,6 @@ class SettingsViewModelTest {
             val viewModel = SettingsViewModel(repo)
             val demoted =
                 listOf(
-                    SettingsRows.APPEARANCE to "hold_hint",
-                    SettingsRows.HISTORY_CACHE to "positions_in_lists",
-                    SettingsRows.CONTENT to "original_audio",
                     SettingsRows.NOTIFICATIONS to "new_notifications",
                     SettingsRows.NOTIFICATIONS to "popular_videos",
                     SettingsRows.NOTIFICATIONS to "quick_search_bar",
@@ -223,6 +226,99 @@ class SettingsViewModelTest {
                 (viewModel.state.value as UiState.Success).data.first { it.key == "resume_playback" } as SettingRow.Toggle
             assertFalse(restored.checked)
             assertEquals(1, repo.updateCalls)
+            viewModel.viewModelScope.cancel()
+        }
+
+    @Test
+    fun onTogglePersistsHoldHintAndSearchSuggestions() =
+        runTest(mainDispatcher.dispatcher) {
+            val repo = FakeSettingsRepository()
+            val viewModel = SettingsViewModel(repo)
+            viewModel.section(SettingsRows.APPEARANCE)
+            advanceUntilIdle()
+
+            viewModel.onToggle("hold_hint", false)
+            advanceUntilIdle()
+            assertFalse(repo.latest.holdHint)
+
+            viewModel.section(SettingsRows.CONTENT)
+            advanceUntilIdle()
+            viewModel.onToggle("search_suggestions", false)
+            advanceUntilIdle()
+
+            assertFalse(repo.latest.searchSuggestions)
+            assertEquals(2, repo.updateCalls)
+            val rows = (viewModel.state.value as UiState.Success).data
+            assertFalse((rows.single { it.key == "search_suggestions" } as SettingRow.Toggle).checked)
+            viewModel.viewModelScope.cancel()
+        }
+
+    @Test
+    fun onChoicePersistsAppLanguageAndMobileLimit() =
+        runTest(mainDispatcher.dispatcher) {
+            val repo = FakeSettingsRepository()
+            val viewModel = SettingsViewModel(repo)
+            viewModel.section(SettingsRows.CONTENT)
+            advanceUntilIdle()
+
+            viewModel.onChoice("app_language", "en")
+            advanceUntilIdle()
+            assertEquals("en", repo.latest.appLanguage)
+
+            viewModel.section(SettingsRows.VIDEO_AUDIO)
+            advanceUntilIdle()
+            viewModel.onChoice("mobile_data_limit", "480")
+            advanceUntilIdle()
+
+            assertEquals("480", repo.latest.mobileDataLimit)
+            assertEquals(2, repo.updateCalls)
+            val rows = (viewModel.state.value as UiState.Success).data
+            assertEquals("480", (rows.single { it.key == "limit_resolution" } as SettingRow.Choice).value)
+            viewModel.viewModelScope.cancel()
+        }
+
+    @Test
+    fun onActionClearSearchHistoryReachesRepository() =
+        runTest(mainDispatcher.dispatcher) {
+            val repo = FakeSettingsRepository()
+            val viewModel = SettingsViewModel(repo)
+            viewModel.section(SettingsRows.HISTORY_CACHE)
+            advanceUntilIdle()
+
+            val action =
+                (viewModel.state.value as UiState.Success).data.single { it.key == "clear_search_history" }
+                    as SettingRow.Action
+            assertTrue("clearing search history must be confirmed", action.confirmation)
+            viewModel.onAction("clear_search_history")
+            advanceUntilIdle()
+
+            assertEquals(1, repo.searchHistoryClears)
+            assertEquals("clear actions must not write preferences", 0, repo.updateCalls)
+            assertEquals(AppSettings(), repo.latest)
+            viewModel.viewModelScope.cancel()
+        }
+
+    @Test
+    fun captionIntentDoesNotMutateSettings() =
+        runTest(mainDispatcher.dispatcher) {
+            val repo = FakeSettingsRepository()
+            val viewModel = SettingsViewModel(repo)
+            viewModel.section(SettingsRows.APPEARANCE)
+            advanceUntilIdle()
+            assertEquals(null, viewModel.pendingIntent.value)
+
+            viewModel.onIntent("subtitles")
+            advanceUntilIdle()
+
+            assertEquals("android.settings.CAPTION_SETTINGS", viewModel.pendingIntent.value)
+            assertEquals("an intent handoff must not write preferences", 0, repo.updateCalls)
+            assertEquals(AppSettings(), repo.latest)
+
+            viewModel.onIntent("hold_hint")
+            advanceUntilIdle()
+            assertEquals("non-intent keys must be ignored", "android.settings.CAPTION_SETTINGS", viewModel.pendingIntent.value)
+            viewModel.consumeIntent()
+            assertEquals(null, viewModel.pendingIntent.value)
             viewModel.viewModelScope.cancel()
         }
 }

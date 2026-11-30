@@ -40,6 +40,8 @@ class SettingsGestureTest {
         override suspend fun clearWatchHistory() = Unit
 
         override suspend fun clearPlaybackPositions() = Unit
+
+        override suspend fun clearSearchHistory() = Unit
     }
 
     @Test

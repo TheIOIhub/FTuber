@@ -11,9 +11,6 @@ import java.io.File
 class SettingsRowsTest {
     private val demoted =
         mapOf(
-            SettingsRows.APPEARANCE to listOf("hold_hint"),
-            SettingsRows.HISTORY_CACHE to listOf("positions_in_lists"),
-            SettingsRows.CONTENT to listOf("original_audio"),
             SettingsRows.NOTIFICATIONS to listOf("new_notifications", "popular_videos", "quick_search_bar"),
         )
 
@@ -25,13 +22,32 @@ class SettingsRowsTest {
         assertEquals(
             setOf(
                 "default_resolution",
+                "stream_resolution",
+                "limit_resolution",
                 "brightness_gesture_side",
                 "volume_gesture_side",
+                "show_higher_resolution",
+                "video_format",
+                "audio_format",
                 "theme",
+                "hold_hint",
+                "subtitles",
+                "tablet_mode",
+                "record_watch_history",
                 "resume_playback",
+                "positions_in_lists",
+                "search_history",
                 "clear_cached_metadata",
                 "clear_watch_history",
                 "clear_playback_positions",
+                "clear_search_history",
+                "app_language",
+                "original_audio",
+                "content_language",
+                "content_country",
+                "age_restricted_content",
+                "safe_mode",
+                "search_suggestions",
             ),
             enabledKeys,
         )
@@ -57,5 +73,103 @@ class SettingsRowsTest {
         val screen = File(root, "app/src/main/java/com/theioihub/ftuber/ui/settings/SettingsScreen.kt").readText()
         assertTrue("Unavailable rows must be disabled", "clickable(enabled = false, onClick = {})" in screen)
         assertTrue("Unavailable rows must show the label", "R.string.unavailable" in screen)
+    }
+
+    @Test
+    fun videoAudioRowsAreAllLiveExceptPreview() {
+        val rows = SettingsRows.rows(SettingsRows.VIDEO_AUDIO, AppSettings())
+        val preview = rows.single { it.key == "preview_thumbnails" }
+        assertTrue("preview thumbnails must stay unavailable", preview is SettingRow.Unavailable)
+        assertFalse(preview.isEnabled)
+
+        val live = rows.filter { it.key != "preview_thumbnails" }
+        assertTrue("video/audio must have live rows", live.isNotEmpty())
+        assertTrue(
+            "unexpected disabled row: ${live.filter { !it.isEnabled }.map { it.key }}",
+            live.all { it.isEnabled && it !is SettingRow.Unavailable },
+        )
+        assertTrue(live.single { it.key == "show_higher_resolution" } is SettingRow.Toggle)
+        assertTrue(live.single { it.key == "video_format" } is SettingRow.Choice)
+        assertTrue(live.single { it.key == "audio_format" } is SettingRow.Choice)
+        assertTrue(live.single { it.key == "stream_resolution" } is SettingRow.Choice)
+        assertTrue(live.single { it.key == "limit_resolution" } is SettingRow.Choice)
+    }
+
+    @Test
+    fun appearanceRowsIncludeCaptionIntent() {
+        val rows = SettingsRows.rows(SettingsRows.APPEARANCE, AppSettings())
+        val captions = rows.single { it.key == "subtitles" }
+        assertTrue("subtitles must hand off to the system caption settings", captions is SettingRow.IntentAction)
+        assertEquals("android.settings.CAPTION_SETTINGS", (captions as SettingRow.IntentAction).intentAction)
+        assertTrue(captions.isEnabled)
+        assertTrue(rows.single { it.key == "hold_hint" } is SettingRow.Toggle)
+        assertTrue(rows.single { it.key == "tablet_mode" } is SettingRow.Choice)
+    }
+
+    @Test
+    fun historyRowsIncludeFourClearActions() {
+        val clearKeys =
+            SettingsRows.rows(SettingsRows.HISTORY_CACHE, AppSettings())
+                .filterIsInstance<SettingRow.Action>()
+                .map { it.key }
+        assertEquals(
+            setOf(
+                "clear_cached_metadata",
+                "clear_watch_history",
+                "clear_playback_positions",
+                "clear_search_history",
+            ),
+            clearKeys.toSet(),
+        )
+        assertEquals("each clear action must appear once", 4, clearKeys.size)
+    }
+
+    @Test
+    fun contentRowsAreAllLive() {
+        val rows = SettingsRows.rows(SettingsRows.CONTENT, AppSettings())
+        assertTrue("content must have live rows", rows.isNotEmpty())
+        assertTrue(
+            "unexpected disabled row: ${rows.filter { !it.isEnabled }.map { it.key }}",
+            rows.all { it.isEnabled && it !is SettingRow.Unavailable },
+        )
+        assertTrue(rows.single { it.key == "app_language" } is SettingRow.Choice)
+        assertTrue(rows.single { it.key == "content_language" } is SettingRow.Choice)
+        assertTrue(rows.single { it.key == "content_country" } is SettingRow.Choice)
+        assertTrue(rows.single { it.key == "safe_mode" } is SettingRow.Toggle)
+        assertTrue(rows.single { it.key == "search_suggestions" } is SettingRow.Toggle)
+    }
+
+    @Test
+    fun higherResolutionsOnlyWhenEnabled() {
+        val base = SettingsRows.options("default_resolution", showHigher = false)
+        val higher = SettingsRows.options("default_resolution", showHigher = true)
+        assertEquals(listOf("auto", "240", "360", "480", "720", "1080"), base)
+        assertEquals(base + listOf("1440", "2160"), higher)
+        assertEquals(base, SettingsRows.optionValues("default_resolution"))
+
+        fun resolutionOptions(settings: AppSettings): List<String> {
+            val row = SettingsRows.rows(SettingsRows.VIDEO_AUDIO, settings).single { it.key == "default_resolution" }
+            return (row as SettingRow.Choice).options
+        }
+        assertEquals(base, resolutionOptions(AppSettings()))
+        assertEquals(higher, resolutionOptions(AppSettings().copy(showHigherResolutions = true)))
+    }
+
+    @Test
+    fun choiceValuesArePinned() {
+        assertEquals(
+            listOf("none", "240", "360", "480", "720", "1080"),
+            SettingsRows.optionValues("mobile_data_limit"),
+        )
+        assertEquals(listOf("SYSTEM", "uk", "en"), SettingsRows.optionValues("app_language"))
+        assertEquals(listOf("uk", "en"), SettingsRows.optionValues("content_language"))
+        assertEquals(listOf("UA", "US", "GB", "DE", "PL"), SettingsRows.optionValues("content_country"))
+        assertEquals(listOf("AUTO", "PHONE", "TABLET"), SettingsRows.optionValues("tablet_mode"))
+        assertEquals(listOf("auto", "360", "480", "720", "1080"), SettingsRows.optionValues("shorts_max_height"))
+        assertEquals(listOf("WEBM", "MP4"), SettingsRows.optionValues("video_format"))
+        assertEquals(listOf("WEBM", "MP4"), SettingsRows.optionValues("audio_format"))
+        // The recon row keys reuse the same pinned lists as the persisted field keys.
+        assertEquals(SettingsRows.optionValues("mobile_data_limit"), SettingsRows.optionValues("limit_resolution"))
+        assertEquals(SettingsRows.optionValues("shorts_max_height"), SettingsRows.optionValues("stream_resolution"))
     }
 }

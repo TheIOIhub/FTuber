@@ -24,6 +24,10 @@ class SettingsViewModel
         private val _state = MutableStateFlow<UiState<List<SettingRow>>>(UiState.Loading)
         val state: StateFlow<UiState<List<SettingRow>>> = _state.asStateFlow()
 
+        /** One-shot handoff to a system settings screen; never a persisted preference. */
+        private val _pendingIntent = MutableStateFlow<String?>(null)
+        val pendingIntent: StateFlow<String?> = _pendingIntent.asStateFlow()
+
         init {
             viewModelScope.launch {
                 combine(repo.settings, selectedSection) { settings, section ->
@@ -66,7 +70,18 @@ class SettingsViewModel
                     "clear_cached_metadata" -> repo.clearCachedMetadata()
                     "clear_watch_history" -> repo.clearWatchHistory()
                     "clear_playback_positions" -> repo.clearPlaybackPositions()
+                    "clear_search_history" -> repo.clearSearchHistory()
                 }
             }
+        }
+
+        /** System intent rows emit the action string only: [SettingsRows.applyToggle] is never involved. */
+        fun onIntent(key: String) {
+            val action = SettingsRows.intentFor(key) ?: return
+            _pendingIntent.value = action
+        }
+
+        fun consumeIntent() {
+            _pendingIntent.value = null
         }
     }

@@ -17,6 +17,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -465,6 +466,8 @@ class WatchViewModelTest {
         override suspend fun clearWatchHistory() = Unit
 
         override suspend fun clearPlaybackPositions() = Unit
+
+        override suspend fun clearSearchHistory() = Unit
     }
 
     private class FakeVideoRepository(
@@ -540,6 +543,8 @@ class WatchViewModelTest {
         override suspend fun clearAll() {
             saved.clear()
         }
+
+        override suspend fun all(): Flow<Map<String, Long>> = flowOf(saved.toMap())
     }
 }
 

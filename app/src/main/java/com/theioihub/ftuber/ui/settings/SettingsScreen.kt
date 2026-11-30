@@ -2,6 +2,7 @@
 
 package com.theioihub.ftuber.ui.settings
 
+import android.content.Intent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,6 +45,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -105,8 +107,15 @@ internal fun SettingsSectionScreen(
     onBack: () -> Unit,
 ) {
     val viewModel: SettingsViewModel = hiltViewModel()
+    val context = LocalContext.current
     LaunchedEffect(section) { viewModel.section(section) }
     val state by viewModel.state.collectAsState()
+    val pendingIntent by viewModel.pendingIntent.collectAsState()
+    LaunchedEffect(pendingIntent) {
+        val action = pendingIntent ?: return@LaunchedEffect
+        runCatching { context.startActivity(Intent(action)) }
+        viewModel.consumeIntent()
+    }
 
     Scaffold(
         topBar = {
@@ -155,6 +164,7 @@ internal fun SettingsSectionScreen(
                             onToggle = viewModel::onToggle,
                             onChoice = viewModel::onChoice,
                             onAction = viewModel::onAction,
+                            onIntent = viewModel::onIntent,
                         )
                         Spacer(Modifier.height(16.dp))
                     }
@@ -212,11 +222,13 @@ private fun RowBody(
     onToggle: (String, Boolean) -> Unit,
     onChoice: (String, String) -> Unit,
     onAction: (String) -> Unit,
+    onIntent: (String) -> Unit,
 ) {
     when (row) {
         is SettingRow.Toggle -> ToggleRow(row, onToggle)
         is SettingRow.Choice -> ChoiceRow(row, onChoice)
         is SettingRow.Action -> ActionRow(row, onAction)
+        is SettingRow.IntentAction -> IntentRow(row, onIntent)
         is SettingRow.Unavailable -> UnavailableRow(row)
     }
 }
@@ -372,6 +384,28 @@ private fun ActionRow(
             RowText(row.key, row.title)
             RowDetail(row.key)
         }
+    }
+}
+
+/** Intent rows only emit a handoff: they never write or read a persisted value here. */
+@Composable
+private fun IntentRow(
+    row: SettingRow.IntentAction,
+    onIntent: (String) -> Unit,
+) {
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clickable { onIntent(row.key) }
+                .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            RowText(row.key, row.title)
+            RowDetail(row.key)
+        }
+        Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = FTuberGreen)
     }
 }
 
