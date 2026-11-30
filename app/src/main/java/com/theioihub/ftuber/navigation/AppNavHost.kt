@@ -146,6 +146,7 @@ fun AppNavHost(tabletMode: String = "AUTO") {
                 ShortsScreen(
                     initialVideoId = entry.arguments?.getString("videoId"),
                     onBack = { navController.popBackStack() },
+                    onChannelClick = { channelId -> navController.navigate("channel/$channelId") },
                 )
             }
             composable(

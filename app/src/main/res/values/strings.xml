@@ -64,6 +64,19 @@
     <string name="home_refresh">Оновити</string>
     <string name="shorts_empty">Короткі відео недоступні</string>
 
+    <!-- Task 9: control overlay; Ukrainian default, English fallback in values-en. -->
+    <string name="shorts_hide_controls">Сховати елементи керування</string>
+    <string name="shorts_show_controls">Показати елементи керування</string>
+    <string name="shorts_like">Подобається</string>
+    <string name="shorts_dislike">Не подобається</string>
+    <string name="shorts_comments">Коментарі</string>
+    <string name="shorts_share">Поділитися</string>
+    <string name="shorts_subscribe">Підписатися</string>
+    <string name="shorts_unsubscribe">Відписатися</string>
+    <string name="shorts_sign_in_required">Увійдіть в Google, щоб оцінювати відео та підписуватися.</string>
+    <string name="shorts_action_failed">Не вдалося виконати дію. Спробуйте ще раз.</string>
+    <string name="shorts_dismiss">Закрити</string>
+
     <string name="cancel">Скасувати</string>
 
     <string name="login_title">Увійти в акаунт</string>

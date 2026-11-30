@@ -64,6 +64,19 @@
     <string name="home_refresh">Refresh</string>
     <string name="shorts_empty">No short videos available</string>
 
+    <!-- Task 9: control overlay; English fallback for the Ukrainian defaults. -->
+    <string name="shorts_hide_controls">Hide controls</string>
+    <string name="shorts_show_controls">Show controls</string>
+    <string name="shorts_like">Like</string>
+    <string name="shorts_dislike">Dislike</string>
+    <string name="shorts_comments">Comments</string>
+    <string name="shorts_share">Share</string>
+    <string name="shorts_subscribe">Subscribe</string>
+    <string name="shorts_unsubscribe">Unsubscribe</string>
+    <string name="shorts_sign_in_required">Sign in with Google to like videos and subscribe.</string>
+    <string name="shorts_action_failed">Could not complete the action. Please try again.</string>
+    <string name="shorts_dismiss">Dismiss</string>
+
     <string name="cancel">Cancel</string>
 
     <string name="login_title">Sign in</string>

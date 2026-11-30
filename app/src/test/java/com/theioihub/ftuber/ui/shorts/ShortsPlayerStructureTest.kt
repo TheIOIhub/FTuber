@@ -62,6 +62,31 @@ class ShortsPlayerStructureTest {
         assertTrue("English empty string", source(VALUES_EN).contains("name=\"shorts_empty\""))
     }
 
+    @Test
+    fun shortsScreen_hasAutoHidingControlsAndHideAllMode() {
+        val screen = source(SCREEN)
+
+        assertTrue("screen must own controls visibility", screen.contains("controlsVisible"))
+        assertTrue("screen must own the hide-all switch", screen.contains("chromeHidden"))
+        assertTrue("controls must hide after three seconds", screen.contains("delay(3000L)"))
+        assertTrue("screen must consume the player callback", screen.contains("onPlayerReady ="))
+        assertTrue("settled pages must be reported to the ViewModel", screen.contains("viewModel.onPageChanged("))
+        assertTrue("screen must consume the trim offset", screen.contains("viewModel.indexOffset"))
+        assertTrue("screen must render a seek bar", screen.contains("Slider("))
+        assertTrue("seek bar must drive the single player", screen.contains("player?.seekTo("))
+    }
+
+    @Test
+    fun shortsOverlayStrings_existInBothLocales() {
+        val ukrainian = source(VALUES)
+        val english = source(VALUES_EN)
+
+        listOf("shorts_hide_controls", "shorts_show_controls").forEach { name ->
+            assertTrue("Ukrainian $name", ukrainian.contains("name=\"$name\""))
+            assertTrue("English $name", english.contains("name=\"$name\""))
+        }
+    }
+
     private fun source(relativePath: String): String = File(root, relativePath).readText()
 
     private companion object {

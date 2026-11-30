@@ -43,6 +43,8 @@ dependencies {
     implementation(project(":domain"))
     implementation(project(":data"))
     implementation(project(":player"))
+    // ShortsScreen drives the single Media3 instance handed over by ShortsPlayer.
+    implementation(libs.media3.exoplayer)
 
     implementation(platform(libs.compose.bom))
     implementation(libs.material3)
