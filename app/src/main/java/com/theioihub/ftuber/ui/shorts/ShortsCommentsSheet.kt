@@ -269,7 +269,7 @@ private fun CommentRow(
                 Text(text = comment.likeCountText, style = MaterialTheme.typography.labelSmall)
             }
             Spacer(Modifier.weight(1f))
-            if (!comment.replyContinuation.isNullOrBlank()) {
+            if (!comment.createReplyParams.isNullOrBlank()) {
                 TextButton(onClick = { replyOpen = !replyOpen }) {
                     Text(text = stringResource(R.string.shorts_comments_reply), color = FTuberGreen)
                 }

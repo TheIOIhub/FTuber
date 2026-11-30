@@ -117,7 +117,7 @@ class ShortsCommentsViewModelTest {
                 FakeCommentsRepository(
                     pages =
                         mutableListOf(
-                            CommentsPage(listOf(comment("c1", "createReplyParams-c1")), null),
+                            CommentsPage(listOf(comment("c1", "READ-c1", "ACTION-c1")), null),
                         ),
                 )
             val viewModel =
@@ -133,7 +133,8 @@ class ShortsCommentsViewModelTest {
             viewModel.postReply("c1", "a reply")
             advanceUntilIdle()
 
-            assertEquals(listOf("a reply" to "createReplyParams-c1"), repo.postReplyCalls)
+            // The read token must never be sent to the create-reply action endpoint.
+            assertEquals(listOf("a reply" to "ACTION-c1"), repo.postReplyCalls)
             assertFalse(viewModel.signInRequired.value)
             viewModel.viewModelScope.cancel()
         }
@@ -141,11 +142,13 @@ class ShortsCommentsViewModelTest {
     private fun comment(
         id: String,
         replyContinuation: String? = null,
+        createReplyParams: String? = null,
     ) = Comment(
         id = id,
         author = "Author-$id",
         text = "Text-$id",
         replyContinuation = replyContinuation,
+        createReplyParams = createReplyParams,
     )
 
     private class FakeCommentsRepository(

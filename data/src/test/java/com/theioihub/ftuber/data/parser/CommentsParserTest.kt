@@ -3,6 +3,7 @@ package com.theioihub.ftuber.data.parser
 import com.theioihub.ftuber.domain.model.CommentsPage
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Test
 
 class CommentsParserTest {
@@ -26,6 +27,17 @@ class CommentsParserTest {
         assertEquals("https://i.ytimg.test/bob.jpg", page.items[1].authorAvatarUrl)
         assertEquals(1, page.items[1].replyCount)
         assertEquals(null, page.items[1].replyContinuation)
+    }
+
+    @Test
+    fun parseComments_replyActionParamsAreDistinctFromReplyContinuation() {
+        val first = RendererParser.parseComments(fixture("comments.json")).items.first()
+
+        // The reply button carries a read token (thread continuation) and an
+        // action token (create-reply endpoint); they must never be conflated.
+        assertEquals("REPLY_C1", first.replyContinuation)
+        assertEquals("ACTION_C1", first.createReplyParams)
+        assertNotEquals(first.replyContinuation, first.createReplyParams)
     }
 
     @Test

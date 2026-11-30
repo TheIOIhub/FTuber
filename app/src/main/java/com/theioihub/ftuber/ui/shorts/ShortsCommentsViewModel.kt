@@ -108,11 +108,12 @@ class ShortsCommentsViewModel(
                 _signInRequired.value = true
                 return@launch
             }
-            // The per-comment reply token is the only reply param the model exposes.
+            // createReplyParams is the write token; replyContinuation is only
+            // for reading the thread and must never be sent to the action endpoint.
             val replyParams =
                 (_state.value as? UiState.Success)?.data?.items
                     ?.firstOrNull { it.id == commentId }
-                    ?.replyContinuation
+                    ?.createReplyParams
                     ?.takeIf { it.isNotBlank() }
             if (replyParams == null) {
                 _postError.value = IllegalArgumentException("No reply params for comment $commentId")

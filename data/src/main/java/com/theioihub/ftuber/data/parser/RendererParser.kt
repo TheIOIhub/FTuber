@@ -540,6 +540,7 @@ object RendererParser {
         }.getOrElse { CommentsPage(emptyList(), null) }
 
     private val commentNodeKeys = setOf("commentRenderer", "commentViewModel")
+    private val replyActionEndpointKeys = setOf("createCommentReplyEndpoint", "createReplyEndpoint")
 
     private fun isCommentsDisabled(json: JSONObject): Boolean {
         var disabled = false
@@ -563,6 +564,7 @@ object RendererParser {
             likeCountText = textContent(root, "likeCountText", "likeCount"),
             replyCount = commentReplyCount(root),
             replyContinuation = replyContinuationFrom(root),
+            createReplyParams = replyActionParamsFrom(root),
         )
     }
 
@@ -594,6 +596,20 @@ object RendererParser {
             }
         }
         return token
+    }
+
+    /**
+     * The reply button's create endpoint carries the action param for
+     * `comment/create_comment_reply`. It is distinct from the read token above.
+     */
+    private fun replyActionParamsFrom(root: JSONObject): String? {
+        var params: String? = null
+        visit(root) { key, value ->
+            if (params == null && key in replyActionEndpointKeys && value is JSONObject) {
+                params = value.optString("params").takeIf { it.isNotBlank() }
+            }
+        }
+        return params
     }
 
     private fun relatedFrom(node: JSONObject): Video? {

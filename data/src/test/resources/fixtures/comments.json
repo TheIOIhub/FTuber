@@ -29,6 +29,11 @@
                                 "token": "REPLY_C1",
                                 "request": "CONTINUATION_REQUEST"
                               }
+                            },
+                            {
+                              "createCommentReplyEndpoint": {
+                                "params": "ACTION_C1"
+                              }
                             }
                           ]
                         }
