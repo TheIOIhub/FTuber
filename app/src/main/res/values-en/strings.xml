@@ -210,6 +210,7 @@
     <string name="settings_mobile_data_limit_none">No limit</string>
     <string name="settings_language_ukrainian">Ukrainian</string>
     <string name="settings_language_english">English</string>
+    <string name="settings_tablet_mode_auto">Auto</string>
     <string name="settings_tablet_mode_phone">Phone</string>
     <string name="settings_tablet_mode_tablet">Tablet</string>
     <string name="settings_country_ua">Ukraine</string>

@@ -3,6 +3,7 @@ package com.theioihub.ftuber.ui.settings
 import com.theioihub.ftuber.domain.model.AppSettings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -171,5 +172,16 @@ class SettingsRowsTest {
         // The recon row keys reuse the same pinned lists as the persisted field keys.
         assertEquals(SettingsRows.optionValues("mobile_data_limit"), SettingsRows.optionValues("limit_resolution"))
         assertEquals(SettingsRows.optionValues("shorts_max_height"), SettingsRows.optionValues("stream_resolution"))
+    }
+
+    @Test
+    fun tabletModePinnedValueIsCanonicalAndLocalized() {
+        val pinned = SettingsRows.optionValues("tablet_mode")
+        assertEquals("AUTO", AppSettings().tabletMode)
+        assertTrue("AUTO must be a pinned tablet_mode option", "AUTO" in pinned)
+        pinned.forEach { value ->
+            assertNotNull("tablet_mode option $value needs a title resource", SettingsRows.optionTitleRes(value))
+        }
+        assertNotNull(SettingsRows.optionTitleRes("AUTO"))
     }
 }

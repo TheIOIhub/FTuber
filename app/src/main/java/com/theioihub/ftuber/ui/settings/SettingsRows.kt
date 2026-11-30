@@ -177,6 +177,7 @@ object SettingsRows {
             "DARK" to Copy("Темна", R.string.settings_theme_dark),
             "LIGHT" to Copy("Світла", R.string.settings_theme_light),
             "auto" to Copy("Авто", R.string.settings_auto),
+            "AUTO" to Copy("Авто", R.string.settings_tablet_mode_auto),
             "LEFT" to Copy("Ліва", R.string.settings_gesture_side_left),
             "RIGHT" to Copy("Права", R.string.settings_gesture_side_right),
             "OFF" to Copy("Вимкнено", R.string.settings_gesture_side_off),
