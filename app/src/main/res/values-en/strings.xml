@@ -141,6 +141,7 @@
     <string name="settings_theme_system">System</string>
     <string name="settings_theme_dark">Dark</string>
     <string name="settings_theme_light">Light</string>
+    <string name="settings_theme_black">Black</string>
     <string name="settings_auto">Auto</string>
     <string name="settings_hold_hint">Show “Hold…” hint</string>
     <string name="settings_hold_hint_detail">Hint shown when pressing the background or a video button</string>

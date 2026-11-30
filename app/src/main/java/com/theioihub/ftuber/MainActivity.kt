@@ -44,9 +44,8 @@ class MainActivity : ComponentActivity() {
                     if (current.appLanguage != appliedLanguage) {
                         appliedLanguage = current.appLanguage
                         AppLocaleHelper.storeLanguage(applicationContext, current.appLanguage)
-                        Toast
-                            .makeText(this@MainActivity, R.string.settings_language_changed, Toast.LENGTH_SHORT)
-                            .show()
+                        val localized = AppLocaleHelper(applicationContext).apply(current.appLanguage)
+                        Toast.makeText(localized, R.string.settings_language_changed, Toast.LENGTH_SHORT).show()
                         recreate()
                     }
                 }

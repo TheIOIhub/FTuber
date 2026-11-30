@@ -176,6 +176,7 @@ object SettingsRows {
             "SYSTEM" to Copy("Системна", R.string.settings_theme_system),
             "DARK" to Copy("Темна", R.string.settings_theme_dark),
             "LIGHT" to Copy("Світла", R.string.settings_theme_light),
+            "BLACK" to Copy("Чорна", R.string.settings_theme_black),
             "auto" to Copy("Авто", R.string.settings_auto),
             "AUTO" to Copy("Авто", R.string.settings_tablet_mode_auto),
             "LEFT" to Copy("Ліва", R.string.settings_gesture_side_left),
@@ -226,7 +227,7 @@ object SettingsRows {
     /** Pinned option values for every live choice; recon row keys alias the persisted field keys. */
     fun optionValues(key: String): List<String> =
         when (key) {
-            "theme" -> listOf("SYSTEM", "DARK", "LIGHT")
+            "theme" -> listOf("SYSTEM", "DARK", "LIGHT", "BLACK")
             "default_resolution" -> listOf("auto", "240", "360", "480", "720", "1080")
             "brightness_gesture_side", "volume_gesture_side" -> listOf("LEFT", "RIGHT", "OFF")
             "mobile_data_limit", "limit_resolution" -> listOf("none", "240", "360", "480", "720", "1080")

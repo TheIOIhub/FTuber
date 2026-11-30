@@ -141,6 +141,7 @@
     <string name="settings_theme_system">Системна</string>
     <string name="settings_theme_dark">Темна</string>
     <string name="settings_theme_light">Світла</string>
+    <string name="settings_theme_black">Чорна</string>
     <string name="settings_auto">Авто</string>
     <string name="settings_hold_hint">Показати підказку «Утримуй…»</string>
     <string name="settings_hold_hint_detail">Підказка під час натискання фону або кнопки у відео</string>

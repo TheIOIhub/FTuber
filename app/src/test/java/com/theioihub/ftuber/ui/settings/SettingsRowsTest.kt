@@ -175,6 +175,15 @@ class SettingsRowsTest {
     }
 
     @Test
+    fun themeOptionsIncludeBlackAndAreLocalized() {
+        val pinned = listOf("SYSTEM", "DARK", "LIGHT", "BLACK")
+        assertEquals(pinned, SettingsRows.optionValues("theme"))
+        pinned.forEach { value ->
+            assertNotNull("theme option $value needs a title resource", SettingsRows.optionTitleRes(value))
+        }
+    }
+
+    @Test
     fun tabletModePinnedValueIsCanonicalAndLocalized() {
         val pinned = SettingsRows.optionValues("tablet_mode")
         assertEquals("AUTO", AppSettings().tabletMode)

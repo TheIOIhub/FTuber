@@ -167,7 +167,7 @@ class SettingsViewModelTest {
             val before =
                 (viewModel.state.value as UiState.Success).data.first { it.key == "theme" } as SettingRow.Choice
             assertEquals("DARK", before.value)
-            assertEquals(listOf("SYSTEM", "DARK", "LIGHT"), before.options)
+            assertEquals(listOf("SYSTEM", "DARK", "LIGHT", "BLACK"), before.options)
 
             viewModel.onChoice("theme", "LIGHT")
             advanceUntilIdle()
