@@ -1,5 +1,6 @@
 package com.theioihub.ftuber.ui.shorts
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -46,6 +47,38 @@ class ShortsPlayerStructureTest {
         assertTrue("loadMore error uses the existing retry string", screen.contains("stringResource(R.string.error_load_more)"))
         assertTrue("Ukrainian empty string", source(VALUES).contains("name=\"shorts_empty\""))
         assertTrue("English empty string", source(VALUES_EN).contains("name=\"shorts_empty\""))
+    }
+
+    @Test
+    fun shortsPlayer_waitsForFirstFrame_andDoesNotStopOnSwitch() {
+        val player = source(PLAYER)
+
+        assertTrue("first-frame callback must exist", player.contains("onFirstFrame: () -> Unit = {}"))
+        assertTrue("first frame is reported by Media3", player.contains("override fun onRenderedFirstFrame()"))
+        assertTrue("buffering spinner must not flash", player.contains("SHOW_BUFFERING_NEVER"))
+        assertEquals("stop belongs to the null branch only", 1, player.split("player.stop()").size - 1)
+    }
+
+    @Test
+    fun shortsScreen_holdsPosterUntilFirstFrame_andPrefetchesNeighbours() {
+        val screen = source(SCREEN)
+
+        assertTrue("first frame callback is wired", screen.contains("onFirstFrame ="))
+        assertTrue("poster state exists", screen.contains("frameReadyFor"))
+        assertTrue(
+            "poster resets when the clip or its source changes",
+            screen.contains("LaunchedEffect(current?.id, source)"),
+        )
+        assertTrue(
+            "active poster is gated on the rendered frame",
+            screen.contains("frameReadyFor != current?.id"),
+        )
+        assertTrue("page-driven prefetch is wired", screen.contains("viewModel.prefetch("))
+        assertTrue(
+            "prefetch uses the screen items (incl. shelf-tapped clip)",
+            screen.contains("items.getOrNull(it)?.id"),
+        )
+        assertTrue("retry affordance remains", screen.contains("currentDetails != null && source == null"))
     }
 
     private fun source(relativePath: String): String = File(root, relativePath).readText()
