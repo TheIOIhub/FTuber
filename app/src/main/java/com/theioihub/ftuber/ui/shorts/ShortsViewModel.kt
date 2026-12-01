@@ -20,6 +20,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import javax.inject.Inject
 
 /** Owns the deduped Shorts feed and resolves each clip's stream only when asked. */
@@ -49,6 +51,8 @@ class ShortsViewModel
         private var resolutionGeneration = 0
 
         private val resolvingJobs = mutableMapOf<String, Job>()
+        private val prefetchSemaphore = Semaphore(2)
+        private val requestedSources = mutableSetOf<String>()
 
         fun load() {
             loadJob?.cancel()
@@ -89,6 +93,7 @@ class ShortsViewModel
             resolutionGeneration += 1
             resolvingJobs.values.forEach { it.cancel() }
             resolvingJobs.clear()
+            requestedSources.clear()
             _streams.value = emptyMap()
             _loadMoreError.value = null
             val previous = _state.value as? UiState.Success
@@ -113,29 +118,53 @@ class ShortsViewModel
         /** Lazy, in-memory only: signed stream URLs are never cached on disk. */
         fun resolve(videoId: String) {
             if (_streams.value.containsKey(videoId) || resolvingJobs.containsKey(videoId)) return
+            requestedSources += videoId
+            launchResolve(videoId, resolutionGeneration)
+        }
+
+        /** Prefetches a bounded window of clips around the active pager page. */
+        fun prefetch(ids: List<String>) {
             val generation = resolutionGeneration
+            for (id in ids) {
+                if (generation != resolutionGeneration) return
+                if (id in requestedSources || _streams.value.containsKey(id) || resolvingJobs.containsKey(id)) continue
+                requestedSources += id
+                launchResolve(id, generation)
+            }
+        }
+
+        private fun launchResolve(
+            videoId: String,
+            generation: Int,
+        ) {
             val job =
                 viewModelScope.launch(start = CoroutineStart.LAZY) {
                     try {
-                        val settings = settingsRepository.settings.first()
-                        val cap =
-                            effectiveQualityCap(
-                                settings.shortsMaxHeight,
-                                settings.mobileDataLimit,
-                                isNetworkMetered(),
+                        prefetchSemaphore.withPermit {
+                            if (generation != resolutionGeneration) return@withPermit
+                            val settings = settingsRepository.settings.first()
+                            val cap =
+                                effectiveQualityCap(
+                                    settings.shortsMaxHeight,
+                                    settings.mobileDataLimit,
+                                    isNetworkMetered(),
+                                )
+                            repo.videoDetails(videoId, cap, settings, includeRelated = false).fold(
+                                onSuccess = { details ->
+                                    // Resolved but unplayable: the screen shows its retry
+                                    // affordance instead of handing the clip to Media3.
+                                    publishStream(videoId, details.takeIf { !it.ageRestricted }, generation)
+                                },
+                                onFailure = {
+                                    if (generation == resolutionGeneration) requestedSources.remove(videoId)
+                                    publishStream(videoId, null, generation)
+                                },
                             )
-                        repo.videoDetails(videoId, cap, settings).fold(
-                            onSuccess = { details ->
-                                // Resolved but unplayable: the screen shows its retry
-                                // affordance instead of handing the clip to Media3.
-                                publishStream(videoId, details.takeIf { !it.ageRestricted }, generation)
-                            },
-                            onFailure = { publishStream(videoId, null, generation) },
-                        )
+                        }
                     } catch (cancelled: CancellationException) {
                         throw cancelled
                     } finally {
-                        if (resolutionGeneration == generation) resolvingJobs.remove(videoId)
+                        if (generation == resolutionGeneration) resolvingJobs.remove(videoId)
                     }
                 }
             resolvingJobs[videoId] = job
@@ -147,12 +176,14 @@ class ShortsViewModel
          * (rather than leaving it absent) so the screen can show its retry button.
          */
         fun onStreamError(videoId: String) {
+            requestedSources.remove(videoId)
             resolvingJobs.remove(videoId)?.cancel()
             publishStream(videoId, null, resolutionGeneration)
         }
 
         /** Drop the stale details and resolve the clip again with a fresh signed URL. */
         fun retryStream(videoId: String) {
+            requestedSources.remove(videoId)
             resolvingJobs.remove(videoId)?.cancel()
             _streams.value = _streams.value - videoId
             resolve(videoId)

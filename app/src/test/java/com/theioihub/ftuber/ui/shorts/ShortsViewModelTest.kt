@@ -318,6 +318,96 @@ class ShortsViewModelTest {
             viewModel.viewModelScope.cancel()
         }
 
+    @Test
+    fun shortsResolution_skipsRelatedFetch() =
+        runTest(mainDispatcher.dispatcher) {
+            val repo =
+                FakeVideoRepository(shortsPages = mutableListOf(ShortsPage(listOf(short("a")), null)))
+            val viewModel = ShortsViewModel(repo, FakeSettingsRepository())
+
+            viewModel.load()
+            advanceUntilIdle()
+            viewModel.resolve("a")
+            advanceUntilIdle()
+
+            assertEquals(listOf(false), repo.includeRelatedFlags)
+            viewModel.viewModelScope.cancel()
+        }
+
+    @Test
+    fun prefetch_dedupesAndCapsRepeatedPageEvents() =
+        runTest(mainDispatcher.dispatcher) {
+            val repo =
+                FakeVideoRepository(
+                    shortsPages =
+                        mutableListOf(ShortsPage(listOf(short("a"), short("b"), short("c"), short("d")), null)),
+                )
+            val viewModel = ShortsViewModel(repo, FakeSettingsRepository())
+
+            viewModel.load()
+            advanceUntilIdle()
+            viewModel.prefetch(listOf("a", "b", "c"))
+            advanceUntilIdle()
+            assertEquals(3, repo.videoDetailsCalls)
+            viewModel.prefetch(listOf("a", "b", "c"))
+            advanceUntilIdle()
+            assertEquals(3, repo.videoDetailsCalls)
+            assertTrue(viewModel.streams.value.keys.containsAll(listOf("a", "b", "c")))
+            viewModel.viewModelScope.cancel()
+        }
+
+    @Test
+    fun prefetch_capsConcurrentResolutionsToTwo() =
+        runTest(mainDispatcher.dispatcher) {
+            val gates =
+                mapOf(
+                    "a" to CompletableDeferred<VideoDetails>(),
+                    "b" to CompletableDeferred<VideoDetails>(),
+                    "c" to CompletableDeferred<VideoDetails>(),
+                )
+            val repo =
+                FakeVideoRepository(
+                    shortsPages = mutableListOf(ShortsPage(listOf(short("a"), short("b"), short("c")), null)),
+                    videoDetailsResult = { id -> Result.success(gates.getValue(id).await()) },
+                )
+            val viewModel = ShortsViewModel(repo, FakeSettingsRepository())
+
+            viewModel.load()
+            advanceUntilIdle()
+            viewModel.prefetch(listOf("a", "b", "c"))
+            advanceUntilIdle()
+            assertEquals(2, repo.videoDetailsCalls)
+            gates.getValue("a").complete(details("a"))
+            gates.getValue("b").complete(details("b"))
+            advanceUntilIdle()
+            assertEquals(3, repo.videoDetailsCalls)
+            viewModel.viewModelScope.cancel()
+        }
+
+    @Test
+    fun prefetch_afterRefresh_dropsOldGeneration() =
+        runTest(mainDispatcher.dispatcher) {
+            val gate = CompletableDeferred<VideoDetails>()
+            val repo =
+                FakeVideoRepository(
+                    shortsPages = mutableListOf(ShortsPage(listOf(short("a"), short("b")), null)),
+                    videoDetailsResult = { withContext(NonCancellable) { Result.success(gate.await()) } },
+                )
+            val viewModel = ShortsViewModel(repo, FakeSettingsRepository())
+
+            viewModel.load()
+            advanceUntilIdle()
+            viewModel.prefetch(listOf("a", "b"))
+            advanceUntilIdle()
+            viewModel.refresh()
+            advanceUntilIdle()
+            gate.complete(details("a"))
+            advanceUntilIdle()
+
+            assertEquals(emptyMap<String, VideoDetails?>(), viewModel.streams.value)
+            viewModel.viewModelScope.cancel()
+        }
+
     private fun short(id: String) =
         Short(
             id = id,
@@ -386,6 +476,7 @@ class ShortsViewModelTest {
             get() = detailsCalls.size
         val detailCaps = mutableListOf<Int?>()
         val settingsCalls = mutableListOf<AppSettings>()
+        val includeRelatedFlags = mutableListOf<Boolean>()
         private val detailsCalls = mutableListOf<String>()
 
         override suspend fun home(
@@ -422,6 +513,16 @@ class ShortsViewModelTest {
             detailCaps += maxHeight
             settingsCalls += settings
             return videoDetails(videoId, maxHeight)
+        }
+
+        override suspend fun videoDetails(
+            videoId: String,
+            maxHeight: Int?,
+            settings: AppSettings,
+            includeRelated: Boolean,
+        ): Result<VideoDetails> {
+            includeRelatedFlags += includeRelated
+            return videoDetails(videoId, maxHeight, settings)
         }
 
         override suspend fun accountHistory(continuation: String?): Result<FeedPage> = Result.success(FeedPage(emptyList(), null))
