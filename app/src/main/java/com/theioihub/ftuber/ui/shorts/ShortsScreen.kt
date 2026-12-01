@@ -4,6 +4,10 @@
 package com.theioihub.ftuber.ui.shorts
 
 import android.content.Intent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -79,6 +83,7 @@ import com.theioihub.ftuber.player.QualitySelector
 import com.theioihub.ftuber.player.ShortsPlayer
 import com.theioihub.ftuber.ui.common.UiState
 import com.theioihub.ftuber.ui.theme.FTuberGreen
+import com.theioihub.ftuber.ui.theme.MotionSpec
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import com.theioihub.ftuber.player.R as PlayerR
@@ -155,6 +160,8 @@ internal fun ShortsScreen(
 
     val pagerState = rememberPagerState(pageCount = { items.size })
     val currentIndex = pagerState.settledPage.coerceIn(0, (items.size - 1).coerceAtLeast(0))
+    val activeIndex = pagerState.currentPage.coerceIn(0, (items.size - 1).coerceAtLeast(0))
+    val activeId = items.getOrNull(activeIndex)?.id
     val current = items.getOrNull(currentIndex)
     val resolvedDetails = current?.id?.let { streams[it] }
     val currentEngagement = current?.id?.let { engagement[it] }
@@ -163,15 +170,24 @@ internal fun ShortsScreen(
     val currentDetails = resolvedDetails?.withSelection(selectedHeight, selectedAudioIndex)
     val source = currentDetails?.streams?.firstOrNull()
     val durationMs = player?.duration?.takeIf { it > 0 } ?: current?.durationMillis ?: 0L
+    var frameReadyFor by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) { viewModel.load() }
     LaunchedEffect(initialVideoId) {
         if (initialVideoId != null) viewModel.resolve(initialVideoId)
     }
+    LaunchedEffect(activeId) {
+        activeId?.let(viewModel::resolve)
+    }
     LaunchedEffect(current?.id) {
-        current?.let { viewModel.resolve(it.id) }
         selectedHeight = null
         selectedAudioIndex = 0
+    }
+    LaunchedEffect(activeIndex, items) {
+        viewModel.prefetch((activeIndex - 1..activeIndex + 1).mapNotNull { items.getOrNull(it)?.id })
+    }
+    LaunchedEffect(current?.id, source) {
+        frameReadyFor = null
     }
     // Report the initial settled page too: Task 7's authenticated engagement
     // read is driven exclusively by onPageChanged.
@@ -206,7 +222,9 @@ internal fun ShortsScreen(
         // Always composed: only `source` changes between clips, never the player instance.
         val onPlayerError: (Throwable) -> Unit = { current?.id?.let(viewModel::onStreamError) }
         val onPlayerReady: (Player) -> Unit = { player = it }
-        ShortsPlayer(source = source, modifier = Modifier.fillMaxSize(), onError = onPlayerError, onPlayerReady = onPlayerReady)
+        val onFirstFrame: () -> Unit = { current?.id?.let { frameReadyFor = it } }
+        val fill = Modifier.fillMaxSize()
+        ShortsPlayer(source = source, onPlayerError, fill, onPlayerReady = onPlayerReady, onFirstFrame = onFirstFrame)
 
         if (items.isEmpty()) {
             LoadingOrError(state = state, onRetry = viewModel::refresh)
@@ -216,8 +234,12 @@ internal fun ShortsScreen(
                 modifier = Modifier.fillMaxSize(),
             ) { page ->
                 Box(modifier = Modifier.fillMaxSize()) {
-                    if (page == currentIndex && source == null) {
-                        val short = items[page]
+                    val short = items[page]
+                    AnimatedVisibility(
+                        visible = page != currentIndex || frameReadyFor != current?.id,
+                        enter = fadeIn(animationSpec = tween(MotionSpec.TAB_TRANSITION_MS)),
+                        exit = fadeOut(animationSpec = tween(MotionSpec.TAB_TRANSITION_MS)),
+                    ) {
                         AsyncImage(
                             model = short.thumbnailUrl,
                             contentDescription = null,

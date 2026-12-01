@@ -35,9 +35,11 @@ fun ShortsPlayer(
     onError: (Throwable) -> Unit,
     modifier: Modifier = Modifier,
     onPlayerReady: (Player) -> Unit = {},
+    onFirstFrame: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val currentOnError by rememberUpdatedState(onError)
+    val currentOnFirstFrame by rememberUpdatedState(onFirstFrame)
     val player =
         remember {
             createExoPlayer(context.applicationContext).apply {
@@ -52,6 +54,10 @@ fun ShortsPlayer(
             object : Player.Listener {
                 override fun onPlayerError(error: PlaybackException) {
                     currentOnError(error)
+                }
+
+                override fun onRenderedFirstFrame() {
+                    currentOnFirstFrame()
                 }
             }
         player.addListener(listener)
@@ -68,7 +74,6 @@ fun ShortsPlayer(
             player.clearMediaItems()
             player.playWhenReady = false
         } else {
-            player.stop()
             player.setMediaSource(buildMediaSource(source, 0))
             player.prepare()
             player.seekTo(0L)
@@ -82,6 +87,7 @@ fun ShortsPlayer(
             PlayerView(ctx).apply {
                 useController = false
                 resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                setShowBuffering(PlayerView.SHOW_BUFFERING_NEVER)
                 this.player = player
                 layoutParams =
                     ViewGroup.LayoutParams(

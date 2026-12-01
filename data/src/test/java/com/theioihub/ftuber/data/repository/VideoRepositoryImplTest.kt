@@ -398,6 +398,26 @@ class VideoRepositoryImplTest {
         }
 
     @Test
+    fun videoDetails_withoutRelated_skipsNextRead() =
+        runBlocking {
+            val client =
+                FakeClient(
+                    playerJson = fixture("player.json"),
+                    nextJson = fixture("next_related.json"),
+                )
+            val repository = VideoRepositoryImpl(client, FakeAccountRepository())
+
+            val result = repository.videoDetails("player_video", null, AppSettings(), includeRelated = false)
+
+            assertTrue(result.isSuccess)
+            val details = result.getOrThrow()
+            assertEquals("player_video", details.video.id)
+            assertTrue(details.streams.isNotEmpty())
+            assertEquals(listOf("player_video"), client.playerIds)
+            assertEquals(emptyList<String>(), client.nextIds)
+        }
+
+    @Test
     fun videoDetails_succeedsWhenNextFails() =
         runBlocking {
             // The live player payload has no legacy related renderer keys.

@@ -42,6 +42,18 @@ interface VideoRepository {
         settings: AppSettings,
     ): Result<VideoDetails> = videoDetails(videoId, maxHeight)
 
+    /**
+     * Variant that can skip the secondary `next` read when the caller (such as Shorts)
+     * never renders a related shelf. Defaults to the three-argument overload so fakes
+     * remain source-compatible.
+     */
+    suspend fun videoDetails(
+        videoId: String,
+        maxHeight: Int?,
+        settings: AppSettings,
+        includeRelated: Boolean = true,
+    ): Result<VideoDetails> = videoDetails(videoId, maxHeight, settings)
+
     /** Search reuses the existing read-only `search` endpoint. */
     suspend fun search(
         query: String,

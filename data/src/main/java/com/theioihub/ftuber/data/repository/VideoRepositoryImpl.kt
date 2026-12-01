@@ -116,6 +116,13 @@ class VideoRepositoryImpl(
         videoId: String,
         maxHeight: Int?,
         settings: AppSettings,
+    ): Result<VideoDetails> = videoDetails(videoId, maxHeight, settings, includeRelated = true)
+
+    override suspend fun videoDetails(
+        videoId: String,
+        maxHeight: Int?,
+        settings: AppSettings,
+        includeRelated: Boolean,
     ): Result<VideoDetails> =
         result {
             val json = freshPlayer(videoId)
@@ -128,11 +135,17 @@ class VideoRepositoryImpl(
                     settings.audioFormat,
                     settings.preferredOriginalAudio,
                 )
-            // One next response feeds both the related shelf and the engagement fallback.
-            val next = nextForDetails(videoId)
+            // One next response feeds both the related shelf and the engagement fallback
+            // when the caller requests related items.
+            val next = if (includeRelated) nextForDetails(videoId) else null
             val engagement = parser.parseEngagement(json, next ?: JSONObject())
             details.copy(
-                related = (details.related + next?.let(parser::parseRelated).orEmpty()).distinctBy { it.id },
+                related =
+                    if (includeRelated) {
+                        (details.related + next?.let(parser::parseRelated).orEmpty()).distinctBy { it.id }
+                    } else {
+                        details.related
+                    },
                 engagement = engagement.takeUnless { it == ShortEngagement() },
             )
         }
