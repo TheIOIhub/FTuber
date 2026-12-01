@@ -226,12 +226,30 @@ internal fun ShortsScreen(
         val fill = Modifier.fillMaxSize()
         ShortsPlayer(source = source, onPlayerError, fill, onPlayerReady = onPlayerReady, onFirstFrame = onFirstFrame)
 
+        val tapLabel =
+            stringResource(if (chromeHidden) R.string.shorts_show_controls else R.string.shorts_hide_controls)
         if (items.isEmpty()) {
             LoadingOrError(state = state, onRetry = viewModel::refresh)
         } else {
             VerticalPager(
                 state = pagerState,
-                modifier = Modifier.fillMaxSize(),
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .pointerInput(Unit) {
+                            detectTapGestures(
+                                onTap = {
+                                    if (chromeHidden) {
+                                        chromeHidden = false
+                                        pokeControls()
+                                    } else {
+                                        controlsVisible = !controlsVisible
+                                        interactionTick += 1
+                                    }
+                                },
+                            )
+                        }
+                        .semantics { contentDescription = tapLabel },
             ) { page ->
                 Box(modifier = Modifier.fillMaxSize()) {
                     val short = items[page]
@@ -250,30 +268,6 @@ internal fun ShortsScreen(
                 }
             }
         }
-
-        // One transparent tap target above the pager, below every control.
-        // detectTapGestures only claims taps: drags still reach the VerticalPager.
-        val tapLabel =
-            stringResource(if (chromeHidden) R.string.shorts_show_controls else R.string.shorts_hide_controls)
-        Box(
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .pointerInput(Unit) {
-                        detectTapGestures(
-                            onTap = {
-                                if (chromeHidden) {
-                                    chromeHidden = false
-                                    pokeControls()
-                                } else {
-                                    controlsVisible = !controlsVisible
-                                    interactionTick += 1
-                                }
-                            },
-                        )
-                    }
-                    .semantics { contentDescription = tapLabel },
-        )
 
         if (!chromeHidden) {
             if (loadMoreError != null && items.isNotEmpty()) {
