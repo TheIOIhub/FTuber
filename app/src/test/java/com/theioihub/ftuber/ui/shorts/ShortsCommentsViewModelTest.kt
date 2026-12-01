@@ -94,6 +94,23 @@ class ShortsCommentsViewModelTest {
         }
 
     @Test
+    fun comments_blankParamsStillFetchByVideoIdAndShowEmptyState() =
+        runTest(mainDispatcher.dispatcher) {
+            val repo = FakeCommentsRepository(pages = mutableListOf(CommentsPage(emptyList(), null)))
+            // Signed-out baseline: no engagement params, but reading is public.
+            val viewModel = ShortsCommentsViewModel("v1", "", repo, FakeAccounts(AccountState.SignedOut))
+
+            viewModel.load()
+            advanceUntilIdle()
+
+            assertEquals(listOf(Triple("v1", null, "")), repo.commentsCalls)
+            val state = viewModel.state.value as UiState.Success
+            assertTrue(state.data.items.isEmpty())
+            assertFalse("no write must be attempted while signed out", viewModel.signInRequired.value)
+            viewModel.viewModelScope.cancel()
+        }
+
+    @Test
     fun signedOut_postCommentShowsSignInHint() =
         runTest(mainDispatcher.dispatcher) {
             val repo = FakeCommentsRepository(pages = mutableListOf(CommentsPage(listOf(comment("c1")), null)))

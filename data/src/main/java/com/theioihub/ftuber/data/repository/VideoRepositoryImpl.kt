@@ -45,6 +45,9 @@ class VideoRepositoryImpl(
      */
     private var shortsRefreshCursor = 1
 
+    /** Ids already shown in this session; refresh never replays them. */
+    private val seenShortIds = mutableSetOf<String>()
+
     override suspend fun home(
         category: HomeCategory,
         continuation: String?,
@@ -75,21 +78,32 @@ class VideoRepositoryImpl(
                         shortsFromSearch(null)
                     }
                 }
-            page.copy(items = page.items.distinctBy { it.id })
+            val items = page.items.distinctBy { it.id }
+            seenShortIds.addAll(items.map { it.id })
+            page.copy(items = items)
         }
 
     /**
      * Manual refresh deliberately bypasses FEshorts (which returns the same
-     * ranked feed every time) and fetches the next direct-search query instead.
-     * That guarantees clips the current feed did not contain.
+     * ranked feed every time) and walks the direct-search queries. A page whose
+     * clips were all already shown is skipped, so repeated refreshes keep
+     * bringing new clips instead of cycling through the same five feeds.
      */
     override suspend fun shortsRefresh(): Result<ShortsPage> =
         result {
-            val index = shortsRefreshCursor % SHORTS_SEARCH_QUERIES.size
-            shortsRefreshCursor += 1
             shortsUseSearch = true
-            val page = shortsFromSearch("$SHORTS_SEARCH_PAGE_PREFIX$index")
-            page.copy(items = page.items.distinctBy { it.id })
+            var freshPage = ShortsPage(emptyList(), null)
+            for (attempt in SHORTS_SEARCH_QUERIES.indices) {
+                val index = shortsRefreshCursor % SHORTS_SEARCH_QUERIES.size
+                shortsRefreshCursor += 1
+                val page = shortsFromSearch("$SHORTS_SEARCH_PAGE_PREFIX$index")
+                val fresh = page.items.distinctBy { it.id }.filter { seenShortIds.add(it.id) }
+                if (fresh.isNotEmpty()) {
+                    freshPage = page.copy(items = fresh)
+                    break
+                }
+            }
+            freshPage
         }
 
     /** Legacy callers keep their signature and get the default format preferences. */

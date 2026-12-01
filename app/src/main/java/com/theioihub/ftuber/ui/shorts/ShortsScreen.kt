@@ -6,6 +6,7 @@ package com.theioihub.ftuber.ui.shorts
 import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -56,6 +57,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -228,20 +230,25 @@ internal fun ShortsScreen(
         }
 
         // One transparent tap target above the pager, below every control.
+        // detectTapGestures only claims taps: drags still reach the VerticalPager.
         val tapLabel =
             stringResource(if (chromeHidden) R.string.shorts_show_controls else R.string.shorts_hide_controls)
         Box(
             modifier =
                 Modifier
                     .fillMaxSize()
-                    .clickable {
-                        if (chromeHidden) {
-                            chromeHidden = false
-                            pokeControls()
-                        } else {
-                            controlsVisible = !controlsVisible
-                            interactionTick += 1
-                        }
+                    .pointerInput(Unit) {
+                        detectTapGestures(
+                            onTap = {
+                                if (chromeHidden) {
+                                    chromeHidden = false
+                                    pokeControls()
+                                } else {
+                                    controlsVisible = !controlsVisible
+                                    interactionTick += 1
+                                }
+                            },
+                        )
                     }
                     .semantics { contentDescription = tapLabel },
         )
@@ -415,6 +422,8 @@ internal fun ShortsScreen(
                             label = currentEngagement?.commentCountText?.takeIf { it.isNotBlank() },
                             onClick = {
                                 pokeControls()
+                                // A stale reaction banner must not be mistaken for a comments failure.
+                                viewModel.onActionErrorShown()
                                 commentsTarget = current.id to currentEngagement?.commentParams.orEmpty()
                                 showComments = true
                                 onCommentsClick()
@@ -600,8 +609,12 @@ internal fun ShortsScreen(
         }
 
         // Drawn over the unchanged pager/player; no navigation route is pushed.
+        // The frozen target is the normal path; the fallback guarantees a non-null
+        // video id even if the feed changes while the sheet is being opened.
         if (showComments) {
-            commentsTarget?.let { (videoId, params) ->
+            val (videoId, params) =
+                commentsTarget ?: (current?.id to currentEngagement?.commentParams.orEmpty())
+            if (videoId != null) {
                 ShortsCommentsSheet(
                     videoId = videoId,
                     params = params,

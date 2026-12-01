@@ -221,6 +221,43 @@ class VideoRepositoryImplTest {
         }
 
     @Test
+    fun shortsRefresh_skipsPagesContainingOnlyAlreadyShownClips() =
+        runBlocking {
+            val client =
+                FakeClient(
+                    browseFailures = 1,
+                    searchJson = fixture("shorts.json"),
+                    searchJsonByQuery =
+                        mapOf(
+                            "funny shorts" to shortsJson("refresh_a"),
+                            "music shorts" to shortsJson("refresh_b"),
+                            "dance shorts" to shortsJson("refresh_a"),
+                            "shorts Ukraine" to shortsJson("refresh_c"),
+                        ),
+                )
+            val repository = VideoRepositoryImpl(client, FakeAccountRepository())
+
+            repository.shorts(null).getOrThrow()
+            val first = repository.shortsRefresh().getOrThrow()
+            val second = repository.shortsRefresh().getOrThrow()
+            val third = repository.shortsRefresh().getOrThrow()
+
+            assertEquals(listOf("refresh_a"), first.items.map { it.id })
+            assertEquals(listOf("refresh_b"), second.items.map { it.id })
+            assertEquals(listOf("refresh_c"), third.items.map { it.id })
+            assertEquals(
+                listOf(
+                    "shorts" to null,
+                    "funny shorts" to null,
+                    "music shorts" to null,
+                    "dance shorts" to null,
+                    "shorts Ukraine" to null,
+                ),
+                client.searchCalls,
+            )
+        }
+
+    @Test
     fun shorts_searchFallbackPaginatesWithoutContinuation() =
         runBlocking {
             val client = FakeClient(browseFailures = 1, searchJson = JSONObject())
