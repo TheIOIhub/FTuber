@@ -539,6 +539,29 @@ object RendererParser {
             )
         }.getOrElse { CommentsPage(emptyList(), null) }
 
+    /**
+     * The watch `next` response advertises a comment panel but not the comments
+     * themselves. Its continuation token is what opens the thread on a second
+     * `next` read — the public equivalent of the clip's `commentParams`.
+     */
+    fun parseCommentsContinuation(json: JSONObject): String? =
+        runCatching {
+            var token: String? = null
+            visit(json) { key, value ->
+                if (token == null && key == "engagementPanelSectionListRenderer" && value is JSONObject) {
+                    val id = value.optString("panelIdentifier")
+                    if (id.contains("comment", ignoreCase = true)) {
+                        visit(value) { innerKey, innerValue ->
+                            if (token == null && innerKey == "continuation" && innerValue is String && innerValue.isNotBlank()) {
+                                token = innerValue
+                            }
+                        }
+                    }
+                }
+            }
+            token
+        }.getOrNull()
+
     private val commentNodeKeys = setOf("commentRenderer", "commentViewModel")
     private val replyActionEndpointKeys = setOf("createCommentReplyEndpoint", "createReplyEndpoint")
 

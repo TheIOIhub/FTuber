@@ -229,14 +229,27 @@ class VideoRepositoryImpl(
             )
         }
 
-    /** Comment reads stay public; the create params are only used by the write methods. */
+    /**
+     * The clip's `commentParams` is the InnerTube continuation token that opens
+     * its comment thread. Reads stay public; only the create params are used by
+     * the write methods.
+     */
     override suspend fun comments(
         videoId: String,
         continuation: String?,
         params: String,
     ): Result<CommentsPage> =
         result {
-            parser.parseComments(client.next(videoId, continuation))
+            val token = continuation?.takeIf { it.isNotBlank() } ?: params.takeIf { it.isNotBlank() }
+            if (token != null) return@result parser.parseComments(client.next(videoId, token))
+            val first = client.next(videoId, null)
+            val discovered = parser.parseCommentsContinuation(first)
+            val parsed = parser.parseComments(first)
+            if (parsed.items.isNotEmpty() || discovered.isNullOrBlank()) {
+                parsed
+            } else {
+                parser.parseComments(client.next(videoId, discovered))
+            }
         }
 
     override suspend fun postComment(

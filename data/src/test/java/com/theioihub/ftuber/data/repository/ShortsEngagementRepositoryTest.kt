@@ -116,6 +116,55 @@ class ShortsEngagementRepositoryTest {
             assertTrue("the create params must not leak into a public read", client.actionCalls.isEmpty())
         }
 
+    @Test
+    fun comments_usesClipParamsAsInitialContinuation() =
+        runBlocking {
+            val client = FakeClient(nextJson = fixture("comments.json"))
+            val repository = VideoRepositoryImpl(client, FakeAccountRepository())
+
+            repository.comments("vid_comments", null, "COMMENT_PARAMS").getOrThrow()
+
+            assertEquals(listOf("vid_comments" to "COMMENT_PARAMS"), client.nextCalls)
+        }
+
+    @Test
+    fun comments_discoversContinuationFromEngagementPanel() =
+        runBlocking {
+            val panel =
+                JSONObject()
+                    .put(
+                        "engagementPanels",
+                        org.json.JSONArray().put(
+                            JSONObject().put(
+                                "engagementPanelSectionListRenderer",
+                                JSONObject()
+                                    .put("panelIdentifier", "comment-item-section")
+                                    .put(
+                                        "content",
+                                        JSONObject().put(
+                                            "continuation",
+                                            "COMMENT_DISCOVERED",
+                                        ),
+                                    ),
+                            ),
+                        ),
+                    )
+            val client =
+                FakeClient(
+                    nextJson = panel,
+                    nextJsonByContinuation = mapOf("COMMENT_DISCOVERED" to fixture("comments.json")),
+                )
+            val repository = VideoRepositoryImpl(client, FakeAccountRepository())
+
+            val page = repository.comments("vid_comments", null, "").getOrThrow()
+
+            assertEquals(listOf("c1", "c2"), page.items.map { it.id })
+            assertEquals(
+                listOf("vid_comments" to null, "vid_comments" to "COMMENT_DISCOVERED"),
+                client.nextCalls,
+            )
+        }
+
     private fun fixture(name: String): JSONObject {
         val resource = requireNotNull(javaClass.getResource("/fixtures/$name")) { "Missing fixture $name" }
         return JSONObject(resource.readText())
@@ -130,6 +179,7 @@ class ShortsEngagementRepositoryTest {
     private class FakeClient(
         private val playerJson: JSONObject = JSONObject(),
         private val nextJson: JSONObject = JSONObject(),
+        private val nextJsonByContinuation: Map<String?, JSONObject> = emptyMap(),
         private val unauthorizedActionCalls: Int = 0,
         private val failOnNetwork: Boolean = false,
     ) : InnerTubeClient() {
@@ -175,7 +225,7 @@ class ShortsEngagementRepositoryTest {
         ): JSONObject {
             guard()
             nextCalls += videoId to continuation
-            return nextJson
+            return nextJsonByContinuation[continuation] ?: nextJson
         }
 
         override suspend fun playerAuthenticated(
