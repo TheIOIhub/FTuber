@@ -2,6 +2,10 @@
 
 package com.theioihub.ftuber.ui.shorts
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -48,6 +52,7 @@ import com.theioihub.ftuber.domain.model.VideoDetails
 import com.theioihub.ftuber.player.ShortsPlayer
 import com.theioihub.ftuber.ui.common.UiState
 import com.theioihub.ftuber.ui.theme.FTuberGreen
+import com.theioihub.ftuber.ui.theme.MotionSpec
 import kotlinx.coroutines.launch
 
 /**
@@ -76,16 +81,25 @@ internal fun ShortsScreen(
 
     val pagerState = rememberPagerState(pageCount = { items.size })
     val currentIndex = pagerState.settledPage.coerceIn(0, (items.size - 1).coerceAtLeast(0))
+    val activeIndex = pagerState.currentPage.coerceIn(0, (items.size - 1).coerceAtLeast(0))
+    val activeId = items.getOrNull(activeIndex)?.id
     val current = items.getOrNull(currentIndex)
     val currentDetails = current?.id?.let { streams[it] }
     val source = currentDetails?.streams?.firstOrNull()
+    var frameReadyFor by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) { viewModel.load() }
     LaunchedEffect(initialVideoId) {
         if (initialVideoId != null) viewModel.resolve(initialVideoId)
     }
-    LaunchedEffect(current?.id) {
-        current?.let { viewModel.resolve(it.id) }
+    LaunchedEffect(activeId) {
+        activeId?.let(viewModel::resolve)
+    }
+    LaunchedEffect(activeIndex, items) {
+        viewModel.prefetch((activeIndex - 1..activeIndex + 1).mapNotNull { items.getOrNull(it)?.id })
+    }
+    LaunchedEffect(current?.id, source) {
+        frameReadyFor = null
     }
     // "Swipeless" continuation: fetch more before the user reaches the end.
     LaunchedEffect(currentIndex, items.size) {
@@ -106,6 +120,8 @@ internal fun ShortsScreen(
         // Always composed: only `source` changes between clips, never the player instance.
         ShortsPlayer(source = source, modifier = Modifier.fillMaxSize(), onError = {
             current?.id?.let(viewModel::onStreamError)
+        }, onFirstFrame = {
+            current?.id?.let { frameReadyFor = it }
         })
 
         if (items.isEmpty()) {
@@ -116,8 +132,12 @@ internal fun ShortsScreen(
                 modifier = Modifier.fillMaxSize(),
             ) { page ->
                 Box(modifier = Modifier.fillMaxSize()) {
-                    if (page == currentIndex && source == null) {
-                        val short = items[page]
+                    val short = items[page]
+                    AnimatedVisibility(
+                        visible = page != currentIndex || frameReadyFor != current?.id,
+                        enter = fadeIn(animationSpec = tween(MotionSpec.TAB_TRANSITION_MS)),
+                        exit = fadeOut(animationSpec = tween(MotionSpec.TAB_TRANSITION_MS)),
+                    ) {
                         AsyncImage(
                             model = short.thumbnailUrl,
                             contentDescription = null,
