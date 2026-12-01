@@ -95,6 +95,13 @@ class VideoRepositoryImpl(
         videoId: String,
         maxHeight: Int?,
         settings: AppSettings,
+    ): Result<VideoDetails> = videoDetails(videoId, maxHeight, settings, includeRelated = true)
+
+    override suspend fun videoDetails(
+        videoId: String,
+        maxHeight: Int?,
+        settings: AppSettings,
+        includeRelated: Boolean,
     ): Result<VideoDetails> =
         result {
             val json = freshPlayer(videoId)
@@ -107,7 +114,11 @@ class VideoRepositoryImpl(
                     settings.audioFormat,
                     settings.preferredOriginalAudio,
                 )
-            details.copy(related = (details.related + relatedFromNext(videoId)).distinctBy { it.id })
+            if (includeRelated) {
+                details.copy(related = (details.related + relatedFromNext(videoId)).distinctBy { it.id })
+            } else {
+                details
+            }
         }
 
     override suspend fun search(
