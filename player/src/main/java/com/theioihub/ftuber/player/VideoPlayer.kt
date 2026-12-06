@@ -438,49 +438,56 @@ fun VideoPlayer(
             visible = controlsVisible,
             enter = fadeIn(animationSpec = tween(MotionSpec.CONTROL_FADE_MS)),
             exit = fadeOut(animationSpec = tween(MotionSpec.CONTROL_FADE_MS)),
+            modifier = Modifier.align(Alignment.TopCenter),
         ) {
-            Box(
-                modifier =
-                    Modifier
-                        .fillMaxSize()
-                        .then(if (isFullscreen) Modifier.displayCutoutPadding() else Modifier),
-            ) {
-                PlayerTopBar(
-                    onBack = {
-                        if (isFullscreen) onFullscreenChange(false) else onMinimize()
-                    },
-                    onOpenAudioTracks = {
-                        showTrackSelector = true
-                        interactionTick += 1
-                    },
-                    onOpenQuality = {
-                        showQualitySelector = true
-                        interactionTick += 1
-                    },
-                    onOpenSettings = {
-                        showSettingsSheet = true
-                        interactionTick += 1
-                    },
-                    modifier = Modifier.align(Alignment.TopCenter),
-                )
+            PlayerTopBar(
+                onBack = {
+                    if (isFullscreen) onFullscreenChange(false) else onMinimize()
+                },
+                onOpenAudioTracks = {
+                    showTrackSelector = true
+                    interactionTick += 1
+                },
+                onOpenQuality = {
+                    showQualitySelector = true
+                    interactionTick += 1
+                },
+                onOpenSettings = {
+                    showSettingsSheet = true
+                    interactionTick += 1
+                },
+                modifier = if (isFullscreen) Modifier.displayCutoutPadding() else Modifier,
+            )
+        }
 
-                PlayerCenterControls(
-                    isPlaying = isPlaying,
-                    onRewind = { exoPlayer.seekBy(-10_000L) },
-                    onTogglePlay = { if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play() },
-                    onForward = { exoPlayer.seekBy(10_000L) },
-                    modifier = Modifier.align(Alignment.Center),
-                )
+        AnimatedVisibility(
+            visible = controlsVisible,
+            enter = fadeIn(animationSpec = tween(MotionSpec.CONTROL_FADE_MS)),
+            exit = fadeOut(animationSpec = tween(MotionSpec.CONTROL_FADE_MS)),
+            modifier = Modifier.align(Alignment.Center),
+        ) {
+            PlayerCenterControls(
+                isPlaying = isPlaying,
+                onRewind = { exoPlayer.seekBy(-10_000L) },
+                onTogglePlay = { if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play() },
+                onForward = { exoPlayer.seekBy(10_000L) },
+            )
+        }
 
-                PlayerBottomBar(
-                    positionMs = positionMs,
-                    durationMs = durationMs,
-                    isFullscreen = isFullscreen,
-                    onSeekTo = { exoPlayer.seekTo(it) },
-                    onToggleFullscreen = { onFullscreenChange(!isFullscreen) },
-                    modifier = Modifier.align(Alignment.BottomCenter),
-                )
-            }
+        AnimatedVisibility(
+            visible = controlsVisible,
+            enter = fadeIn(animationSpec = tween(MotionSpec.CONTROL_FADE_MS)),
+            exit = fadeOut(animationSpec = tween(MotionSpec.CONTROL_FADE_MS)),
+            modifier = Modifier.align(Alignment.BottomCenter),
+        ) {
+            PlayerBottomBar(
+                positionMs = positionMs,
+                durationMs = durationMs,
+                isFullscreen = isFullscreen,
+                onSeekTo = { exoPlayer.seekTo(it) },
+                onToggleFullscreen = { onFullscreenChange(!isFullscreen) },
+                modifier = if (isFullscreen) Modifier.displayCutoutPadding() else Modifier,
+            )
         }
 
         if (showTrackSelector) {
