@@ -263,6 +263,7 @@ fun VideoPlayer(
     var hasPrepared by remember(videoKey) { mutableStateOf(false) }
     // Per-video settings outlive the sheet and quality switches.
     var videoSettings by remember(videoKey) { mutableStateOf(PlayerVideoSettings()) }
+    var screenModeSelectedByUser by remember(videoKey) { mutableStateOf(false) }
     // AppSettings stores side names (:player owns the enum); the per-video sheet
     // switches can disable either gesture regardless of the persisted side.
     val gestureSides =
@@ -335,6 +336,12 @@ fun VideoPlayer(
         applyTrackCap(trackSelectionTarget, { trackSelectionTarget.newBuilder() }, maxHeight)
     }
 
+    LaunchedEffect(isFullscreen, videoKey) {
+        if (isFullscreen && !screenModeSelectedByUser && videoSettings.screenMode == ScreenMode.FIT.ordinal) {
+            videoSettings = videoSettings.copy(screenMode = ScreenMode.ZOOM.ordinal)
+        }
+    }
+
     LaunchedEffect(source, selectedTrackIndex) {
         // Same ExoPlayer instance: swap the media source in place. The live
         // position and play/pause state survive; only a new video starts over.
@@ -353,7 +360,7 @@ fun VideoPlayer(
     }
 
     LaunchedEffect(interactionTick) {
-        controlsVisible = true
+        if (!controlsVisible) return@LaunchedEffect
         delay(3_000L)
         controlsVisible = false
     }
@@ -401,14 +408,24 @@ fun VideoPlayer(
             durationMs = { durationMs },
             onSeek = { exoPlayer.seekTo(it) },
             onBrightness = { applyBrightness(context, it) },
-            onScreenMode = { mode -> videoSettings = videoSettings.copy(screenMode = mode.ordinal) },
+            onScreenMode = { mode ->
+                screenModeSelectedByUser = true
+                videoSettings = videoSettings.copy(screenMode = mode.ordinal)
+            },
             onVolume = { normalized ->
                 val target =
                     (normalized * maxStreamVolume).toInt().coerceIn(0, maxStreamVolume)
                 audioManager?.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0)
             },
             onMinimize = onMinimize,
-            onInteract = { interactionTick += 1 },
+            onInteract = {
+                controlsVisible = true
+                interactionTick += 1
+            },
+            onTap = {
+                controlsVisible = !controlsVisible
+                interactionTick += 1
+            },
             gestureSides = gestureSides,
             initialBrightness = initialBrightness,
             initialVolume = initialVolume,
@@ -504,7 +521,10 @@ fun VideoPlayer(
                 settings = settings,
                 onSetting = onSetting,
                 videoSettings = videoSettings,
-                onVideoSettings = { videoSettings = it },
+                onVideoSettings = {
+                    if (it.screenMode != videoSettings.screenMode) screenModeSelectedByUser = true
+                    videoSettings = it
+                },
                 appliedMaxHeight = maxHeight,
                 onAudioTracks = {
                     showSettingsSheet = false

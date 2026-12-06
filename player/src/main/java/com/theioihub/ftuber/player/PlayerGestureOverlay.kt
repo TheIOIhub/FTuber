@@ -82,6 +82,7 @@ fun PlayerGestureOverlay(
     initialVolume: Float = 0.5f,
     gestureSides: Pair<GestureSide, GestureSide> = GestureSide.LEFT to GestureSide.RIGHT,
     showHoldHint: Boolean = true,
+    onTap: () -> Unit = onInteract,
 ) {
     val density = LocalDensity.current
     var brightness by remember { mutableFloatStateOf(initialBrightness.coerceIn(0.05f, 1f)) }
@@ -127,7 +128,7 @@ fun PlayerGestureOverlay(
                 .fillMaxSize()
                 .pointerInput(isFullscreen) {
                     detectTapGestures(
-                        onTap = { onInteract() },
+                        onTap = { onTap() },
                         onDoubleTap = { offset ->
                             val target =
                                 PlayerGestures.seekTarget(
@@ -176,7 +177,6 @@ fun PlayerGestureOverlay(
                         var minimizeSent = false
                         var pinchMode: ScreenMode? = null
                         var pinching = false
-                        onInteract()
 
                         fun mayConsume(change: PointerInputChange) =
                             PlayerGestures.shouldConsumeChange(
@@ -208,7 +208,6 @@ fun PlayerGestureOverlay(
                             }
                             if (down.id !in active) {
                                 pressed = false
-                                onInteract()
                                 break
                             }
                             val live = event.changes.filter { it.id in active }
@@ -221,6 +220,7 @@ fun PlayerGestureOverlay(
                                 val distance = (points[0] - points[1]).getDistance()
                                 // Nothing is published or consumed until the fingers
                                 // have actually moved beyond slop.
+                                val pinchAlreadyPassed = slop.pinchPassed
                                 slop.pinchFrame(distance)?.let { mode ->
                                     if (mode != pinchMode) {
                                         pinchMode = mode
@@ -230,6 +230,7 @@ fun PlayerGestureOverlay(
                                 }
                                 if (slop.pinchPassed) {
                                     live.forEach { change -> if (mayConsume(change)) change.consume() }
+                                    if (!pinchAlreadyPassed) onInteract()
                                 }
                                 continue
                             } else if (pinching && active.size < 2) {
@@ -246,9 +247,11 @@ fun PlayerGestureOverlay(
                             val dragAmount = change.positionChangeIgnoreConsumed()
                             accumulated += dragAmount
                             if (!slop.dragPassed && accumulated.getDistance() < touchSlop) continue
+                            val dragJustPassed = !slop.dragPassed
                             val applied = if (slop.dragPassed) dragAmount else accumulated
                             if (mayConsume(change)) change.consume()
                             slop.markDragPassed()
+                            if (dragJustPassed) onInteract()
 
                             if (!isFullscreen) {
                                 // Fullscreen never reaches this branch: no swipe
