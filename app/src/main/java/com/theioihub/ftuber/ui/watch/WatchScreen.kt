@@ -6,6 +6,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.res.Configuration
+import android.view.WindowManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -90,8 +91,17 @@ private fun WatchWindowEffect(
     DisposableEffect(isFullscreen, isLandscape) {
         val window = view.context.findActivity()?.window
         if (window != null) {
-            val controller = WindowCompat.getInsetsController(window, view)
+            val controller = WindowCompat.getInsetsController(window, window.decorView)
             WindowCompat.setDecorFitsSystemWindows(window, !isFullscreen)
+            @Suppress("DEPRECATION")
+            window.attributes = window.attributes.also {
+                it.layoutInDisplayCutoutMode =
+                    if (isFullscreen) {
+                        WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                    } else {
+                        WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT
+                    }
+            }
             if (isFullscreen) {
                 controller.hide(WindowInsetsCompat.Type.systemBars())
                 controller.systemBarsBehavior =
@@ -102,8 +112,14 @@ private fun WatchWindowEffect(
         }
         onDispose {
             if (window != null) {
-                WindowCompat.getInsetsController(window, view).show(WindowInsetsCompat.Type.systemBars())
+                val controller = WindowCompat.getInsetsController(window, window.decorView)
+                controller.show(WindowInsetsCompat.Type.systemBars())
                 WindowCompat.setDecorFitsSystemWindows(window, true)
+                @Suppress("DEPRECATION")
+                window.attributes = window.attributes.also {
+                    it.layoutInDisplayCutoutMode =
+                        WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT
+                }
             }
         }
     }
@@ -132,7 +148,10 @@ internal fun WatchScreen(
     val settingsReady by viewModel.settingsReady.collectAsState()
     // The Activity handles configChanges itself, so rotation does not recreate the
     // player; LocalConfiguration still updates and drives the fullscreen flag.
-    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val configuration = LocalConfiguration.current
+    val isLandscape =
+        configuration.orientation == Configuration.ORIENTATION_LANDSCAPE ||
+            configuration.screenWidthDp > configuration.screenHeightDp
     var isFullscreen by remember { mutableStateOf(false) }
     val scrollState = rememberScrollState()
 

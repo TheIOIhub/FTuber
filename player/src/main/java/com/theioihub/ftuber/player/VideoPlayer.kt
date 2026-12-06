@@ -13,6 +13,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
@@ -368,6 +369,10 @@ fun VideoPlayer(
                 PlayerView(ctx).apply {
                     useController = false
                     player = exoPlayer
+                    isClickable = false
+                    isFocusable = false
+                    isFocusableInTouchMode = false
+                    setOnTouchListener { _, _ -> false }
                     layoutParams =
                         ViewGroup.LayoutParams(
                             ViewGroup.LayoutParams.MATCH_PARENT,
@@ -377,6 +382,10 @@ fun VideoPlayer(
             },
             update = { view ->
                 view.player = exoPlayer
+                view.isClickable = false
+                view.isFocusable = false
+                view.isFocusableInTouchMode = false
+                view.setOnTouchListener { _, _ -> false }
                 view.resizeMode =
                     when (screenMode) {
                         ScreenMode.FIT -> AspectRatioFrameLayout.RESIZE_MODE_FIT
@@ -412,7 +421,10 @@ fun VideoPlayer(
             exit = fadeOut(animationSpec = tween(MotionSpec.CONTROL_FADE_MS)),
         ) {
             PlayerControls(
-                modifier = Modifier.fillMaxSize(),
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .then(if (isFullscreen) Modifier.displayCutoutPadding() else Modifier),
                 isPlaying = isPlaying,
                 positionMs = positionMs,
                 durationMs = durationMs,
