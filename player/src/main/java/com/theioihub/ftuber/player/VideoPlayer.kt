@@ -13,6 +13,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -402,52 +403,7 @@ fun VideoPlayer(
             },
         )
 
-        AnimatedVisibility(
-            visible = controlsVisible,
-            enter = fadeIn(animationSpec = tween(MotionSpec.CONTROL_FADE_MS)),
-            exit = fadeOut(animationSpec = tween(MotionSpec.CONTROL_FADE_MS)),
-        ) {
-            PlayerControls(
-                modifier =
-                    Modifier
-                        .fillMaxSize()
-                        .then(if (isFullscreen) Modifier.displayCutoutPadding() else Modifier),
-                isPlaying = isPlaying,
-                positionMs = positionMs,
-                durationMs = durationMs,
-                isFullscreen = isFullscreen,
-                onBack = {
-                    if (isFullscreen) {
-                        onFullscreenChange(false)
-                    } else {
-                        onMinimize()
-                    }
-                },
-                onTogglePlay = {
-                    if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play()
-                },
-                onRewind = { exoPlayer.seekBy(-10_000L) },
-                onForward = { exoPlayer.seekBy(10_000L) },
-                onSeekTo = { exoPlayer.seekTo(it) },
-                onToggleFullscreen = { onFullscreenChange(!isFullscreen) },
-                onOpenAudioTracks = {
-                    showTrackSelector = true
-                    interactionTick += 1
-                },
-                onOpenQuality = {
-                    showQualitySelector = true
-                    interactionTick += 1
-                },
-                onOpenSettings = {
-                    showSettingsSheet = true
-                    interactionTick += 1
-                },
-            )
-        }
-
-
-        // Topmost: catches drags/pinch everywhere, but does not consume taps so
-        // control buttons remain clickable.
+        // Gesture layer: catches drags/pinch in empty areas (controls are rendered on top).
         PlayerGestureOverlay(
             isFullscreen = isFullscreen,
             currentPositionMs = { exoPlayer.currentPosition },
@@ -477,6 +433,55 @@ fun VideoPlayer(
             initialVolume = initialVolume,
             showHoldHint = settings.holdHint,
         )
+
+        AnimatedVisibility(
+            visible = controlsVisible,
+            enter = fadeIn(animationSpec = tween(MotionSpec.CONTROL_FADE_MS)),
+            exit = fadeOut(animationSpec = tween(MotionSpec.CONTROL_FADE_MS)),
+        ) {
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .then(if (isFullscreen) Modifier.displayCutoutPadding() else Modifier),
+            ) {
+                PlayerTopBar(
+                    onBack = {
+                        if (isFullscreen) onFullscreenChange(false) else onMinimize()
+                    },
+                    onOpenAudioTracks = {
+                        showTrackSelector = true
+                        interactionTick += 1
+                    },
+                    onOpenQuality = {
+                        showQualitySelector = true
+                        interactionTick += 1
+                    },
+                    onOpenSettings = {
+                        showSettingsSheet = true
+                        interactionTick += 1
+                    },
+                    modifier = Modifier.align(Alignment.TopCenter),
+                )
+
+                PlayerCenterControls(
+                    isPlaying = isPlaying,
+                    onRewind = { exoPlayer.seekBy(-10_000L) },
+                    onTogglePlay = { if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play() },
+                    onForward = { exoPlayer.seekBy(10_000L) },
+                    modifier = Modifier.align(Alignment.Center),
+                )
+
+                PlayerBottomBar(
+                    positionMs = positionMs,
+                    durationMs = durationMs,
+                    isFullscreen = isFullscreen,
+                    onSeekTo = { exoPlayer.seekTo(it) },
+                    onToggleFullscreen = { onFullscreenChange(!isFullscreen) },
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                )
+            }
+        }
 
         if (showTrackSelector) {
             ModalBottomSheet(
@@ -544,3 +549,4 @@ fun VideoPlayer(
         }
     }
 }
+

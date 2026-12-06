@@ -1,4 +1,4 @@
-@file:Suppress("FunctionName")
+﻿@file:Suppress("FunctionName")
 
 package com.theioihub.ftuber.ui.watch
 
@@ -144,7 +144,7 @@ internal fun WatchScreen(
     val isLandscape =
         configuration.orientation == Configuration.ORIENTATION_LANDSCAPE ||
             configuration.screenWidthDp > configuration.screenHeightDp
-    var isFullscreen by remember { mutableStateOf(false) }
+    var isFullscreen by remember { mutableStateOf(isLandscape) }
     val scrollState = rememberScrollState()
 
     WatchWindowEffect(isFullscreen = isFullscreen, isLandscape = isLandscape)
@@ -154,19 +154,19 @@ internal fun WatchScreen(
     // restores the normal scrolling page. A manual fullscreen choice in portrait
     // survives until the orientation changes.
     LaunchedEffect(isLandscape) {
-        isFullscreen = isLandscape
+        isFullscreen = true
     }
 
     // Wait for the persisted cap to be seeded before fetching, so the highlighted
     // quality and the applied playback cap can never disagree after a cold start.
     LaunchedEffect(videoId, settingsReady) {
         if (!settingsReady) return@LaunchedEffect
-        isFullscreen = isLandscape
+        isFullscreen = true
         viewModel.load(videoId, effectiveMaxHeight)
     }
 
     // Persist the cap that actually plays, including a stream-error fallback to
-    // «Авто», so a rejected quality is not restored on the next launch.
+    // Â«ÐÐ²Ñ‚Ð¾Â», so a rejected quality is not restored on the next launch.
     LaunchedEffect(effectiveMaxHeight, settingsReady) {
         if (!settingsReady) return@LaunchedEffect
         viewModel.onPlayerSetting("max_height", effectiveMaxHeight)
@@ -305,7 +305,7 @@ private fun WatchDetails(
         Spacer(Modifier.height(6.dp))
         val metadata = listOf(video.viewCountText, video.publishedText).filter { it.isNotBlank() }
         Text(
-            text = metadata.joinToString(" • "),
+            text = metadata.joinToString(" â€¢ "),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -383,3 +383,7 @@ private fun ExpandableDescription(description: String) {
         )
     }
 }
+
+
+
+
