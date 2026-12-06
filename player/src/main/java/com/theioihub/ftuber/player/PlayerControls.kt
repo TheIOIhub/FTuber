@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -211,9 +212,14 @@ fun PlayerControls(
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier = modifier.fillMaxWidth()) {
+    Box(modifier = modifier.fillMaxSize()) {
         Row(
-            modifier = Modifier.fillMaxWidth().background(BarBackground).padding(horizontal = 4.dp),
+            modifier =
+                Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .background(BarBackground)
+                    .padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = onBack) {
@@ -253,7 +259,7 @@ fun PlayerControls(
         }
 
         Row(
-            modifier = Modifier.fillMaxWidth().weight(1f),
+            modifier = Modifier.align(Alignment.Center).fillMaxWidth(),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -308,7 +314,14 @@ fun PlayerControls(
             )
         }
 
-        Column(modifier = Modifier.fillMaxWidth().background(BarBackground).padding(horizontal = 12.dp)) {
+        Column(
+            modifier =
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .background(BarBackground)
+                    .padding(horizontal = 12.dp),
+        ) {
             Slider(
                 value = positionMs.coerceAtMost(durationMs).toFloat(),
                 valueRange = 0f..durationMs.toFloat().coerceAtLeast(1f),

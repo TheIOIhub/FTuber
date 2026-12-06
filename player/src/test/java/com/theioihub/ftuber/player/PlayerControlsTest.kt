@@ -59,7 +59,7 @@ class PlayerControlsTest {
     @Test
     fun progressControls_areThinAndKeepSeekAndTimeLabels() {
         val controls = source("player/src/main/java/com/theioihub/ftuber/player/PlayerControls.kt")
-        val bar = controls.substringAfter("Column(modifier = Modifier.fillMaxWidth().background(BarBackground)")
+        val bar = controls.substringAfter(".align(Alignment.BottomCenter)")
 
         assertTrue("progress slider must be thinner than the default", "Modifier.height(20.dp)" in bar)
         assertTrue("slider thumb must be small", "Modifier.size(10.dp)" in bar)
@@ -67,6 +67,23 @@ class PlayerControlsTest {
         assertTrue("time labels must stay localized", "Formatters.duration(positionMs)" in bar)
         assertTrue("duration label must stay localized", "Formatters.duration(durationMs)" in bar)
         assertTrue("time text must be smaller", "fontSize = 10.sp" in bar)
+    }
+
+    @Test
+    fun controlsLayout_isAnchoredWithoutBlockingMiddleSpacer() {
+        val controls = source("player/src/main/java/com/theioihub/ftuber/player/PlayerControls.kt")
+
+        assertTrue(
+            "root must be a full-size Box so controls anchor without filling gaps",
+            "Box(modifier = modifier.fillMaxSize())" in controls,
+        )
+        assertTrue("top bar must be anchored to top", ".align(Alignment.TopCenter)" in controls)
+        assertTrue("center controls must be anchored to center", ".align(Alignment.Center)" in controls)
+        assertTrue("bottom bar must be anchored to bottom", ".align(Alignment.BottomCenter)" in controls)
+        assertFalse(
+            "no full-height middle spacer row that blocks touches",
+            "fillMaxWidth().weight(1f)" in controls,
+        )
     }
 
     private fun source(relativePath: String): String = File(root, relativePath).readText()
