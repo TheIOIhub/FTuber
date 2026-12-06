@@ -83,10 +83,7 @@ private tailrec fun Context.findActivity(): Activity? =
  * every exit, including back navigation away from the route.
  */
 @Composable
-private fun WatchWindowEffect(
-    isFullscreen: Boolean,
-    isLandscape: Boolean,
-) {
+private fun WatchWindowEffect(isFullscreen: Boolean, isLandscape: Boolean) {
     val view = LocalView.current
     DisposableEffect(isFullscreen, isLandscape) {
         val window = view.context.findActivity()?.window
@@ -96,16 +93,12 @@ private fun WatchWindowEffect(
             @Suppress("DEPRECATION")
             window.attributes = window.attributes.also {
                 it.layoutInDisplayCutoutMode =
-                    if (isFullscreen) {
-                        WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
-                    } else {
-                        WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT
-                    }
+                    if (isFullscreen) WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                    else WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT
             }
             if (isFullscreen) {
                 controller.hide(WindowInsetsCompat.Type.systemBars())
-                controller.systemBarsBehavior =
-                    WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             } else {
                 controller.show(WindowInsetsCompat.Type.systemBars())
             }
@@ -117,8 +110,7 @@ private fun WatchWindowEffect(
                 WindowCompat.setDecorFitsSystemWindows(window, true)
                 @Suppress("DEPRECATION")
                 window.attributes = window.attributes.also {
-                    it.layoutInDisplayCutoutMode =
-                        WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT
+                    it.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT
                 }
             }
         }
