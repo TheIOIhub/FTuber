@@ -144,7 +144,7 @@ internal fun WatchScreen(
     val isLandscape =
         configuration.orientation == Configuration.ORIENTATION_LANDSCAPE ||
             configuration.screenWidthDp > configuration.screenHeightDp
-    var isFullscreen by remember { mutableStateOf(isLandscape) }
+    var isFullscreen by remember { mutableStateOf(true) }
     val scrollState = rememberScrollState()
 
     WatchWindowEffect(isFullscreen = isFullscreen, isLandscape = isLandscape)
@@ -383,6 +383,8 @@ private fun ExpandableDescription(description: String) {
         )
     }
 }
+
+
 
 
 
