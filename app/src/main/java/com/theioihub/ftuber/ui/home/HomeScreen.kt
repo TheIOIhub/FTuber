@@ -2,6 +2,12 @@
 
 package com.theioihub.ftuber.ui.home
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -40,20 +46,21 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
-import coil.cache.DiskCache
-import coil.decode.GifDecoder
-import coil.decode.ImageDecoderDecoder
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import com.theioihub.ftuber.R
 import com.theioihub.ftuber.domain.model.HomeCategory
 import com.theioihub.ftuber.domain.model.Short
@@ -70,15 +77,15 @@ internal fun HomeScreen(
     modifier: Modifier = Modifier,
 ) {
     val viewModel: HomeViewModel = hiltViewModel()
-    val uiState by viewModel.state.collectAsState()
-    val selectedCategory by viewModel.category.collectAsState()
-    val shorts by viewModel.shorts.collectAsState()
-    val positions by viewModel.positions.collectAsState()
+    val uiState by viewModel.state.collectAsStateWithLifecycle()
+    val selectedCategory by viewModel.category.collectAsStateWithLifecycle()
+    val shorts by viewModel.shorts.collectAsStateWithLifecycle()
+    val positionsState = viewModel.positions.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val loadFailedText = stringResource(R.string.error_load)
     val loadMoreFailedText = stringResource(R.string.error_load_more)
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(viewModel) {
         viewModel.feedback.collect { feedback ->
             snackbarHostState.showSnackbar(
                 when (feedback) {
@@ -100,56 +107,74 @@ internal fun HomeScreen(
                 onSearch = onSearch,
             )
             CategoryChips(selected = selectedCategory) { category -> viewModel.select(category) }
-            when (val state = uiState) {
-                UiState.Loading -> FeedSkeleton()
-                is UiState.Success -> {
-                    if (state.isRefreshing) {
-                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth().height(2.dp))
-                    }
-                    if (state.data.items.isEmpty()) {
-                        EmptyState(onRetry = viewModel::refresh)
-                        return@Column
-                    }
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp), // зменшено з 12.dp на 8.dp для меншого розміру вікна
-                    ) {
-                        itemsIndexed(state.data.items, key = { _, item -> item.id }) { index, video ->
-                            // Додаємо паузу між групами (відео ↔ Shorts)
-                            if (index > 0 && state.data.items[index - 1].id != "SHORTS_DIVIDER") {
-                                Spacer(Modifier.height(20.dp)) // більша пауза перед ShortsShelf
+
+            val screenKey =
+                when (val state = uiState) {
+                    UiState.Loading -> "loading"
+                    is UiState.Error -> "error"
+                    is UiState.Success -> if (state.data.items.isEmpty()) "empty" else "content"
+                }
+
+            AnimatedContent(
+                targetState = screenKey,
+                transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(180)) },
+                label = "home-screen-state",
+                modifier = Modifier.fillMaxSize(),
+            ) { key ->
+                when (key) {
+                    "loading" -> FeedSkeleton()
+                    "error" -> ErrorState(onRetry = viewModel::refresh)
+                    "empty" -> EmptyState(onRetry = viewModel::refresh)
+                    "content" -> {
+                        val state = uiState as? UiState.Success ?: return@AnimatedContent
+                        Column(modifier = Modifier.fillMaxSize()) {
+                            AnimatedVisibility(visible = state.isRefreshing) {
+                                LinearProgressIndicator(
+                                    modifier = Modifier.fillMaxWidth().height(2.dp),
+                                )
                             }
-                            // Use itemScope for semantic HTML and stable scrolling
-                            itemScope {
-                                scope(video.id) {
+                            LazyColumn(
+                                modifier = Modifier.fillMaxSize(),
+                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                items(
+                                    items = state.data.items,
+                                    key = { it.id },
+                                    contentType = { "video" },
+                                ) { video ->
+                                    val onClick = remember(video.id) { { onVideoClick(video.id) } }
+                                    val positionMs by remember(video.id) {
+                                        derivedStateOf { positionsState.value[video.id] }
+                                    }
                                     VideoCard(
                                         video = video,
-                                        onClick = { onVideoClick(video.id) },
-                                        positionMs = positions[video.id],
-                                        key = video.id, // layoutId для плавного зникнення при скролі
+                                        onClick = onClick,
+                                        positionMs = positionMs,
+                                        modifier = Modifier.animateItem(),
                                     )
                                 }
-                            }
-                        }
-                        if (shorts.isNotEmpty()) {
-                            itemScope {
-                                scope("shorts_shelf") {
-                                    ShortsShelf(shorts = shorts, onShortClick = onShortClick)
+                                if (shorts.isNotEmpty()) {
+                                    item(key = "shorts-shelf", contentType = "shorts-shelf") {
+                                        ShortsShelf(shorts = shorts, onShortClick = onShortClick,
+                                            modifier = Modifier.animateItem(),
+                                        )
+                                    }
                                 }
-                            }
-                            Spacer(Modifier.height(20.dp)) // більша пауза після ShortsShelf
-                        }
-                        if (state.data.continuation != null && !state.isRefreshing) {
-                            item {
-                                Button(onClick = viewModel::loadMore, modifier = Modifier.fillMaxWidth()) {
-                                    Text(stringResource(R.string.load_more))
+                                if (state.data.continuation != null && !state.isRefreshing) {
+                                    item(key = "load-more", contentType = "load-more") {
+                                        Button(
+                                            onClick = viewModel::loadMore,
+                                            modifier = Modifier.fillMaxWidth().animateItem(),
+                                        ) {
+                                            Text(stringResource(R.string.load_more))
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
                 }
-                is UiState.Error -> ErrorState(onRetry = viewModel::refresh)
             }
         }
     }
@@ -295,33 +320,46 @@ private fun EmptyState(onRetry: () -> Unit) {
 private fun ShortsShelf(
     shorts: List<Short>,
     onShortClick: (String) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { // зменшено з 8.dp на 6.dp для меншого розміру вікна
+    val context = LocalContext.current
+    Column(modifier = modifier) {
         Text(
             text = stringResource(R.string.shorts_shelf),
             style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.padding(bottom = 4.dp),
+            modifier = Modifier.padding(bottom = 8.dp),
         )
         Row(
             modifier = Modifier.horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(4.dp), // зменшено з 8.dp на 4.dp для меншого розміру вікна
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             shorts.forEach { short ->
+                val onClick = remember(short.id) { { onShortClick(short.id) } }
+                val thumbnailRequest =
+                    remember(short.thumbnailUrl) {
+                        ImageRequest.Builder(context)
+                            .data(short.thumbnailUrl)
+                            .crossfade(250)
+                            .build()
+                    }
                 Column(
                     modifier =
                         Modifier
                             .width(104.dp)
-                            .clickable { onShortClick(short.id) },
+                            .clickable(onClick = onClick),
                 ) {
-                    rememberCachedAsyncImage(
-                        model = short.thumbnailUrl,
+                    AsyncImage(
+                        model = thumbnailRequest,
                         contentDescription = null,
+                        contentScale = ContentScale.Crop,
                         modifier =
                             Modifier
                                 .fillMaxWidth()
                                 .aspectRatio(9f / 16f)
-                                .clip(RoundedCornerShape(8.dp)),
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(MaterialTheme.colorScheme.surfaceVariant),
                     )
+                    Spacer(Modifier.height(4.dp))
                     Text(
                         text = short.title,
                         style = MaterialTheme.typography.bodySmall,
@@ -332,61 +370,4 @@ private fun ShortsShelf(
             }
         }
     }
-}
-
-/**
- * Creates a configured ImageLoader with optimized caching for YouTube-like feeds.
- * This provides:
- * - Disk cache: up to 100MB for thumbnails, 50MB for avatars
- * - Memory cache: LRU strategy with reasonable size limits
- * - Preferred formats: WEBP/AVIF for best quality/size ratio
- */
-@Composable
-internal fun rememberCachedImageLoader(): coil.ImageLoader {
-    return remember {
-        coil.ImageLoader.Builder(context)
-            .components {
-                add(coil.decode.GifDecoder.Factory())
-                add(coil.decode.ImageDecoderDecoder.Factory())
-            }
-            .memoryCache {
-                // Memory cache: LRU with 256MB max, keeping recently used images
-                coil.cache.DiskCache.Builder()
-                    .directory(File.createTempFile("ftuber_cache", null, context.cacheDir).parent)
-                    .maxSize(100 * 1024 * 1024L) // 100 MB
-                    .build()
-            }
-            .diskCache {
-                coil.cache.DiskCache.Builder()
-                    .directory(File.createTempFile("ftuber_disk_cache", null, context.cacheDir).parent)
-                    .maxSize(50 * 1024 * 1024L) // 50 MB
-                    .build()
-            }
-            .crossfade(true) // Smooth fade-in for cached images
-            .build()
-    }
-}
-
-/**
- * Creates a cached AsyncImage painter with optimized image loading.
- * Uses rememberAsyncImagePainter internally for automatic caching, memory reuse,
- * and crossfade transitions between load states.
- */
-@Composable
-internal fun rememberCachedAsyncImage(
-    model: Any,
-    contentDescription: String? = null,
-    modifier: androidx.compose.ui.Modifier = androidx.compose.ui.Modifier,
-    contentScale: androidx.compose.ui.layout.ContentScale = androidx.compose.ui.layout.ContentScale.Crop,
-) {
-    val imageLoader = rememberCachedImageLoader()
-    androidx.compose.material3.AsyncImage(
-        painter = androidx.compose.runtime.rememberAsyncImagePainter(
-            model = model,
-            imageLoader = imageLoader,
-        ),
-        contentDescription = contentDescription,
-        modifier = modifier,
-        contentScale = contentScale,
-    )
 }
