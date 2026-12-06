@@ -1,11 +1,10 @@
-package com.theioihub.ftuber.player
+﻿package com.theioihub.ftuber.player
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -16,6 +15,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -35,6 +35,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.abs
 import kotlinx.coroutines.delay
 
 // Step 5 pins both the visible lifetime and the fade to the same duration.
@@ -42,6 +43,7 @@ private val INDICATOR_DURATION_MS = MotionSpec.GESTURE_INDICATOR_MS.toLong()
 
 /** A press is a hold once it survives this delay without a drag or release. */
 private const val HOLD_HINT_DELAY_MS = 400L
+private const val DOUBLE_TAP_TIMEOUT_MS = 280L
 
 private sealed interface GestureIndicator {
     data class Brightness(val value: Float) : GestureIndicator
@@ -82,6 +84,7 @@ fun PlayerGestureOverlay(
     initialVolume: Float = 0.5f,
     gestureSides: Pair<GestureSide, GestureSide> = GestureSide.LEFT to GestureSide.RIGHT,
     showHoldHint: Boolean = true,
+    onTap: () -> Unit = onInteract,
 ) {
     val density = LocalDensity.current
     var brightness by remember { mutableFloatStateOf(initialBrightness.coerceIn(0.05f, 1f)) }
@@ -121,26 +124,24 @@ fun PlayerGestureOverlay(
         holdHintVisible = true
     }
 
+    var lastTapAtMs by remember { mutableLongStateOf(0L) }
+    var lastTapX by remember { mutableFloatStateOf(0f) }
+    var lastTapY by remember { mutableFloatStateOf(0f) }
+    var pendingTap by remember { mutableStateOf<Offset?>(null) }
+
+    LaunchedEffect(pendingTap) {
+        val tap = pendingTap ?: return@LaunchedEffect
+        delay(DOUBLE_TAP_TIMEOUT_MS)
+        if (pendingTap == tap) {
+            pendingTap = null
+            onTap()
+        }
+    }
+
     Box(
         modifier =
             modifier
                 .fillMaxSize()
-                .pointerInput(isFullscreen) {
-                    detectTapGestures(
-                        onTap = { onInteract() },
-                        onDoubleTap = { offset ->
-                            val target =
-                                PlayerGestures.seekTarget(
-                                    tapX = offset.x,
-                                    width = size.width.toFloat(),
-                                    currentMs = currentPositionMs(),
-                                    durationMs = durationMs(),
-                                )
-                            onSeek(target)
-                            onInteract()
-                        },
-                    )
-                }
                 .pointerInput(isFullscreen, gestureSides) {
                     awaitEachGesture {
                         val down =
@@ -160,8 +161,6 @@ fun PlayerGestureOverlay(
                                 edgeDp = edgePx,
                             )
                         if (startedInEdge) {
-                            // Leave the whole gesture untouched: no down, move or up
-                            // change is consumed, so the OS keeps its edge gesture.
                             pressed = false
                             return@awaitEachGesture
                         }
@@ -170,13 +169,14 @@ fun PlayerGestureOverlay(
                         val active = mutableMapOf(down.id to down.position)
                         val edgeStarts = mutableSetOf<PointerId>()
                         val touchSlop = with(density) { 8.dp.toPx() }
+                        val doubleTapSlop = with(density) { 48.dp.toPx() }
                         val slop = GestureSlopState(touchSlop)
                         var accumulated = Offset.Zero
                         var downwardDrag = 0f
                         var minimizeSent = false
                         var pinchMode: ScreenMode? = null
                         var pinching = false
-                        onInteract()
+                        var consumedDrag = false
 
                         fun mayConsume(change: PointerInputChange) =
                             PlayerGestures.shouldConsumeChange(
@@ -208,7 +208,32 @@ fun PlayerGestureOverlay(
                             }
                             if (down.id !in active) {
                                 pressed = false
-                                onInteract()
+                                if (!consumedDrag && !pinching && active.isEmpty()) {
+                                    val now = System.currentTimeMillis()
+                                    val dt = now - lastTapAtMs
+                                    val dx = abs(start.x - lastTapX)
+                                    val dy = abs(start.y - lastTapY)
+                                    if (dt in 0..DOUBLE_TAP_TIMEOUT_MS && dx <= doubleTapSlop && dy <= doubleTapSlop) {
+                                        pendingTap = null
+                                        lastTapAtMs = 0L
+                                        val target =
+                                            PlayerGestures.seekTarget(
+                                                tapX = start.x,
+                                                width = size.width.toFloat(),
+                                                currentMs = currentPositionMs(),
+                                                durationMs = durationMs(),
+                                            )
+                                        onSeek(target)
+                                        onInteract()
+                                    } else {
+                                        lastTapAtMs = now
+                                        lastTapX = start.x
+                                        lastTapY = start.y
+                                        pendingTap = start
+                                    }
+                                } else {
+                                    pendingTap = null
+                                }
                                 break
                             }
                             val live = event.changes.filter { it.id in active }
@@ -221,6 +246,7 @@ fun PlayerGestureOverlay(
                                 val distance = (points[0] - points[1]).getDistance()
                                 // Nothing is published or consumed until the fingers
                                 // have actually moved beyond slop.
+                                val pinchAlreadyPassed = slop.pinchPassed
                                 slop.pinchFrame(distance)?.let { mode ->
                                     if (mode != pinchMode) {
                                         pinchMode = mode
@@ -230,6 +256,8 @@ fun PlayerGestureOverlay(
                                 }
                                 if (slop.pinchPassed) {
                                     live.forEach { change -> if (mayConsume(change)) change.consume() }
+                                    consumedDrag = true
+                                    if (!pinchAlreadyPassed) onInteract()
                                 }
                                 continue
                             } else if (pinching && active.size < 2) {
@@ -246,9 +274,12 @@ fun PlayerGestureOverlay(
                             val dragAmount = change.positionChangeIgnoreConsumed()
                             accumulated += dragAmount
                             if (!slop.dragPassed && accumulated.getDistance() < touchSlop) continue
+                            val dragJustPassed = !slop.dragPassed
                             val applied = if (slop.dragPassed) dragAmount else accumulated
                             if (mayConsume(change)) change.consume()
                             slop.markDragPassed()
+                            consumedDrag = true
+                            if (dragJustPassed) onInteract()
 
                             if (!isFullscreen) {
                                 // Fullscreen never reaches this branch: no swipe
@@ -339,3 +370,4 @@ fun PlayerGestureOverlay(
         }
     }
 }
+

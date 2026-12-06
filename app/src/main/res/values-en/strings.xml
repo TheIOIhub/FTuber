@@ -63,6 +63,8 @@
     <string name="shorts_refresh">Refresh</string>
     <string name="home_refresh">Refresh</string>
     <string name="shorts_empty">No short videos available</string>
+    <string name="shorts_end_of_feed">You\'ve seen all fresh shorts</string>
+    <string name="shorts_refresh_feed">Refresh feed</string>
 
     <!-- Task 9: control overlay; English fallback for the Ukrainian defaults. -->
     <string name="shorts_hide_controls">Hide controls</string>

@@ -110,6 +110,7 @@ internal fun ShortsScreen(
     val actionError by viewModel.actionError.collectAsState()
     val loadMoreError by viewModel.loadMoreError.collectAsState()
     val indexOffset by viewModel.indexOffset.collectAsState()
+    val hasMore by viewModel.hasMore.collectAsState()
     val scope = rememberCoroutineScope()
 
     var player by remember { mutableStateOf<Player?>(null) }
@@ -287,6 +288,30 @@ internal fun ShortsScreen(
                     )
                     TextButton(onClick = viewModel::loadMore) {
                         Text(text = stringResource(R.string.retry), color = FTuberGreen)
+                    }
+                }
+            } else if (!hasMore && items.isNotEmpty() && currentIndex >= items.lastIndex) {
+                Row(
+                    modifier =
+                        Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = 80.dp, start = 16.dp, end = 16.dp)
+                            .background(Color.Black.copy(alpha = 0.78f))
+                            .padding(horizontal = 12.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.shorts_end_of_feed),
+                        color = Color.White,
+                        fontSize = 12.sp,
+                    )
+                    TextButton(
+                        onClick = {
+                            viewModel.refresh()
+                            scope.launch { pagerState.scrollToPage(0) }
+                        },
+                    ) {
+                        Text(text = stringResource(R.string.shorts_refresh_feed), color = FTuberGreen)
                     }
                 }
             }

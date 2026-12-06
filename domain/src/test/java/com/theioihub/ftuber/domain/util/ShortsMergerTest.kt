@@ -35,11 +35,28 @@ class ShortsMergerTest {
         assertEquals(emptyList<Short>(), ShortsMerger.merge(emptyList(), next))
     }
 
-    private fun short(id: String) =
+    @Test
+    fun mergeShortsPages_spreadsSameChannelWhenPossible() {
+        val current = listOf(short("a", "ch1"))
+        val next =
+            ShortsPage(
+                listOf(short("b", "ch1"), short("c", "ch2"), short("d", "ch1")),
+                null,
+            )
+
+        val merged = ShortsMerger.merge(current, next)
+
+        assertEquals(listOf("a", "c", "b", "d"), merged.map { it.id })
+    }
+
+    private fun short(
+        id: String,
+        channelName: String = "Channel-$id",
+    ) =
         Short(
             id = id,
             title = "Title-$id",
-            channelName = "Channel-$id",
+            channelName = channelName,
             thumbnailUrl = "https://example.test/$id.jpg",
             durationMillis = 15_000L,
         )

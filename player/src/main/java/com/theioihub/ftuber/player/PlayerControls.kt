@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -48,16 +49,11 @@ import com.theioihub.ftuber.domain.util.Formatters
 internal val AccentGreen = Color(0xFF35D07F)
 private val BarBackground = Color.Black.copy(alpha = 0.45f)
 
-/** Pure lookup used both by the selector and by the Media3 source rebuild. */
 fun selectAudioTrack(
     tracks: List<AudioTrack>,
     index: Int,
 ): AudioTrack? = tracks.getOrNull(index)
 
-/**
- * Standalone audio-track picker. Step 3's settings sheet reuses this exact
- * composable, so it does not own a sheet or any player state.
- */
 @Composable
 @Suppress("FunctionName")
 fun AudioTrackSelector(
@@ -105,13 +101,11 @@ fun AudioTrackSelector(
     }
 }
 
-/** One quality entry. `maxHeight == null` is «Авто» — no cap at all. */
 internal data class QualityOption(
     val label: String,
     val maxHeight: Int?,
 )
 
-/** The exact nine quality labels, shared by the player sheet and Step 3's settings sheet. */
 internal val qualityOptions: List<QualityOption> =
     listOf(
         QualityOption("Авто", null),
@@ -125,10 +119,6 @@ internal val qualityOptions: List<QualityOption> =
         QualityOption("2160p", 2160),
     )
 
-/**
- * Standalone quality picker. Step 3's settings sheet reuses this exact
- * composable and [qualityOptions], so there is no second copy of the ladder.
- */
 @Composable
 @Suppress("FunctionName")
 fun QualitySelector(
@@ -136,8 +126,6 @@ fun QualitySelector(
     onSelect: (Int?) -> Unit,
     showHigher: Boolean = false,
 ) {
-    // The sheet's catalog decides which rungs exist; the shared ladder remains
-    // the single source of their labels and heights.
     val offered = PlayerSettingsRows.qualityOptions(showHigher)
     val visibleOptions =
         qualityOptions.filter { option ->
@@ -188,11 +176,105 @@ fun QualitySelector(
     }
 }
 
-/**
- * Custom Step 1 controls: top (back, PiP unavailable, audio-track and quality
- * icons), center (±10 s and play/pause), bottom (time, slider, fullscreen).
- * No standard player chrome.
- */
+@Composable
+@Suppress("FunctionName")
+fun PlayerTopBar(
+    onBack: () -> Unit,
+    onOpenAudioTracks: () -> Unit,
+    onOpenQuality: () -> Unit,
+    onOpenSettings: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier.fillMaxWidth().background(BarBackground).padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(onClick = onBack) {
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.player_back), tint = Color.White)
+        }
+        Text(text = stringResource(R.string.player_pip_unavailable), color = Color.White.copy(alpha = 0.55f), fontSize = 12.sp, modifier = Modifier.weight(1f))
+        IconButton(onClick = onOpenAudioTracks) {
+            Icon(Icons.Default.Audiotrack, contentDescription = stringResource(R.string.player_audio_track), tint = Color.White)
+        }
+        IconButton(onClick = onOpenQuality) {
+            Icon(Icons.Default.HighQuality, contentDescription = stringResource(R.string.player_audio_video_quality), tint = Color.White)
+        }
+        IconButton(onClick = onOpenSettings) {
+            Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.player_settings_open), tint = Color.White)
+        }
+    }
+}
+
+@Composable
+@Suppress("FunctionName")
+fun PlayerCenterControls(
+    isPlaying: Boolean,
+    onRewind: () -> Unit,
+    onTogglePlay: () -> Unit,
+    onForward: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(text = stringResource(R.string.player_rewind), color = Color.White, fontSize = 16.sp, modifier = Modifier.clickable(onClick = onRewind).padding(horizontal = 16.dp, vertical = 12.dp))
+        Box(modifier = Modifier.clickable(onClick = onTogglePlay).background(AccentGreen.copy(alpha = 0.25f)).padding(12.dp), contentAlignment = Alignment.Center) {
+            if (isPlaying) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(modifier = Modifier.width(5.dp).height(24.dp).background(AccentGreen))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Box(modifier = Modifier.width(5.dp).height(24.dp).background(AccentGreen))
+                }
+            } else {
+                Icon(Icons.Filled.PlayArrow, contentDescription = stringResource(R.string.player_play), tint = AccentGreen, modifier = Modifier.height(28.dp))
+            }
+        }
+        Text(text = stringResource(R.string.player_forward), color = Color.White, fontSize = 16.sp, modifier = Modifier.clickable(onClick = onForward).padding(horizontal = 16.dp, vertical = 12.dp))
+    }
+}
+
+@Composable
+@Suppress("FunctionName")
+fun PlayerBottomBar(
+    positionMs: Long,
+    durationMs: Long,
+    isFullscreen: Boolean,
+    onSeekTo: (Long) -> Unit,
+    onToggleFullscreen: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier.fillMaxWidth().background(BarBackground).padding(horizontal = 12.dp)) {
+        Slider(
+            value = positionMs.coerceAtMost(durationMs).toFloat(),
+            valueRange = 0f..durationMs.toFloat().coerceAtLeast(1f),
+            onValueChange = { onSeekTo(it.toLong()) },
+            modifier = Modifier.height(20.dp),
+            thumb = { Box(modifier = Modifier.size(10.dp).background(AccentGreen, CircleShape)) },
+            colors = SliderDefaults.colors(thumbColor = AccentGreen, activeTrackColor = AccentGreen),
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(text = Formatters.duration(positionMs), color = Color.White, fontSize = 10.sp)
+            Spacer(modifier = Modifier.weight(1f))
+            if (durationMs <= 0L) {
+                Text(text = stringResource(R.string.player_live), color = AccentGreen, fontSize = 10.sp)
+                Spacer(modifier = Modifier.width(8.dp))
+            } else {
+                Text(text = Formatters.duration(durationMs), color = Color.White, fontSize = 10.sp)
+                Spacer(modifier = Modifier.width(8.dp))
+            }
+            IconButton(onClick = onToggleFullscreen) {
+                Icon(
+                    if (isFullscreen) Icons.Filled.FullscreenExit else Icons.Filled.Fullscreen,
+                    contentDescription = stringResource(if (isFullscreen) R.string.player_exit_fullscreen else R.string.player_fullscreen),
+                    tint = AccentGreen,
+                )
+            }
+        }
+    }
+}
+
 @Composable
 @Suppress("FunctionName")
 fun PlayerControls(
@@ -211,141 +293,9 @@ fun PlayerControls(
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier = modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.fillMaxWidth().background(BarBackground).padding(horizontal = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(onClick = onBack) {
-                Icon(
-                    Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = stringResource(R.string.player_back),
-                    tint = Color.White,
-                )
-            }
-            Text(
-                text = stringResource(R.string.player_pip_unavailable),
-                color = Color.White.copy(alpha = 0.55f),
-                fontSize = 12.sp,
-                modifier = Modifier.weight(1f),
-            )
-            IconButton(onClick = onOpenAudioTracks) {
-                Icon(
-                    Icons.Default.Audiotrack,
-                    contentDescription = stringResource(R.string.player_audio_track),
-                    tint = Color.White,
-                )
-            }
-            IconButton(onClick = onOpenQuality) {
-                Icon(
-                    Icons.Default.HighQuality,
-                    contentDescription = stringResource(R.string.player_audio_video_quality),
-                    tint = Color.White,
-                )
-            }
-            IconButton(onClick = onOpenSettings) {
-                Icon(
-                    Icons.Filled.Settings,
-                    contentDescription = stringResource(R.string.player_settings_open),
-                    tint = Color.White,
-                )
-            }
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth().weight(1f),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = stringResource(R.string.player_rewind),
-                color = Color.White,
-                fontSize = 16.sp,
-                modifier =
-                    Modifier.clickable(onClick = onRewind).padding(horizontal = 16.dp, vertical = 12.dp),
-            )
-            Box(
-                modifier =
-                    Modifier
-                        .clickable(onClick = onTogglePlay)
-                        .background(AccentGreen.copy(alpha = 0.25f))
-                        .padding(12.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (isPlaying) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier =
-                                Modifier
-                                    .width(5.dp)
-                                    .height(24.dp)
-                                    .background(AccentGreen),
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Box(
-                            modifier =
-                                Modifier
-                                    .width(5.dp)
-                                    .height(24.dp)
-                                    .background(AccentGreen),
-                        )
-                    }
-                } else {
-                    Icon(
-                        Icons.Filled.PlayArrow,
-                        contentDescription = stringResource(R.string.player_play),
-                        tint = AccentGreen,
-                        modifier = Modifier.height(28.dp),
-                    )
-                }
-            }
-            Text(
-                text = stringResource(R.string.player_forward),
-                color = Color.White,
-                fontSize = 16.sp,
-                modifier =
-                    Modifier.clickable(onClick = onForward).padding(horizontal = 16.dp, vertical = 12.dp),
-            )
-        }
-
-        Column(modifier = Modifier.fillMaxWidth().background(BarBackground).padding(horizontal = 12.dp)) {
-            Slider(
-                value = positionMs.coerceAtMost(durationMs).toFloat(),
-                valueRange = 0f..durationMs.toFloat().coerceAtLeast(1f),
-                onValueChange = { onSeekTo(it.toLong()) },
-                modifier = Modifier.height(20.dp),
-                thumb = {
-                    Box(
-                        modifier = Modifier.size(10.dp).background(AccentGreen, CircleShape),
-                    )
-                },
-                colors =
-                    SliderDefaults.colors(
-                        thumbColor = AccentGreen,
-                        activeTrackColor = AccentGreen,
-                    ),
-            )
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(text = Formatters.duration(positionMs), color = Color.White, fontSize = 10.sp)
-                Spacer(modifier = Modifier.weight(1f))
-                if (durationMs <= 0L) {
-                    Text(text = stringResource(R.string.player_live), color = AccentGreen, fontSize = 10.sp)
-                    Spacer(modifier = Modifier.width(8.dp))
-                } else {
-                    Text(text = Formatters.duration(durationMs), color = Color.White, fontSize = 10.sp)
-                    Spacer(modifier = Modifier.width(8.dp))
-                }
-                IconButton(onClick = onToggleFullscreen) {
-                    Icon(
-                        if (isFullscreen) Icons.Filled.FullscreenExit else Icons.Filled.Fullscreen,
-                        contentDescription =
-                            stringResource(
-                                if (isFullscreen) R.string.player_exit_fullscreen else R.string.player_fullscreen,
-                            ),
-                        tint = AccentGreen,
-                    )
-                }
-            }
-        }
+    Column(modifier = modifier.fillMaxSize()) {
+        PlayerTopBar(onBack = onBack, onOpenAudioTracks = onOpenAudioTracks, onOpenQuality = onOpenQuality, onOpenSettings = onOpenSettings)
+        PlayerCenterControls(isPlaying = isPlaying, onRewind = onRewind, onTogglePlay = onTogglePlay, onForward = onForward, modifier = Modifier.weight(1f))
+        PlayerBottomBar(positionMs = positionMs, durationMs = durationMs, isFullscreen = isFullscreen, onSeekTo = onSeekTo, onToggleFullscreen = onToggleFullscreen)
     }
 }

@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -103,7 +104,7 @@ class HomeViewModel
             val generation = refreshGeneration
             shortsJob =
                 viewModelScope.launch {
-                    repo.shorts(null).fold(
+                    repo.shortsRefresh().fold(
                         onSuccess = { page ->
                             val firstPage = page.copy(items = reshuffleForRefresh(page.items, generation))
                             _shorts.value = ShortsMerger.merge(emptyList(), firstPage)
@@ -117,8 +118,18 @@ class HomeViewModel
             if (category == selectedCategory.value) return
             refreshGeneration = 0
             selectedCategory.value = category
-            _state.value = UiState.Loading
-            load(category, continuation = null, append = false)
+            loadJob?.cancel()
+            loadJob =
+                viewModelScope.launch {
+                    val cached = videoDao.observeByKey(cacheKey(category)).first()
+                    _state.value =
+                        if (cached.isNotEmpty()) {
+                            UiState.Success(FeedPage(cached, null), isRefreshing = true)
+                        } else {
+                            UiState.Loading
+                        }
+                    fetch(category, continuation = null, append = false)
+                }
         }
 
         fun refresh() {
@@ -149,11 +160,19 @@ class HomeViewModel
                         // Refresh keeps the old content visible while the new page is fetched.
                         _state.value = current.copy(isRefreshing = true)
                     }
-                    repo.home(category, continuation).fold(
-                        onSuccess = { page -> applySuccess(category, page, append) },
-                        onFailure = { error -> applyFailure(error, append) },
-                    )
+                    fetch(category, continuation, append)
                 }
+        }
+
+        private suspend fun fetch(
+            category: HomeCategory,
+            continuation: String?,
+            append: Boolean,
+        ) {
+            repo.home(category, continuation).fold(
+                onSuccess = { page -> applySuccess(category, page, append) },
+                onFailure = { error -> applyFailure(error, append) },
+            )
         }
 
         private suspend fun applySuccess(

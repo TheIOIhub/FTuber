@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalMaterial3Api::class)
+﻿@file:OptIn(ExperimentalMaterial3Api::class)
 
 package com.theioihub.ftuber.player
 
@@ -13,6 +13,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
@@ -99,7 +101,7 @@ internal interface RepeatModeSink {
     var repeatMode: Int
 }
 
-/** Applies the per-video «Повторювати» switch to Media3. */
+/** Applies the per-video Â«ÐŸÐ¾Ð²Ñ‚Ð¾Ñ€ÑŽÐ²Ð°Ñ‚Ð¸Â» switch to Media3. */
 internal fun applyRepeatMode(
     sink: RepeatModeSink,
     enabled: Boolean,
@@ -148,7 +150,7 @@ internal interface TrackSelectionTarget {
  * already chosen one video rung per source, but Media3 still filters that rung
  * by height: a player created at 360p keeps its stale cap forever unless it is
  * refreshed here, so a 1080p upgrade would render black video with audio.
- * `null` («Авто») clears the constraint again.
+ * `null` (Â«ÐÐ²Ñ‚Ð¾Â») clears the constraint again.
  */
 internal fun applyTrackCap(
     target: TrackSelectionTarget,
@@ -262,6 +264,7 @@ fun VideoPlayer(
     var hasPrepared by remember(videoKey) { mutableStateOf(false) }
     // Per-video settings outlive the sheet and quality switches.
     var videoSettings by remember(videoKey) { mutableStateOf(PlayerVideoSettings()) }
+    var screenModeSelectedByUser by remember(videoKey) { mutableStateOf(false) }
     // AppSettings stores side names (:player owns the enum); the per-video sheet
     // switches can disable either gesture regardless of the persisted side.
     val gestureSides =
@@ -334,6 +337,12 @@ fun VideoPlayer(
         applyTrackCap(trackSelectionTarget, { trackSelectionTarget.newBuilder() }, maxHeight)
     }
 
+    LaunchedEffect(isFullscreen, videoKey) {
+        if (isFullscreen && !screenModeSelectedByUser && videoSettings.screenMode == ScreenMode.FIT.ordinal) {
+            videoSettings = videoSettings.copy(screenMode = ScreenMode.ZOOM.ordinal)
+        }
+    }
+
     LaunchedEffect(source, selectedTrackIndex) {
         // Same ExoPlayer instance: swap the media source in place. The live
         // position and play/pause state survive; only a new video starts over.
@@ -352,7 +361,7 @@ fun VideoPlayer(
     }
 
     LaunchedEffect(interactionTick) {
-        controlsVisible = true
+        if (!controlsVisible) return@LaunchedEffect
         delay(3_000L)
         controlsVisible = false
     }
@@ -368,6 +377,10 @@ fun VideoPlayer(
                 PlayerView(ctx).apply {
                     useController = false
                     player = exoPlayer
+                    isClickable = false
+                    isFocusable = false
+                    isFocusableInTouchMode = false
+                    setOnTouchListener { _, _ -> false }
                     layoutParams =
                         ViewGroup.LayoutParams(
                             ViewGroup.LayoutParams.MATCH_PARENT,
@@ -377,6 +390,10 @@ fun VideoPlayer(
             },
             update = { view ->
                 view.player = exoPlayer
+                view.isClickable = false
+                view.isFocusable = false
+                view.isFocusableInTouchMode = false
+                view.setOnTouchListener { _, _ -> false }
                 view.resizeMode =
                     when (screenMode) {
                         ScreenMode.FIT -> AspectRatioFrameLayout.RESIZE_MODE_FIT
@@ -386,20 +403,31 @@ fun VideoPlayer(
             },
         )
 
+        // Gesture layer: catches drags/pinch in empty areas (controls are rendered on top).
         PlayerGestureOverlay(
             isFullscreen = isFullscreen,
             currentPositionMs = { exoPlayer.currentPosition },
             durationMs = { durationMs },
             onSeek = { exoPlayer.seekTo(it) },
             onBrightness = { applyBrightness(context, it) },
-            onScreenMode = { mode -> videoSettings = videoSettings.copy(screenMode = mode.ordinal) },
+            onScreenMode = { mode ->
+                screenModeSelectedByUser = true
+                videoSettings = videoSettings.copy(screenMode = mode.ordinal)
+            },
             onVolume = { normalized ->
                 val target =
                     (normalized * maxStreamVolume).toInt().coerceIn(0, maxStreamVolume)
                 audioManager?.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0)
             },
             onMinimize = onMinimize,
-            onInteract = { interactionTick += 1 },
+            onInteract = {
+                controlsVisible = true
+                interactionTick += 1
+            },
+            onTap = {
+                controlsVisible = !controlsVisible
+                interactionTick += 1
+            },
             gestureSides = gestureSides,
             initialBrightness = initialBrightness,
             initialVolume = initialVolume,
@@ -410,27 +438,12 @@ fun VideoPlayer(
             visible = controlsVisible,
             enter = fadeIn(animationSpec = tween(MotionSpec.CONTROL_FADE_MS)),
             exit = fadeOut(animationSpec = tween(MotionSpec.CONTROL_FADE_MS)),
+            modifier = Modifier.align(Alignment.TopCenter),
         ) {
-            PlayerControls(
-                modifier = Modifier.fillMaxSize(),
-                isPlaying = isPlaying,
-                positionMs = positionMs,
-                durationMs = durationMs,
-                isFullscreen = isFullscreen,
+            PlayerTopBar(
                 onBack = {
-                    if (isFullscreen) {
-                        onFullscreenChange(false)
-                    } else {
-                        onMinimize()
-                    }
+                    if (isFullscreen) onFullscreenChange(false) else onMinimize()
                 },
-                onTogglePlay = {
-                    if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play()
-                },
-                onRewind = { exoPlayer.seekBy(-10_000L) },
-                onForward = { exoPlayer.seekBy(10_000L) },
-                onSeekTo = { exoPlayer.seekTo(it) },
-                onToggleFullscreen = { onFullscreenChange(!isFullscreen) },
                 onOpenAudioTracks = {
                     showTrackSelector = true
                     interactionTick += 1
@@ -443,6 +456,37 @@ fun VideoPlayer(
                     showSettingsSheet = true
                     interactionTick += 1
                 },
+                modifier = if (isFullscreen) Modifier.displayCutoutPadding() else Modifier,
+            )
+        }
+
+        AnimatedVisibility(
+            visible = controlsVisible,
+            enter = fadeIn(animationSpec = tween(MotionSpec.CONTROL_FADE_MS)),
+            exit = fadeOut(animationSpec = tween(MotionSpec.CONTROL_FADE_MS)),
+            modifier = Modifier.align(Alignment.Center),
+        ) {
+            PlayerCenterControls(
+                isPlaying = isPlaying,
+                onRewind = { exoPlayer.seekBy(-10_000L) },
+                onTogglePlay = { if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play() },
+                onForward = { exoPlayer.seekBy(10_000L) },
+            )
+        }
+
+        AnimatedVisibility(
+            visible = controlsVisible,
+            enter = fadeIn(animationSpec = tween(MotionSpec.CONTROL_FADE_MS)),
+            exit = fadeOut(animationSpec = tween(MotionSpec.CONTROL_FADE_MS)),
+            modifier = Modifier.align(Alignment.BottomCenter),
+        ) {
+            PlayerBottomBar(
+                positionMs = positionMs,
+                durationMs = durationMs,
+                isFullscreen = isFullscreen,
+                onSeekTo = { exoPlayer.seekTo(it) },
+                onToggleFullscreen = { onFullscreenChange(!isFullscreen) },
+                modifier = if (isFullscreen) Modifier.displayCutoutPadding() else Modifier,
             )
         }
 
@@ -492,7 +536,10 @@ fun VideoPlayer(
                 settings = settings,
                 onSetting = onSetting,
                 videoSettings = videoSettings,
-                onVideoSettings = { videoSettings = it },
+                onVideoSettings = {
+                    if (it.screenMode != videoSettings.screenMode) screenModeSelectedByUser = true
+                    videoSettings = it
+                },
                 appliedMaxHeight = maxHeight,
                 onAudioTracks = {
                     showSettingsSheet = false
@@ -509,3 +556,4 @@ fun VideoPlayer(
         }
     }
 }
+

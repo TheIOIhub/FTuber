@@ -63,6 +63,8 @@
     <string name="shorts_refresh">Оновити</string>
     <string name="home_refresh">Оновити</string>
     <string name="shorts_empty">Короткі відео недоступні</string>
+    <string name="shorts_end_of_feed">Ви переглянули всі свіжі шорти</string>
+    <string name="shorts_refresh_feed">Оновити стрічку</string>
 
     <!-- Task 9: control overlay; Ukrainian default, English fallback in values-en. -->
     <string name="shorts_hide_controls">Сховати елементи керування</string>

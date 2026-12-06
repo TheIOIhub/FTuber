@@ -61,10 +61,19 @@ class FinalFixStructureTest {
         val screen = source("app/src/main/java/com/theioihub/ftuber/ui/home/HomeScreen.kt")
         val viewModel = source("app/src/main/java/com/theioihub/ftuber/ui/home/HomeViewModel.kt")
 
-        assertTrue(screen.contains("val shorts by viewModel.shorts.collectAsState()"))
-        assertTrue(screen.contains("ShortsShelf(shorts = shorts, onShortClick = onShortClick)"))
+        assertTrue(
+            screen.contains("val shorts by viewModel.shorts.collectAsStateWithLifecycle()") ||
+                screen.contains("val shorts by viewModel.shorts.collectAsState()"),
+        )
+        assertTrue(
+            "home shelf should render the real shorts feed",
+            screen.contains("ShortsShelf(shorts = shorts, onShortClick = onShortClick"),
+        )
         assertFalse("ordinary Home videos must not masquerade as Shorts", screen.contains("state.data.items.take(6)"))
-        assertTrue(viewModel.contains("repo.shorts(null)"))
+        assertTrue(
+            "home shelf should load shorts through repository",
+            viewModel.contains("repo.shorts(null)") || viewModel.contains("repo.shortsRefresh()"),
+        )
         assertTrue(viewModel.contains("ShortsMerger.merge("))
     }
 

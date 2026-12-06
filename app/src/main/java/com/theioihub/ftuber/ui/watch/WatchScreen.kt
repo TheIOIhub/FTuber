@@ -1,4 +1,4 @@
-@file:Suppress("FunctionName")
+﻿@file:Suppress("FunctionName")
 
 package com.theioihub.ftuber.ui.watch
 
@@ -6,6 +6,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.res.Configuration
+import android.view.WindowManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -82,28 +83,35 @@ private tailrec fun Context.findActivity(): Activity? =
  * every exit, including back navigation away from the route.
  */
 @Composable
-private fun WatchWindowEffect(
-    isFullscreen: Boolean,
-    isLandscape: Boolean,
-) {
+private fun WatchWindowEffect(isFullscreen: Boolean, isLandscape: Boolean) {
     val view = LocalView.current
     DisposableEffect(isFullscreen, isLandscape) {
         val window = view.context.findActivity()?.window
         if (window != null) {
-            val controller = WindowCompat.getInsetsController(window, view)
+            val controller = WindowCompat.getInsetsController(window, window.decorView)
             WindowCompat.setDecorFitsSystemWindows(window, !isFullscreen)
+            @Suppress("DEPRECATION")
+            window.attributes = window.attributes.also {
+                it.layoutInDisplayCutoutMode =
+                    if (isFullscreen) WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                    else WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT
+            }
             if (isFullscreen) {
                 controller.hide(WindowInsetsCompat.Type.systemBars())
-                controller.systemBarsBehavior =
-                    WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             } else {
                 controller.show(WindowInsetsCompat.Type.systemBars())
             }
         }
         onDispose {
             if (window != null) {
-                WindowCompat.getInsetsController(window, view).show(WindowInsetsCompat.Type.systemBars())
+                val controller = WindowCompat.getInsetsController(window, window.decorView)
+                controller.show(WindowInsetsCompat.Type.systemBars())
                 WindowCompat.setDecorFitsSystemWindows(window, true)
+                @Suppress("DEPRECATION")
+                window.attributes = window.attributes.also {
+                    it.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT
+                }
             }
         }
     }
@@ -132,8 +140,11 @@ internal fun WatchScreen(
     val settingsReady by viewModel.settingsReady.collectAsState()
     // The Activity handles configChanges itself, so rotation does not recreate the
     // player; LocalConfiguration still updates and drives the fullscreen flag.
-    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
-    var isFullscreen by remember { mutableStateOf(false) }
+    val configuration = LocalConfiguration.current
+    val isLandscape =
+        configuration.orientation == Configuration.ORIENTATION_LANDSCAPE ||
+            configuration.screenWidthDp > configuration.screenHeightDp
+    var isFullscreen by remember { mutableStateOf(true) }
     val scrollState = rememberScrollState()
 
     WatchWindowEffect(isFullscreen = isFullscreen, isLandscape = isLandscape)
@@ -143,19 +154,19 @@ internal fun WatchScreen(
     // restores the normal scrolling page. A manual fullscreen choice in portrait
     // survives until the orientation changes.
     LaunchedEffect(isLandscape) {
-        isFullscreen = isLandscape
+        isFullscreen = true
     }
 
     // Wait for the persisted cap to be seeded before fetching, so the highlighted
     // quality and the applied playback cap can never disagree after a cold start.
     LaunchedEffect(videoId, settingsReady) {
         if (!settingsReady) return@LaunchedEffect
-        isFullscreen = isLandscape
+        isFullscreen = true
         viewModel.load(videoId, effectiveMaxHeight)
     }
 
     // Persist the cap that actually plays, including a stream-error fallback to
-    // «Авто», so a rejected quality is not restored on the next launch.
+    // Â«ÐÐ²Ñ‚Ð¾Â», so a rejected quality is not restored on the next launch.
     LaunchedEffect(effectiveMaxHeight, settingsReady) {
         if (!settingsReady) return@LaunchedEffect
         viewModel.onPlayerSetting("max_height", effectiveMaxHeight)
@@ -294,7 +305,7 @@ private fun WatchDetails(
         Spacer(Modifier.height(6.dp))
         val metadata = listOf(video.viewCountText, video.publishedText).filter { it.isNotBlank() }
         Text(
-            text = metadata.joinToString(" • "),
+            text = metadata.joinToString(" â€¢ "),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -372,3 +383,11 @@ private fun ExpandableDescription(description: String) {
         )
     }
 }
+
+
+
+
+
+
+
+

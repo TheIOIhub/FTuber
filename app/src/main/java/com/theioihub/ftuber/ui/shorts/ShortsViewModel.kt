@@ -70,6 +70,9 @@ class ShortsViewModel
         private val _loadMoreError = MutableStateFlow<Throwable?>(null)
         val loadMoreError: StateFlow<Throwable?> = _loadMoreError.asStateFlow()
 
+        private val _hasMore = MutableStateFlow(true)
+        val hasMore: StateFlow<Boolean> = _hasMore.asStateFlow()
+
         /** Public baseline per clip, upgraded by an authenticated read for the settled clip. */
         private val _engagement = MutableStateFlow<Map<String, ShortEngagement>>(emptyMap())
         val engagement: StateFlow<Map<String, ShortEngagement>> = _engagement.asStateFlow()
@@ -84,6 +87,7 @@ class ShortsViewModel
 
         private var continuation: String? = null
         private var loadJob: Job? = null
+        private var emptyAppendRetries = 0
 
         private var currentIndex = 0
         private var pageChangeDebouncing = false
@@ -99,11 +103,13 @@ class ShortsViewModel
         fun load() {
             loadJob?.cancel()
             continuation = null
+            emptyAppendRetries = 0
             _loadMoreError.value = null
+            _hasMore.value = true
             _state.value = UiState.Loading
             loadJob =
                 viewModelScope.launch {
-                    repo.shorts(null).fold(
+                    repo.shortsRefresh().fold(
                         onSuccess = { page -> applyPage(page, append = false) },
                         onFailure = { error -> _state.value = UiState.Error(error) },
                     )
@@ -137,17 +143,35 @@ class ShortsViewModel
             _state.value = current.copy(isRefreshing = true)
             loadJob =
                 viewModelScope.launch {
-                    repo.shorts(next).fold(
-                        onSuccess = { page ->
-                            _loadMoreError.value = null
-                            applyPage(page, append = true)
-                        },
-                        onFailure = { error ->
-                            _loadMoreError.value = error
-                            val latest = _state.value as? UiState.Success ?: current
-                            _state.value = latest.copy(isRefreshing = false)
-                        },
-                    )
+                    var token: String? = next
+                    var retries = 0
+                    while (token != null) {
+                        var shouldContinue = false
+                        repo.shorts(token).fold(
+                            onSuccess = { page ->
+                                _loadMoreError.value = null
+                                val beforeSize = (_state.value as? UiState.Success)?.data?.size ?: 0
+                                applyPage(page, append = true)
+                                val afterSize = (_state.value as? UiState.Success)?.data?.size ?: 0
+                                val added = afterSize > beforeSize
+                                if (added) {
+                                    emptyAppendRetries = 0
+                                } else if (continuation != null && retries < 3) {
+                                    retries += 1
+                                    emptyAppendRetries = retries
+                                    token = continuation
+                                    shouldContinue = true
+                                }
+                            },
+                            onFailure = { error ->
+                                _loadMoreError.value = error
+                                val latest = _state.value as? UiState.Success ?: current
+                                _state.value = latest.copy(isRefreshing = false)
+                                token = null
+                            },
+                        )
+                        if (!shouldContinue) break
+                    }
                 }
         }
 
@@ -161,6 +185,9 @@ class ShortsViewModel
             authenticatedEngagementIds.clear()
             pendingEngagementIds.clear()
             _loadMoreError.value = null
+            emptyAppendRetries = 0
+            continuation = null
+            _hasMore.value = true
             val previous = _state.value as? UiState.Success
             loadJob?.cancel()
             _state.value = if (previous != null) previous.copy(isRefreshing = true) else UiState.Loading
@@ -416,8 +443,10 @@ class ShortsViewModel
                 currentIndex = 0
                 pageChangeJob?.cancel()
                 pageChangeDebouncing = false
+                emptyAppendRetries = 0
             }
             continuation = page.continuation
+            _hasMore.value = page.continuation != null
             _state.value = UiState.Success(items)
             if (append) trimFeed()
         }

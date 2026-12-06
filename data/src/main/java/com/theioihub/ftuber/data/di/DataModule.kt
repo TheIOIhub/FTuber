@@ -34,7 +34,12 @@ object DataModule {
     fun provideVideoRepository(
         client: InnerTubeClient,
         accounts: AccountRepository,
-    ): VideoRepository = VideoRepositoryImpl(client, accounts)
+    ): VideoRepository =
+        VideoRepositoryImpl(
+            client = client,
+            accounts = accounts,
+            shortsQueries = VideoRepositoryImpl.DEFAULT_SHORTS_SEARCH_QUERIES.shuffled(),
+        )
 
     @Provides
     @Singleton

@@ -1,5 +1,6 @@
 package com.theioihub.ftuber.data.repository
 
+import android.util.Log
 import com.theioihub.ftuber.data.network.AccountUnauthorizedException
 import com.theioihub.ftuber.data.network.InnerTubeClient
 import com.theioihub.ftuber.data.parser.RendererParser
@@ -9,6 +10,7 @@ import com.theioihub.ftuber.domain.model.CommentsPage
 import com.theioihub.ftuber.domain.model.FeedPage
 import com.theioihub.ftuber.domain.model.HomeCategory
 import com.theioihub.ftuber.domain.model.ReactionKind
+import com.theioihub.ftuber.domain.model.Short
 import com.theioihub.ftuber.domain.model.ShortEngagement
 import com.theioihub.ftuber.domain.model.ShortsPage
 import com.theioihub.ftuber.domain.model.Video
@@ -16,6 +18,9 @@ import com.theioihub.ftuber.domain.model.VideoDetails
 import com.theioihub.ftuber.domain.repository.AccountRepository
 import com.theioihub.ftuber.domain.repository.VideoRepository
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
@@ -35,18 +40,22 @@ class VideoRepositoryImpl(
     private val client: InnerTubeClient,
     private val accounts: AccountRepository,
     private val parser: RendererParser = RendererParser,
+    shortsQueries: List<String> = DEFAULT_SHORTS_SEARCH_QUERIES,
 ) : VideoRepository {
     /** Sticky for the session: a rejected FEshorts browse stays rejected. */
     private var shortsUseSearch = false
 
-    /**
-     * A fresh feed request must not replay the query that produced the feed on
-     * screen. The first page uses query 0, so the first refresh starts at 1.
-     */
-    private var shortsRefreshCursor = 1
+    /** Session query order; shuffled by default so different sessions get different mixes. */
+    private val shortsQueries = shortsQueries.ifEmpty { DEFAULT_SHORTS_SEARCH_QUERIES }.toMutableList()
 
-    /** Ids already shown in this session; refresh never replays them. */
-    private val seenShortIds = mutableSetOf<String>()
+    /** Cursor over [shortsQueries] for mixed search batches. */
+    private var shortsQueryCursor = 0
+
+    /** Ids already shown in this session; used to avoid repeats. */
+    private val seenShortIds = LinkedHashSet<String>()
+    private var shortsSeenFilteredCount = 0
+    private var shortsEmptyBatchCount = 0
+    private var shortsRefreshCount = 0
 
     override suspend fun home(
         category: HomeCategory,
@@ -65,45 +74,59 @@ class VideoRepositoryImpl(
     override suspend fun shorts(continuation: String?): Result<ShortsPage> =
         result {
             if (continuation.isNullOrBlank()) shortsUseSearch = false
-            val page =
-                if (shortsUseSearch) {
-                    shortsFromSearch(continuation)
-                } else {
-                    try {
-                        parser.parseShorts(client.browse(SHORTS_BROWSE_ID, continuation))
-                    } catch (failure: IOException) {
-                        // Some installs reject FEshorts outright; the same direct
-                        // youtubei search endpoint still returns short clips.
-                        shortsUseSearch = true
-                        shortsFromSearch(null)
-                    }
-                }
-            val items = page.items.distinctBy { it.id }
-            seenShortIds.addAll(items.map { it.id })
-            page.copy(items = items)
+            var currentContinuation = continuation
+            var attempts = 0
+            var lastPage = ShortsPage(emptyList(), null)
+            while (attempts < MAX_SHORTS_SKIP_ATTEMPTS) {
+                attempts += 1
+                val page = fetchShortsPage(currentContinuation)
+                val fresh = page.items.filterFreshShorts()
+                lastPage = page.copy(items = fresh)
+                if (fresh.isNotEmpty() || page.continuation.isNullOrBlank()) break
+                if (page.continuation == currentContinuation) break
+                currentContinuation = page.continuation
+            }
+            lastPage
         }
 
     /**
-     * Manual refresh deliberately bypasses FEshorts (which returns the same
-     * ranked feed every time) and walks the direct-search queries. A page whose
-     * clips were all already shown is skipped, so repeated refreshes keep
-     * bringing new clips instead of cycling through the same five feeds.
+     * Manual refresh bypasses FEshorts and returns a mixed batch from multiple
+     * search queries. Already-seen ids are filtered out; if a batch is empty the
+     * next queries are tried so refresh keeps bringing new clips.
      */
     override suspend fun shortsRefresh(): Result<ShortsPage> =
         result {
+            shortsRefreshCount += 1
             shortsUseSearch = true
-            var freshPage = ShortsPage(emptyList(), null)
-            for (attempt in SHORTS_SEARCH_QUERIES.indices) {
-                val index = shortsRefreshCursor % SHORTS_SEARCH_QUERIES.size
-                shortsRefreshCursor += 1
-                val page = shortsFromSearch("$SHORTS_SEARCH_PAGE_PREFIX$index")
-                val fresh = page.items.distinctBy { it.id }.filter { seenShortIds.add(it.id) }
+            var batch = ShortsPage(emptyList(), null)
+            for (attempt in 0 until shortsQueries.size.coerceAtLeast(1)) {
+                val candidate = fetchMixedSearchBatch(shortsQueryCursor)
+                shortsQueryCursor = nextBatchCursor(shortsQueryCursor)
+                val fresh = candidate.items.filterFreshShorts()
                 if (fresh.isNotEmpty()) {
-                    freshPage = page.copy(items = fresh)
+                    batch = candidate.copy(items = fresh)
                     break
                 }
+                shortsEmptyBatchCount += 1
             }
-            freshPage
+            if (batch.items.isEmpty()) {
+                // Exhausted current cycle: reshuffle queries and allow seen ids to be rediscovered.
+                shortsQueries.shuffle()
+                shortsQueryCursor = 0
+                seenShortIds.clear()
+                val candidate = fetchMixedSearchBatch(shortsQueryCursor)
+                shortsQueryCursor = nextBatchCursor(shortsQueryCursor)
+                batch = candidate.copy(items = candidate.items.distinctBy { it.id })
+                seenShortIds.addAll(batch.items.map { it.id })
+                trimSeenShortIds()
+            }
+            runCatching {
+                Log.d(
+                    "FTuberShorts",
+                    "refresh#$shortsRefreshCount items=${batch.items.size} seenFiltered=$shortsSeenFilteredCount emptyBatches=$shortsEmptyBatchCount seenIds=${seenShortIds.size}",
+                )
+            }
+            batch
         }
 
     /** Legacy callers keep their signature and get the default format preferences. */
@@ -333,29 +356,90 @@ class VideoRepositoryImpl(
             Result.failure(failure)
         }
 
-    /**
-     * Search results carry no continuation token, so the fallback pages through
-     * a fixed list of direct `youtubei/v1/search` queries. The synthetic tokens
-     * only index that list; they are never sent to the endpoint.
-     */
-    private suspend fun shortsFromSearch(continuation: String?): ShortsPage {
-        val pageIndex =
-            continuation
-                ?.removePrefix(SHORTS_SEARCH_PAGE_PREFIX)
-                ?.toIntOrNull()
-                ?.takeIf { it in SHORTS_SEARCH_QUERIES.indices }
-                ?: 0
-        val searchContinuation = continuation?.takeUnless { it.startsWith(SHORTS_SEARCH_PAGE_PREFIX) }
-        val page =
-            parser.parseShorts(client.search(SHORTS_SEARCH_QUERIES[pageIndex], searchContinuation))
-        val next =
-            page.continuation
-                ?: if (pageIndex < SHORTS_SEARCH_QUERIES.lastIndex) {
-                    "$SHORTS_SEARCH_PAGE_PREFIX${pageIndex + 1}"
+    private suspend fun fetchShortsPage(continuation: String?): ShortsPage {
+        if (!continuation.isNullOrBlank() && continuation.startsWith(SHORTS_SEARCH_PAGE_PREFIX)) {
+            val batchIndex =
+                continuation.removePrefix(SHORTS_SEARCH_PAGE_PREFIX).toIntOrNull()?.coerceAtLeast(0) ?: 0
+            return fetchMixedSearchBatch(batchIndex)
+        }
+
+        if (shortsUseSearch) {
+            val page = fetchMixedSearchBatch(shortsQueryCursor)
+            shortsQueryCursor = nextBatchCursor(shortsQueryCursor)
+            return page
+        }
+
+        return try {
+            val token = accounts.accessToken().getOrNull()?.takeIf { it.isNotBlank() }
+            val json =
+                if (token != null && continuation.isNullOrBlank()) {
+                    runCatching { client.browseAccount(SHORTS_BROWSE_ID, token) }
+                        .getOrElse { client.browse(SHORTS_BROWSE_ID, continuation) }
                 } else {
-                    null
+                    client.browse(SHORTS_BROWSE_ID, continuation)
                 }
-        return page.copy(continuation = next)
+            parser.parseShorts(json)
+        } catch (failure: IOException) {
+            // Some installs reject FEshorts outright; the same direct
+            // youtubei search endpoint still returns short clips.
+            shortsUseSearch = true
+            val page = fetchMixedSearchBatch(shortsQueryCursor)
+            shortsQueryCursor = nextBatchCursor(shortsQueryCursor)
+            page
+        }
+    }
+
+    private fun nextBatchCursor(current: Int): Int =
+        (current + SHORTS_REFRESH_BATCH_QUERIES).mod(shortsQueries.size.coerceAtLeast(1))
+
+    /**
+     * Builds one mixed batch from several search queries. This gives breadth and
+     * diversity instead of walking a single query deeply. Continuation advances to
+     * the next batch cursor.
+     */
+    private suspend fun fetchMixedSearchBatch(batchIndex: Int): ShortsPage {
+        val queries = shortsQueries
+        if (queries.isEmpty()) return ShortsPage(emptyList(), null)
+
+        val start = batchIndex.mod(queries.size)
+        val batchSize = SHORTS_REFRESH_BATCH_QUERIES.coerceAtMost(queries.size)
+        val picked = (0 until batchSize).map { offset -> queries[(start + offset).mod(queries.size)] }
+
+        val items =
+            coroutineScope {
+                picked
+                    .map { query -> async { parser.parseShorts(client.search(query, null)).items } }
+                    .awaitAll()
+                    .flatten()
+                    .distinctBy { it.id }
+            }
+
+        val nextCursor = (start + batchSize).mod(queries.size)
+        // Stop after one full cycle through the query pool unless a future refresh
+        // resets/reshuffles; continuation still allows another pass through pool.
+        val continuation = "$SHORTS_SEARCH_PAGE_PREFIX$nextCursor"
+        return ShortsPage(items = items, continuation = continuation)
+    }
+
+    private fun List<Short>.filterFreshShorts(): List<Short> {
+        val fresh = ArrayList<Short>(size)
+        for (item in this) {
+            if (rememberSeenShort(item.id)) fresh += item else shortsSeenFilteredCount++
+        }
+        return fresh
+    }
+
+    private fun rememberSeenShort(id: String): Boolean {
+        if (!seenShortIds.add(id)) return false
+        trimSeenShortIds()
+        return true
+    }
+
+    private fun trimSeenShortIds() {
+        while (seenShortIds.size > MAX_SEEN_SHORT_IDS) {
+            val oldest = seenShortIds.iterator().next()
+            seenShortIds.remove(oldest)
+        }
     }
 
     private suspend fun freshPlayer(videoId: String): JSONObject =
@@ -390,7 +474,7 @@ class VideoRepositoryImpl(
             HomeCategory.FOR_YOU -> error("FOR_YOU uses browse, not search")
         }
 
-    private companion object {
+    internal companion object {
         const val FOR_YOU_BROWSE_ID = "FEwhat_to_watch"
         const val SHORTS_BROWSE_ID = "FEshorts"
         const val HISTORY_BROWSE_ID = "FEhistory"
@@ -403,7 +487,31 @@ class VideoRepositoryImpl(
         const val CREATE_COMMENT_ENDPOINT = "comment/create_comment"
         const val CREATE_REPLY_ENDPOINT = "comment/create_comment_reply"
         const val SHORTS_SEARCH_PAGE_PREFIX = "shorts-search-page:"
-        val SHORTS_SEARCH_QUERIES =
-            listOf("shorts", "funny shorts", "music shorts", "dance shorts", "shorts Ukraine")
+        const val MAX_SHORTS_SKIP_ATTEMPTS = 4
+        const val SHORTS_REFRESH_BATCH_QUERIES = 3
+        const val MAX_SEEN_SHORT_IDS = 3000
+        val DEFAULT_SHORTS_SEARCH_QUERIES =
+            listOf(
+                "shorts",
+                "funny shorts",
+                "music shorts",
+                "dance shorts",
+                "gaming shorts",
+                "tech shorts",
+                "science shorts",
+                "sports shorts",
+                "news shorts",
+                "movie shorts",
+                "cooking shorts",
+                "travel shorts",
+                "animals shorts",
+                "comedy shorts",
+                "art shorts",
+                "shorts Ukraine",
+                "смішні шорти",
+                "музика шорти",
+                "ігри шорти",
+                "технології шорти",
+            )
     }
 }

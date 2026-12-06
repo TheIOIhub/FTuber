@@ -58,7 +58,7 @@ class ShortsViewModelTest {
             advanceUntilIdle()
 
             assertEquals(listOf(short("a"), short("b")), (viewModel.state.value as UiState.Success).data)
-            assertEquals(listOf<String?>(null), repo.shortsCalls)
+            assertEquals(1, repo.refreshCalls.size)
             viewModel.viewModelScope.cancel()
         }
 
@@ -82,7 +82,7 @@ class ShortsViewModelTest {
 
             val state = viewModel.state.value as UiState.Success
             assertEquals(listOf(short("a"), short("b"), short("c"), short("d")), state.data)
-            assertEquals(listOf<String?>(null, "c1"), repo.shortsCalls)
+            assertEquals(listOf<String?>("c1"), repo.shortsCalls)
             assertEquals(null, viewModel.loadMoreError.value)
             viewModel.viewModelScope.cancel()
         }
@@ -90,22 +90,24 @@ class ShortsViewModelTest {
     @Test
     fun refresh_loadsFreshClipsInsteadOfReshufflingTheOldFeed() =
         runTest(mainDispatcher.dispatcher) {
+            val initial = listOf(short("a"), short("b"))
             val fresh = listOf(short("x"), short("y"), short("z"))
             val repo =
                 FakeVideoRepository(
-                    shortsPages = mutableListOf(ShortsPage(listOf(short("a"), short("b")), "c1")),
-                    refreshPage = ShortsPage(fresh, null),
+                    shortsPages = mutableListOf(ShortsPage(emptyList(), null)),
+                    refreshPages = mutableListOf(ShortsPage(initial, "c1"), ShortsPage(fresh, null)),
                 )
             val viewModel = ShortsViewModel(repo, FakeAccounts(), FakeSettingsRepository())
 
             viewModel.load()
             advanceUntilIdle()
+            assertEquals(initial, (viewModel.state.value as UiState.Success).data)
+
             viewModel.refresh()
             advanceUntilIdle()
 
             assertEquals(fresh, (viewModel.state.value as UiState.Success).data)
-            assertEquals(listOf<String?>(null), repo.shortsCalls)
-            assertEquals(1, repo.refreshCalls.size)
+            assertEquals(2, repo.refreshCalls.size)
             viewModel.viewModelScope.cancel()
         }
 
@@ -114,8 +116,8 @@ class ShortsViewModelTest {
         runTest(mainDispatcher.dispatcher) {
             val repo =
                 FakeVideoRepository(
-                    shortsPages = mutableListOf(ShortsPage(listOf(short("a")), "c1")),
-                    shortsFailAt = 2,
+                    shortsPages = mutableListOf(ShortsPage(listOf(short("a")), "c1"), ShortsPage(emptyList(), null)),
+                    shortsFailAt = 1,
                 )
             val viewModel = ShortsViewModel(repo, FakeAccounts(), FakeSettingsRepository())
 
@@ -234,8 +236,7 @@ class ShortsViewModelTest {
             val repo =
                 FakeVideoRepository(
                     shortsPages = mutableListOf(ShortsPage(listOf(short("d")), null)),
-                    repeatedFirstPage = ShortsPage(listOf(short("old")), "old-c"),
-                    refreshPage = ShortsPage(fresh, "fresh-c"),
+                    refreshPages = mutableListOf(ShortsPage(fresh, "fresh-c"), ShortsPage(fresh, "fresh-c")),
                 )
             val viewModel = ShortsViewModel(repo, FakeAccounts(), FakeSettingsRepository())
 
@@ -254,7 +255,7 @@ class ShortsViewModelTest {
                 listOf(short("c"), short("b"), short("a"), short("d")),
                 (viewModel.state.value as UiState.Success).data,
             )
-            assertEquals(listOf<String?>("fresh-c"), repo.shortsCalls.drop(1))
+            assertEquals(listOf<String?>("fresh-c"), repo.shortsCalls)
             viewModel.viewModelScope.cancel()
         }
 
@@ -438,7 +439,7 @@ class ShortsViewModelTest {
 
             assertEquals(40, viewModel.indexOffset.value)
             assertEquals(47, (viewModel.state.value as UiState.Success).data.size)
-            assertEquals(listOf<String?>("c1"), repo.shortsCalls.drop(1))
+            assertEquals(listOf<String?>("c1"), repo.shortsCalls)
             assertEquals(1, repo.videoDetailsCalls)
             assertTrue(viewModel.streams.value.containsKey("s82"))
             viewModel.viewModelScope.cancel()
@@ -486,7 +487,7 @@ class ShortsViewModelTest {
             viewModel.onPageChanged(items.size - ShortsViewModel.PREFETCH_MARGIN)
             advanceUntilIdle()
 
-            assertEquals(listOf<String?>(null, "c1"), repo.shortsCalls)
+            assertEquals(listOf<String?>("c1"), repo.shortsCalls)
             assertEquals(0, viewModel.indexOffset.value)
 
             // One step earlier must not spend a continuation request.
@@ -503,7 +504,7 @@ class ShortsViewModelTest {
             advanceUntilIdle()
             earlyViewModel.onPageChanged(items.size - ShortsViewModel.PREFETCH_MARGIN - 1)
             advanceUntilIdle()
-            assertEquals(listOf<String?>(null), earlyRepo.shortsCalls)
+            assertTrue(earlyRepo.shortsCalls.isEmpty())
             viewModel.viewModelScope.cancel()
             earlyViewModel.viewModelScope.cancel()
         }
@@ -789,6 +790,7 @@ class ShortsViewModelTest {
         },
         private val repeatedFirstPage: ShortsPage? = null,
         private val refreshPage: ShortsPage? = null,
+        private val refreshPages: MutableList<ShortsPage>? = null,
         private val engagementResult: (String) -> Result<ShortEngagement> = { Result.success(ShortEngagement()) },
         private val reactResult: () -> Result<Unit> = { Result.success(Unit) },
     ) : VideoRepository {
@@ -820,7 +822,13 @@ class ShortsViewModelTest {
 
         override suspend fun shortsRefresh(): Result<ShortsPage> {
             refreshCalls += Unit
-            return Result.success(refreshPage ?: shortsPages.first())
+            if (!refreshPages.isNullOrEmpty()) {
+                val page = if (refreshPages.size == 1) refreshPages.first() else refreshPages.removeAt(0)
+                return Result.success(page)
+            }
+            if (refreshPage != null) return Result.success(refreshPage)
+            val page = if (shortsPages.size == 1) shortsPages.first() else shortsPages.removeAt(0)
+            return Result.success(page)
         }
 
         override suspend fun videoDetails(
