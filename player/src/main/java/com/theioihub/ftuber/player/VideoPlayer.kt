@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalMaterial3Api::class)
+﻿@file:OptIn(ExperimentalMaterial3Api::class)
 
 package com.theioihub.ftuber.player
 
@@ -100,7 +100,7 @@ internal interface RepeatModeSink {
     var repeatMode: Int
 }
 
-/** Applies the per-video «Повторювати» switch to Media3. */
+/** Applies the per-video Â«ÐŸÐ¾Ð²Ñ‚Ð¾Ñ€ÑŽÐ²Ð°Ñ‚Ð¸Â» switch to Media3. */
 internal fun applyRepeatMode(
     sink: RepeatModeSink,
     enabled: Boolean,
@@ -149,7 +149,7 @@ internal interface TrackSelectionTarget {
  * already chosen one video rung per source, but Media3 still filters that rung
  * by height: a player created at 360p keeps its stale cap forever unless it is
  * refreshed here, so a 1080p upgrade would render black video with audio.
- * `null` («Авто») clears the constraint again.
+ * `null` (Â«ÐÐ²Ñ‚Ð¾Â») clears the constraint again.
  */
 internal fun applyTrackCap(
     target: TrackSelectionTarget,
@@ -402,36 +402,6 @@ fun VideoPlayer(
             },
         )
 
-        PlayerGestureOverlay(
-            isFullscreen = isFullscreen,
-            currentPositionMs = { exoPlayer.currentPosition },
-            durationMs = { durationMs },
-            onSeek = { exoPlayer.seekTo(it) },
-            onBrightness = { applyBrightness(context, it) },
-            onScreenMode = { mode ->
-                screenModeSelectedByUser = true
-                videoSettings = videoSettings.copy(screenMode = mode.ordinal)
-            },
-            onVolume = { normalized ->
-                val target =
-                    (normalized * maxStreamVolume).toInt().coerceIn(0, maxStreamVolume)
-                audioManager?.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0)
-            },
-            onMinimize = onMinimize,
-            onInteract = {
-                controlsVisible = true
-                interactionTick += 1
-            },
-            onTap = {
-                controlsVisible = !controlsVisible
-                interactionTick += 1
-            },
-            gestureSides = gestureSides,
-            initialBrightness = initialBrightness,
-            initialVolume = initialVolume,
-            showHoldHint = settings.holdHint,
-        )
-
         AnimatedVisibility(
             visible = controlsVisible,
             enter = fadeIn(animationSpec = tween(MotionSpec.CONTROL_FADE_MS)),
@@ -474,6 +444,39 @@ fun VideoPlayer(
                 },
             )
         }
+
+
+        // Topmost: catches drags/pinch everywhere, but does not consume taps so
+        // control buttons remain clickable.
+        PlayerGestureOverlay(
+            isFullscreen = isFullscreen,
+            currentPositionMs = { exoPlayer.currentPosition },
+            durationMs = { durationMs },
+            onSeek = { exoPlayer.seekTo(it) },
+            onBrightness = { applyBrightness(context, it) },
+            onScreenMode = { mode ->
+                screenModeSelectedByUser = true
+                videoSettings = videoSettings.copy(screenMode = mode.ordinal)
+            },
+            onVolume = { normalized ->
+                val target =
+                    (normalized * maxStreamVolume).toInt().coerceIn(0, maxStreamVolume)
+                audioManager?.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0)
+            },
+            onMinimize = onMinimize,
+            onInteract = {
+                controlsVisible = true
+                interactionTick += 1
+            },
+            onTap = {
+                controlsVisible = !controlsVisible
+                interactionTick += 1
+            },
+            gestureSides = gestureSides,
+            initialBrightness = initialBrightness,
+            initialVolume = initialVolume,
+            showHoldHint = settings.holdHint,
+        )
 
         if (showTrackSelector) {
             ModalBottomSheet(

@@ -49,16 +49,11 @@ import com.theioihub.ftuber.domain.util.Formatters
 internal val AccentGreen = Color(0xFF35D07F)
 private val BarBackground = Color.Black.copy(alpha = 0.45f)
 
-/** Pure lookup used both by the selector and by the Media3 source rebuild. */
 fun selectAudioTrack(
     tracks: List<AudioTrack>,
     index: Int,
 ): AudioTrack? = tracks.getOrNull(index)
 
-/**
- * Standalone audio-track picker. Step 3's settings sheet reuses this exact
- * composable, so it does not own a sheet or any player state.
- */
 @Composable
 @Suppress("FunctionName")
 fun AudioTrackSelector(
@@ -106,13 +101,11 @@ fun AudioTrackSelector(
     }
 }
 
-/** One quality entry. `maxHeight == null` is «Авто» — no cap at all. */
 internal data class QualityOption(
     val label: String,
     val maxHeight: Int?,
 )
 
-/** The exact nine quality labels, shared by the player sheet and Step 3's settings sheet. */
 internal val qualityOptions: List<QualityOption> =
     listOf(
         QualityOption("Авто", null),
@@ -126,10 +119,6 @@ internal val qualityOptions: List<QualityOption> =
         QualityOption("2160p", 2160),
     )
 
-/**
- * Standalone quality picker. Step 3's settings sheet reuses this exact
- * composable and [qualityOptions], so there is no second copy of the ladder.
- */
 @Composable
 @Suppress("FunctionName")
 fun QualitySelector(
@@ -137,8 +126,6 @@ fun QualitySelector(
     onSelect: (Int?) -> Unit,
     showHigher: Boolean = false,
 ) {
-    // The sheet's catalog decides which rungs exist; the shared ladder remains
-    // the single source of their labels and heights.
     val offered = PlayerSettingsRows.qualityOptions(showHigher)
     val visibleOptions =
         qualityOptions.filter { option ->
@@ -189,11 +176,6 @@ fun QualitySelector(
     }
 }
 
-/**
- * Custom Step 1 controls: top (back, PiP unavailable, audio-track and quality
- * icons), center (±10 s and play/pause), bottom (time, slider, fullscreen).
- * No standard player chrome.
- */
 @Composable
 @Suppress("FunctionName")
 fun PlayerControls(
@@ -212,14 +194,9 @@ fun PlayerControls(
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Box(modifier = modifier.fillMaxSize()) {
+    Column(modifier = modifier.fillMaxSize()) {
         Row(
-            modifier =
-                Modifier
-                    .align(Alignment.TopCenter)
-                    .fillMaxWidth()
-                    .background(BarBackground)
-                    .padding(horizontal = 4.dp),
+            modifier = Modifier.fillMaxWidth().background(BarBackground).padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = onBack) {
@@ -259,7 +236,7 @@ fun PlayerControls(
         }
 
         Row(
-            modifier = Modifier.align(Alignment.Center).fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().weight(1f),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -314,14 +291,7 @@ fun PlayerControls(
             )
         }
 
-        Column(
-            modifier =
-                Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .background(BarBackground)
-                    .padding(horizontal = 12.dp),
-        ) {
+        Column(modifier = Modifier.fillMaxWidth().background(BarBackground).padding(horizontal = 12.dp)) {
             Slider(
                 value = positionMs.coerceAtMost(durationMs).toFloat(),
                 valueRange = 0f..durationMs.toFloat().coerceAtLeast(1f),
