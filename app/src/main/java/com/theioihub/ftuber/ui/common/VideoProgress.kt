@@ -2,11 +2,14 @@
 
 package com.theioihub.ftuber.ui.common
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -26,12 +29,17 @@ internal fun VideoProgress(
     durationMillis: Long,
     modifier: Modifier = Modifier,
 ) {
-    val fraction =
+    val targetFraction =
         if (durationMillis > 0L) {
             (positionMs.toFloat() / durationMillis.toFloat()).coerceIn(0f, 1f)
         } else {
             0f
         }
+    val fraction by animateFloatAsState(
+        targetValue = targetFraction,
+        animationSpec = tween(durationMillis = 450),
+        label = "video-progress",
+    )
     val description = stringResource(R.string.video_progress)
     Box(
         modifier =

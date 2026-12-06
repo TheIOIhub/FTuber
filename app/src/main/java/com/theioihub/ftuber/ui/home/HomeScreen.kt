@@ -2,6 +2,12 @@
 
 package com.theioihub.ftuber.ui.home
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -40,18 +46,21 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import com.theioihub.ftuber.R
 import com.theioihub.ftuber.domain.model.HomeCategory
 import com.theioihub.ftuber.domain.model.Short
@@ -68,15 +77,15 @@ internal fun HomeScreen(
     modifier: Modifier = Modifier,
 ) {
     val viewModel: HomeViewModel = hiltViewModel()
-    val uiState by viewModel.state.collectAsState()
-    val selectedCategory by viewModel.category.collectAsState()
-    val shorts by viewModel.shorts.collectAsState()
-    val positions by viewModel.positions.collectAsState()
+    val uiState by viewModel.state.collectAsStateWithLifecycle()
+    val selectedCategory by viewModel.category.collectAsStateWithLifecycle()
+    val shorts by viewModel.shorts.collectAsStateWithLifecycle()
+    val positionsState = viewModel.positions.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val loadFailedText = stringResource(R.string.error_load)
     val loadMoreFailedText = stringResource(R.string.error_load_more)
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(viewModel) {
         viewModel.feedback.collect { feedback ->
             snackbarHostState.showSnackbar(
                 when (feedback) {
@@ -98,43 +107,74 @@ internal fun HomeScreen(
                 onSearch = onSearch,
             )
             CategoryChips(selected = selectedCategory) { category -> viewModel.select(category) }
-            when (val state = uiState) {
-                UiState.Loading -> FeedSkeleton()
-                is UiState.Success -> {
-                    if (state.isRefreshing) {
-                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth().height(2.dp))
-                    }
-                    if (state.data.items.isEmpty()) {
-                        EmptyState(onRetry = viewModel::refresh)
-                        return@Column
-                    }
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        items(state.data.items, key = { it.id }) { video ->
-                            VideoCard(
-                                video = video,
-                                onClick = { onVideoClick(video.id) },
-                                positionMs = positions[video.id],
-                            )
-                        }
-                        if (shorts.isNotEmpty()) {
-                            item {
-                                ShortsShelf(shorts = shorts, onShortClick = onShortClick)
+
+            val screenKey =
+                when (val state = uiState) {
+                    UiState.Loading -> "loading"
+                    is UiState.Error -> "error"
+                    is UiState.Success -> if (state.data.items.isEmpty()) "empty" else "content"
+                }
+
+            AnimatedContent(
+                targetState = screenKey,
+                transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(180)) },
+                label = "home-screen-state",
+                modifier = Modifier.fillMaxSize(),
+            ) { key ->
+                when (key) {
+                    "loading" -> FeedSkeleton()
+                    "error" -> ErrorState(onRetry = viewModel::refresh)
+                    "empty" -> EmptyState(onRetry = viewModel::refresh)
+                    "content" -> {
+                        val state = uiState as? UiState.Success ?: return@AnimatedContent
+                        Column(modifier = Modifier.fillMaxSize()) {
+                            AnimatedVisibility(visible = state.isRefreshing) {
+                                LinearProgressIndicator(
+                                    modifier = Modifier.fillMaxWidth().height(2.dp),
+                                )
                             }
-                        }
-                        if (state.data.continuation != null && !state.isRefreshing) {
-                            item {
-                                Button(onClick = viewModel::loadMore, modifier = Modifier.fillMaxWidth()) {
-                                    Text(stringResource(R.string.load_more))
+                            LazyColumn(
+                                modifier = Modifier.fillMaxSize(),
+                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                items(
+                                    items = state.data.items,
+                                    key = { it.id },
+                                    contentType = { "video" },
+                                ) { video ->
+                                    val onClick = remember(video.id) { { onVideoClick(video.id) } }
+                                    val positionMs by remember(video.id) {
+                                        derivedStateOf { positionsState.value[video.id] }
+                                    }
+                                    VideoCard(
+                                        video = video,
+                                        onClick = onClick,
+                                        positionMs = positionMs,
+                                        modifier = Modifier.animateItem(),
+                                    )
+                                }
+                                if (shorts.isNotEmpty()) {
+                                    item(key = "shorts-shelf", contentType = "shorts-shelf") {
+                                        ShortsShelf(shorts = shorts, onShortClick = onShortClick,
+                                            modifier = Modifier.animateItem(),
+                                        )
+                                    }
+                                }
+                                if (state.data.continuation != null && !state.isRefreshing) {
+                                    item(key = "load-more", contentType = "load-more") {
+                                        Button(
+                                            onClick = viewModel::loadMore,
+                                            modifier = Modifier.fillMaxWidth().animateItem(),
+                                        ) {
+                                            Text(stringResource(R.string.load_more))
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
                 }
-                is UiState.Error -> ErrorState(onRetry = viewModel::refresh)
             }
         }
     }
@@ -280,8 +320,10 @@ private fun EmptyState(onRetry: () -> Unit) {
 private fun ShortsShelf(
     shorts: List<Short>,
     onShortClick: (String) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    Column {
+    val context = LocalContext.current
+    Column(modifier = modifier) {
         Text(
             text = stringResource(R.string.shorts_shelf),
             style = MaterialTheme.typography.titleMedium,
@@ -292,22 +334,32 @@ private fun ShortsShelf(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             shorts.forEach { short ->
+                val onClick = remember(short.id) { { onShortClick(short.id) } }
+                val thumbnailRequest =
+                    remember(short.thumbnailUrl) {
+                        ImageRequest.Builder(context)
+                            .data(short.thumbnailUrl)
+                            .crossfade(250)
+                            .build()
+                    }
                 Column(
                     modifier =
                         Modifier
                             .width(104.dp)
-                            .clickable { onShortClick(short.id) },
+                            .clickable(onClick = onClick),
                 ) {
                     AsyncImage(
-                        model = short.thumbnailUrl,
+                        model = thumbnailRequest,
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
                         modifier =
                             Modifier
                                 .fillMaxWidth()
                                 .aspectRatio(9f / 16f)
-                                .clip(RoundedCornerShape(8.dp)),
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(MaterialTheme.colorScheme.surfaceVariant),
                     )
+                    Spacer(Modifier.height(4.dp))
                     Text(
                         text = short.title,
                         style = MaterialTheme.typography.bodySmall,

@@ -110,6 +110,53 @@ class HomeViewModelTest {
         }
 
     @Test
+    fun selectCategory_withCachedData_showsCachedContentWithoutLoadingFlash() =
+        runTest(mainDispatcher.dispatcher) {
+            val forYou = listOf(video("for-you"))
+            val music = listOf(video("music-cached"))
+            val cacheDao = FakeFeedCacheDao()
+            val videoDao = FakeVideoDao(cacheDao)
+            videoDao.upsertEntities(listOf(VideoEntity.from(music.first())))
+            cacheDao.upsert(FeedCacheEntity("home:MUSIC", listOf(music.first().id), 0L))
+
+            val gate = CompletableDeferred<Unit>()
+            val repo =
+                FakeVideoRepository(
+                    responses = { category, _ ->
+                        when (category) {
+                            HomeCategory.FOR_YOU -> Result.success(FeedPage(forYou, null))
+                            else -> Result.success(FeedPage(listOf(video("music-fresh")), null))
+                        }
+                    },
+                )
+            val viewModel = HomeViewModel(repo, videoDao, cacheDao, FakePositions(), FakeSettingsRepository())
+            advanceUntilIdle()
+            assertTrue(viewModel.state.value is UiState.Success)
+
+            repo.gate = gate
+            val states = mutableListOf<UiState<FeedPage>>()
+            val collector = viewModel.state.onEach { states += it }.launchIn(this)
+
+            viewModel.select(HomeCategory.MUSIC)
+            advanceUntilIdle()
+
+            // Should show cached music content while network is pending, never bare Loading.
+            assertTrue(states.none { it is UiState.Loading })
+            val pending = states.last() as UiState.Success
+            assertEquals(music, pending.data.items)
+            assertTrue(pending.isRefreshing)
+
+            gate.complete(Unit)
+            advanceUntilIdle()
+            val fresh = viewModel.state.value as UiState.Success
+            assertEquals(listOf(video("music-fresh")), fresh.data.items)
+            assertFalse(fresh.isRefreshing)
+
+            collector.cancel()
+            viewModel.viewModelScope.cancel()
+        }
+
+    @Test
     fun freshViewModel_startsAtForYouAfterPreviousSelection() =
         runTest(mainDispatcher.dispatcher) {
             val repo =
@@ -255,7 +302,7 @@ class HomeViewModelTest {
             advanceUntilIdle()
 
             assertEquals(listOf("clip-a", "clip-b"), viewModel.shorts.value.map { it.id })
-            assertEquals(listOf<String?>(null), repo.shortsCalls)
+            assertEquals(1, repo.shortsRefreshCalls.size)
             assertEquals(45_000L, viewModel.shorts.value.first().durationMillis)
             viewModel.viewModelScope.cancel()
         }
@@ -441,6 +488,7 @@ class HomeViewModelTest {
     ) : VideoRepository {
         val calls = mutableListOf<Pair<HomeCategory, String?>>()
         val shortsCalls = mutableListOf<String?>()
+        val shortsRefreshCalls = mutableListOf<Unit>()
 
         override suspend fun home(
             category: HomeCategory,
@@ -453,6 +501,17 @@ class HomeViewModelTest {
 
         override suspend fun shorts(continuation: String?): Result<ShortsPage> {
             shortsCalls += continuation
+            val page =
+                when {
+                    shortsPages.isEmpty() -> ShortsPage(emptyList(), null)
+                    shortsPages.size == 1 -> shortsPages.first()
+                    else -> shortsPages.removeAt(0)
+                }
+            return Result.success(page)
+        }
+
+        override suspend fun shortsRefresh(): Result<ShortsPage> {
+            shortsRefreshCalls += Unit
             val page =
                 when {
                     shortsPages.isEmpty() -> ShortsPage(emptyList(), null)
