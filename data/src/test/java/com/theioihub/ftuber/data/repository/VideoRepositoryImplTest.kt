@@ -165,7 +165,12 @@ class VideoRepositoryImplTest {
     fun shorts_fallsBackToSearchWhenBrowseFails() =
         runBlocking {
             val client = FakeClient(browseFailures = 1, searchJson = fixture("shorts.json"))
-            val repository = VideoRepositoryImpl(client, FakeAccountRepository())
+            val repository =
+                VideoRepositoryImpl(
+                    client,
+                    FakeAccountRepository(),
+                    shortsQueries = listOf("shorts", "funny shorts", "music shorts"),
+                )
 
             val first = repository.shorts(null).getOrThrow()
             val next = repository.shorts(first.continuation).getOrThrow()
@@ -173,104 +178,139 @@ class VideoRepositoryImplTest {
             assertEquals(listOf("short_a", "short_b"), first.items.map { it.id })
             assertEquals(listOf("FEshorts" to null), client.browseCalls)
             assertEquals(
-                listOf("shorts" to null, "shorts" to "CONTINUE_SHORTS"),
-                client.searchCalls,
-            )
-        }
-
-    @Test
-    fun shortsRefresh_usesFreshQueriesAndReturnsDifferentClips() =
-        runBlocking {
-            val client =
-                FakeClient(
-                    browseFailures = 1,
-                    searchJson = fixture("shorts.json"),
-                    searchJsonByQuery =
-                        mapOf(
-                            "funny shorts" to shortsJson("refresh_a"),
-                            "music shorts" to shortsJson("refresh_b"),
-                        ),
-                )
-            val repository = VideoRepositoryImpl(client, FakeAccountRepository())
-
-            repository.shorts(null).getOrThrow()
-            val firstRefresh = repository.shortsRefresh().getOrThrow()
-            val secondRefresh = repository.shortsRefresh().getOrThrow()
-
-            assertEquals(
-                listOf("shorts" to null, "funny shorts" to null, "music shorts" to null),
-                client.searchCalls,
-            )
-            assertEquals(listOf("FEshorts" to null), client.browseCalls)
-            assertEquals(listOf("refresh_a"), firstRefresh.items.map { it.id })
-            assertEquals(listOf("refresh_b"), secondRefresh.items.map { it.id })
-            assertEquals("shorts-search-page:3", secondRefresh.continuation)
-
-            // The refreshed feed's continuation must stay on the search path.
-            repository.shorts(secondRefresh.continuation).getOrThrow()
-            assertEquals(
                 listOf(
                     "shorts" to null,
                     "funny shorts" to null,
                     "music shorts" to null,
-                    "dance shorts" to null,
-                ),
-                client.searchCalls,
-            )
-            assertEquals(listOf("FEshorts" to null), client.browseCalls)
-        }
-
-    @Test
-    fun shortsRefresh_skipsPagesContainingOnlyAlreadyShownClips() =
-        runBlocking {
-            val client =
-                FakeClient(
-                    browseFailures = 1,
-                    searchJson = fixture("shorts.json"),
-                    searchJsonByQuery =
-                        mapOf(
-                            "funny shorts" to shortsJson("refresh_a"),
-                            "music shorts" to shortsJson("refresh_b"),
-                            "dance shorts" to shortsJson("refresh_a"),
-                            "shorts Ukraine" to shortsJson("refresh_c"),
-                        ),
-                )
-            val repository = VideoRepositoryImpl(client, FakeAccountRepository())
-
-            repository.shorts(null).getOrThrow()
-            val first = repository.shortsRefresh().getOrThrow()
-            val second = repository.shortsRefresh().getOrThrow()
-            val third = repository.shortsRefresh().getOrThrow()
-
-            assertEquals(listOf("refresh_a"), first.items.map { it.id })
-            assertEquals(listOf("refresh_b"), second.items.map { it.id })
-            assertEquals(listOf("refresh_c"), third.items.map { it.id })
-            assertEquals(
-                listOf(
                     "shorts" to null,
                     "funny shorts" to null,
                     "music shorts" to null,
-                    "dance shorts" to null,
-                    "shorts Ukraine" to null,
                 ),
                 client.searchCalls,
             )
+            assertEquals("shorts-search-page:0", first.continuation)
+            assertEquals("shorts-search-page:0", next.continuation)
+            assertTrue(next.items.isEmpty())
         }
 
     @Test
-    fun shorts_searchFallbackPaginatesWithoutContinuation() =
+    fun shorts_filtersAlreadySeenIdsAcrossPages() =
         runBlocking {
-            val client = FakeClient(browseFailures = 1, searchJson = JSONObject())
-            val repository = VideoRepositoryImpl(client, FakeAccountRepository())
+            val client =
+                FakeClient(
+                    browseJson = fixture("shorts.json"),
+                    searchJsonByQuery =
+                        mapOf(
+                            "q1" to shortsJson("short_a"),
+                            "q2" to shortsJson("fresh_1"),
+                        ),
+                )
+            val repository =
+                VideoRepositoryImpl(
+                    client,
+                    FakeAccountRepository(),
+                    shortsQueries = listOf("q1", "q2"),
+                )
 
             val first = repository.shorts(null).getOrThrow()
+            assertEquals(listOf("short_a", "short_b"), first.items.map { it.id })
 
-            assertEquals("shorts-search-page:1", first.continuation)
-            repository.shorts(first.continuation).getOrThrow()
-            assertEquals(
-                listOf("shorts" to null, "funny shorts" to null),
-                client.searchCalls,
-            )
+            val refreshed = repository.shortsRefresh().getOrThrow()
+            assertEquals(listOf("fresh_1"), refreshed.items.map { it.id })
+        }
+
+    @Test
+    fun shortsRefresh_returnsMixedFreshClipsAndSkipsSeen() =
+        runBlocking {
+            val client =
+                FakeClient(
+                    browseFailures = 1,
+                    searchJson = JSONObject(),
+                    searchJsonByQuery =
+                        mapOf(
+                            "q1" to shortsJson("a"),
+                            "q2" to shortsJson("b"),
+                            "q3" to shortsJson("c"),
+                            "q4" to shortsJson("a"), // already seen
+                            "q5" to shortsJson("d"),
+                            "q6" to shortsJson("e"),
+                        ),
+                )
+            val repository =
+                VideoRepositoryImpl(
+                    client,
+                    FakeAccountRepository(),
+                    shortsQueries = listOf("q1", "q2", "q3", "q4", "q5", "q6"),
+                )
+
+            val initial = repository.shorts(null).getOrThrow() // mixed batch q1-q3
+            val refresh = repository.shortsRefresh().getOrThrow() // mixed batch q4-q6, skips seen "a"
+
+            assertEquals(listOf("a", "b", "c"), initial.items.map { it.id }.sorted())
+            assertEquals(listOf("d", "e"), refresh.items.map { it.id }.sorted())
+            assertTrue(client.browseCalls.any { it.first == "FEshorts" })
+        }
+
+    @Test
+    fun shortsRefresh_skipsBatchesContainingOnlyAlreadyShownClips() =
+        runBlocking {
+            val client =
+                FakeClient(
+                    browseFailures = 1,
+                    searchJson = JSONObject(),
+                    searchJsonByQuery =
+                        mapOf(
+                            "q1" to shortsJson("seen"),
+                            "q2" to shortsJson("seen"),
+                            "q3" to shortsJson("seen"),
+                            "q4" to shortsJson("fresh"),
+                            "q5" to shortsJson("fresh2"),
+                            "q6" to shortsJson("fresh3"),
+                        ),
+                )
+            val repository =
+                VideoRepositoryImpl(
+                    client,
+                    FakeAccountRepository(),
+                    shortsQueries = listOf("q1", "q2", "q3", "q4", "q5", "q6"),
+                )
+
+            repository.shorts(null).getOrThrow() // marks q1-q3 batch ids as seen
+            val refresh = repository.shortsRefresh().getOrThrow()
+
+            assertEquals(listOf("fresh", "fresh2", "fresh3"), refresh.items.map { it.id }.sorted())
+        }
+
+    @Test
+    fun shorts_searchFallbackPaginatesByMixedBatches() =
+        runBlocking {
+            val client =
+                FakeClient(
+                    browseFailures = 1,
+                    searchJson = JSONObject(),
+                    searchJsonByQuery =
+                        mapOf(
+                            "q1" to shortsJson("a"),
+                            "q2" to shortsJson("b"),
+                            "q3" to shortsJson("c"),
+                            "q4" to shortsJson("d"),
+                            "q5" to shortsJson("e"),
+                            "q6" to shortsJson("f"),
+                        ),
+                )
+            val repository =
+                VideoRepositoryImpl(
+                    client,
+                    FakeAccountRepository(),
+                    shortsQueries = listOf("q1", "q2", "q3", "q4", "q5", "q6"),
+                )
+
+            val first = repository.shorts(null).getOrThrow()
+            val second = repository.shorts(first.continuation).getOrThrow()
+
+            assertEquals(listOf("a", "b", "c"), first.items.map { it.id }.sorted())
+            assertEquals("shorts-search-page:3", first.continuation)
+            assertEquals(listOf("d", "e", "f"), second.items.map { it.id }.sorted())
         }
 
     @Test
