@@ -1,5 +1,7 @@
 package com.theioihub.ftuber.data.network
 
+import com.theioihub.ftuber.data.BuildConfig
+
 data class ClientConfig(
     val browseClient: String,
     val playerClient: String,
@@ -8,8 +10,9 @@ data class ClientConfig(
 )
 
 object BundledConfig {
-    // Public InnerTube key bundled with the client; never logged or persisted as a credential.
-    const val INNERTUBE_API_KEY = "AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11qcW8"
+    // Public InnerTube key supplied via local.properties / env / Gradle property.
+    // It is never logged or persisted as a credential.
+    val innertubeApiKey: String = BuildConfig.INNERTUBE_API_KEY
 
     val default: ClientConfig =
         ClientConfig(

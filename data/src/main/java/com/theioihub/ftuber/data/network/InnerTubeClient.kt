@@ -110,7 +110,11 @@ open class InnerTubeClient(
         return post(ENDPOINT_PLAYER, body, UserAgent.TV_CLIENT, accessToken)
     }
 
-    /** Social writes only: the key lives in the URL, the Bearer token in the header, neither in logs. */
+    /**
+     * Social writes only. The user's Bearer token is attached to this request;
+     * an app InnerTube API key is added only when configured (not required).
+     * Neither the token nor the key is logged or persisted in the request body.
+     */
     open suspend fun action(
         endpoint: String,
         body: JSONObject,
@@ -118,12 +122,13 @@ open class InnerTubeClient(
     ): JSONObject {
         require(endpoint in ACTION_ENDPOINTS) { "Unsupported action endpoint: $endpoint" }
         require(accessToken.isNotBlank()) { "An access token is required for actions" }
+        val apiKey = BundledConfig.innertubeApiKey.takeIf { it.isNotBlank() }
         val builder =
             requestBuilder(
                 endpoint,
                 body,
                 UserAgent.TV_CLIENT,
-                apiKey = BundledConfig.INNERTUBE_API_KEY,
+                apiKey = apiKey,
             ).header("Authorization", "Bearer $accessToken")
         return execute(endpoint, builder, accessToken)
     }

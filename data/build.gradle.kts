@@ -1,9 +1,25 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.library)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
 }
+
+val localProperties =
+    Properties().apply {
+        val file = rootProject.file("local.properties")
+        if (file.exists()) {
+            file.inputStream().use(::load)
+        }
+    }
+
+val innerTubeApiKey: String =
+    providers.gradleProperty("INNERTUBE_API_KEY").orNull
+        ?: providers.environmentVariable("INNERTUBE_API_KEY").orNull
+        ?: localProperties.getProperty("INNERTUBE_API_KEY")
+        ?: ""
 
 android {
     namespace = "com.theioihub.ftuber.data"
@@ -12,6 +28,12 @@ android {
     defaultConfig {
         minSdk = libs.versions.minSdk.get().toInt()
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        buildConfigField("String", "INNERTUBE_API_KEY", "\"$innerTubeApiKey\"")
+    }
+
+    buildFeatures {
+        buildConfig = true
     }
 
     compileOptions {
