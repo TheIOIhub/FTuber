@@ -1,4 +1,4 @@
-package com.theioihub.ftuber.domain.model
+﻿package com.theioihub.ftuber.domain.model
 
 /**
  * Persisted user preferences. The defaults declared here are the single source
@@ -31,4 +31,5 @@ data class AppSettings(
     val showHigherResolutions: Boolean = false,
     val tabletMode: String = "AUTO",
     val searchSuggestions: Boolean = true,
+    val showSearchThumbnails: Boolean = true,
 )

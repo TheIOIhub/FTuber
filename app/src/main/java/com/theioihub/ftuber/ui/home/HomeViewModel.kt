@@ -57,6 +57,11 @@ class HomeViewModel
         private val _shorts = MutableStateFlow<List<Short>>(emptyList())
         val shorts: StateFlow<List<Short>> = _shorts.asStateFlow()
 
+        private val _quickSearchBar = MutableStateFlow(true)
+        val quickSearchBar: StateFlow<Boolean> = _quickSearchBar.asStateFlow()
+        private val _notificationsEnabled = MutableStateFlow(true)
+        val notificationsEnabled: StateFlow<Boolean> = _notificationsEnabled.asStateFlow()
+
         private val selectedCategory = MutableStateFlow(HomeCategory.FOR_YOU)
         val category: StateFlow<HomeCategory> = selectedCategory.asStateFlow()
         private var continuation: String? = null
@@ -74,6 +79,12 @@ class HomeViewModel
                     settingsRepository.settings.map { it.positionsInLists },
                 ) { saved, enabled -> if (enabled) saved else emptyMap() }
                     .collect { _positions.value = it }
+            }
+            viewModelScope.launch {
+                settingsRepository.settings.collect { s ->
+                    _quickSearchBar.value = s.quickSearchBar
+                    _notificationsEnabled.value = s.newNotifications
+                }
             }
             viewModelScope.launch {
                 selectedCategory
@@ -104,6 +115,11 @@ class HomeViewModel
             val generation = refreshGeneration
             shortsJob =
                 viewModelScope.launch {
+                    val showShorts = settingsRepository.settings.first().popularVideos
+                    if (!showShorts) {
+                        _shorts.value = emptyList()
+                        return@launch
+                    }
                     repo.shortsRefresh().fold(
                         onSuccess = { page ->
                             val firstPage = page.copy(items = reshuffleForRefresh(page.items, generation))

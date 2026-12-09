@@ -30,12 +30,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.datasource.DataSource
@@ -236,6 +239,7 @@ fun VideoPlayer(
     maxHeight: Int? = null,
     settings: AppSettings = AppSettings(),
     onSetting: (String, Any) -> Unit = { _, _ -> Unit },
+    onOpenInBrowser: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val exoPlayer = remember { createExoPlayer(context.applicationContext) }
@@ -337,6 +341,26 @@ fun VideoPlayer(
         applyTrackCap(trackSelectionTarget, { trackSelectionTarget.newBuilder() }, maxHeight)
     }
 
+    LaunchedEffect(exoPlayer, videoSettings.playbackSpeed) {
+        exoPlayer.playbackParameters = PlaybackParameters(videoSettings.playbackSpeed)
+    }
+
+    LaunchedEffect(exoPlayer, videoSettings.sleepTimerMinutes, videoKey) {
+        val minutes = videoSettings.sleepTimerMinutes ?: return@LaunchedEffect
+        if (minutes == -1) {
+            while (true) {
+                delay(500L)
+                if (exoPlayer.playbackState == Player.STATE_ENDED) {
+                    exoPlayer.pause()
+                    break
+                }
+            }
+        } else if (minutes > 0) {
+            delay(minutes * 60_000L)
+            exoPlayer.pause()
+        }
+    }
+
     LaunchedEffect(isFullscreen, videoKey) {
         if (isFullscreen && !screenModeSelectedByUser && videoSettings.screenMode == ScreenMode.FIT.ordinal) {
             videoSettings = videoSettings.copy(screenMode = ScreenMode.ZOOM.ordinal)
@@ -404,35 +428,43 @@ fun VideoPlayer(
         )
 
         // Gesture layer: catches drags/pinch in empty areas (controls are rendered on top).
-        PlayerGestureOverlay(
-            isFullscreen = isFullscreen,
-            currentPositionMs = { exoPlayer.currentPosition },
-            durationMs = { durationMs },
-            onSeek = { exoPlayer.seekTo(it) },
-            onBrightness = { applyBrightness(context, it) },
-            onScreenMode = { mode ->
-                screenModeSelectedByUser = true
-                videoSettings = videoSettings.copy(screenMode = mode.ordinal)
-            },
-            onVolume = { normalized ->
-                val target =
-                    (normalized * maxStreamVolume).toInt().coerceIn(0, maxStreamVolume)
-                audioManager?.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0)
-            },
-            onMinimize = onMinimize,
-            onInteract = {
-                controlsVisible = true
-                interactionTick += 1
-            },
-            onTap = {
-                controlsVisible = !controlsVisible
-                interactionTick += 1
-            },
-            gestureSides = gestureSides,
-            initialBrightness = initialBrightness,
-            initialVolume = initialVolume,
-            showHoldHint = settings.holdHint,
-        )
+        if (!videoSettings.locked) {
+            PlayerGestureOverlay(
+                isFullscreen = isFullscreen,
+                currentPositionMs = { exoPlayer.currentPosition },
+                durationMs = { durationMs },
+                onSeek = { exoPlayer.seekTo(it) },
+                onBrightness = { applyBrightness(context, it) },
+                onScreenMode = { mode ->
+                    screenModeSelectedByUser = true
+                    videoSettings = videoSettings.copy(screenMode = mode.ordinal)
+                },
+                onVolume = { normalized ->
+                    val target =
+                        (normalized * maxStreamVolume).toInt().coerceIn(0, maxStreamVolume)
+                    audioManager?.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0)
+                },
+                onMinimize = onMinimize,
+                onInteract = {
+                    controlsVisible = true
+                    interactionTick += 1
+                },
+                onTap = {
+                    controlsVisible = !controlsVisible
+                    interactionTick += 1
+                },
+                gestureSides = gestureSides,
+                initialBrightness = initialBrightness,
+                initialVolume = initialVolume,
+                showHoldHint = settings.holdHint,
+            )
+        } else {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                androidx.compose.material3.TextButton(onClick = { videoSettings = videoSettings.copy(locked = false) }) {
+                    androidx.compose.material3.Text(text = stringResource(R.string.player_unlock), color = Color.White)
+                }
+            }
+        }
 
         AnimatedVisibility(
             visible = controlsVisible,
@@ -551,6 +583,7 @@ fun VideoPlayer(
                     showQualitySelector = true
                     interactionTick += 1
                 },
+                onOpenInBrowser = onOpenInBrowser,
                 onDismiss = { showSettingsSheet = false },
             )
         }

@@ -263,4 +263,5 @@
     <string name="data_safety_token">Токен доступу зберігається у зашифрованому сховищі пристрою. Налаштування не показують ім\'я акаунта, адресу пошти, коди чи токени.</string>
     <string name="data_safety_remote">Дані читаються безпосередньо з YouTube. Застосунок не надсилає їх третім сторонам.</string>
     <string name="data_safety_read_only">Доступ до даних акаунта лише для читання: застосунок не змінює й не видаляє дані на сервері.</string>
+    <string name="settings_show_search_thumbnails">Мініатюри в пошуку</string>
 </resources>

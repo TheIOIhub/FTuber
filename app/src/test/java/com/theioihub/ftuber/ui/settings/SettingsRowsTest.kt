@@ -10,10 +10,7 @@ import java.io.File
 
 /** Pure catalog pins: a row may look live only when the app consumes its value. */
 class SettingsRowsTest {
-    private val demoted =
-        mapOf(
-            SettingsRows.NOTIFICATIONS to listOf("new_notifications", "popular_videos", "quick_search_bar"),
-        )
+    private val demoted = mapOf<String, List<String>>()
 
     @Test
     fun onlyConsumedRowsAreEnabled() {
@@ -28,6 +25,7 @@ class SettingsRowsTest {
                 "brightness_gesture_side",
                 "volume_gesture_side",
                 "show_higher_resolution",
+                "show_search_thumbnails",
                 "video_format",
                 "audio_format",
                 "theme",
@@ -49,6 +47,9 @@ class SettingsRowsTest {
                 "age_restricted_content",
                 "safe_mode",
                 "search_suggestions",
+                "new_notifications",
+                "popular_videos",
+                "quick_search_bar",
             ),
             enabledKeys,
         )
@@ -77,13 +78,14 @@ class SettingsRowsTest {
     }
 
     @Test
-    fun videoAudioRowsAreAllLiveExceptPreview() {
+    fun videoAudioRowsAreAllLiveIncludingPreviewThumbnails() {
         val rows = SettingsRows.rows(SettingsRows.VIDEO_AUDIO, AppSettings())
-        val preview = rows.single { it.key == "preview_thumbnails" }
-        assertTrue("preview thumbnails must stay unavailable", preview is SettingRow.Unavailable)
-        assertFalse(preview.isEnabled)
+        val preview = rows.single { it.key == "show_search_thumbnails" }
+        assertTrue("preview thumbnails must be a toggle", preview is SettingRow.Toggle)
+        assertTrue(preview.isEnabled)
+        assertTrue((preview as SettingRow.Toggle).checked)
 
-        val live = rows.filter { it.key != "preview_thumbnails" }
+        val live = rows
         assertTrue("video/audio must have live rows", live.isNotEmpty())
         assertTrue(
             "unexpected disabled row: ${live.filter { !it.isEnabled }.map { it.key }}",
@@ -94,6 +96,7 @@ class SettingsRowsTest {
         assertTrue(live.single { it.key == "audio_format" } is SettingRow.Choice)
         assertTrue(live.single { it.key == "stream_resolution" } is SettingRow.Choice)
         assertTrue(live.single { it.key == "limit_resolution" } is SettingRow.Choice)
+        assertFalse(SettingsRows.applyToggle(AppSettings(), "show_search_thumbnails", false).showSearchThumbnails)
     }
 
     @Test

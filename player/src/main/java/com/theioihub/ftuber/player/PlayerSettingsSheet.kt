@@ -39,6 +39,10 @@ data class PlayerVideoSettings(
     val screenMode: Int = 0,
     val brightnessGesture: Boolean = true,
     val volumeGesture: Boolean = true,
+    val playbackSpeed: Float = 1f,
+    /** null = off, -1 = end of video, otherwise minutes. */
+    val sleepTimerMinutes: Int? = null,
+    val locked: Boolean = false,
 ) {
     fun toggleRepeat(): PlayerVideoSettings = copy(repeat = !repeat)
 
@@ -47,6 +51,20 @@ data class PlayerVideoSettings(
     fun toggleBrightnessGesture(): PlayerVideoSettings = copy(brightnessGesture = !brightnessGesture)
 
     fun toggleVolumeGesture(): PlayerVideoSettings = copy(volumeGesture = !volumeGesture)
+
+    fun nextPlaybackSpeed(): PlayerVideoSettings {
+        val speeds = listOf(0.25f, 0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
+        val index = speeds.indexOfFirst { kotlin.math.abs(it - playbackSpeed) < 0.01f }.let { if (it < 0) 3 else it }
+        return copy(playbackSpeed = speeds[(index + 1) % speeds.size])
+    }
+
+    fun nextSleepTimer(): PlayerVideoSettings {
+        val options = listOf<Int?>(null, 10, 15, 30, 45, 60, -1)
+        val index = options.indexOf(sleepTimerMinutes).let { if (it < 0) 0 else it }
+        return copy(sleepTimerMinutes = options[(index + 1) % options.size])
+    }
+
+    fun toggleLocked(): PlayerVideoSettings = copy(locked = !locked)
 }
 
 /** Pure catalog of the player sheet. Labels are Ukrainian first; the UI resolves the localized resource. */
@@ -79,13 +97,9 @@ object PlayerSettingsRows {
     /** Rows that cannot work in this build: always rendered disabled with an explicit label. */
     val unavailableIds =
         listOf(
-            "lock_screen",
-            "speed",
-            "timer",
             "sound",
             "content_language",
             "cast",
-            "browser",
             "subtitles",
         )
 
@@ -168,6 +182,15 @@ object PlayerSettingsRows {
 
     fun isUnavailable(id: String): Boolean = id in unavailableIds
 
+    fun speedLabel(speed: Float): String = if (speed == 1f) "1x" else "${speed.toString().removeSuffix(".0")}x"
+
+    fun timerLabel(minutes: Int?): String =
+        when (minutes) {
+            null -> "Вимк."
+            -1 -> "Кінець відео"
+            else -> "$minutes хв"
+        }
+
     /** Only [globalIds] may reach the repository; unknown and per-video ids are no-ops. */
     fun applyGlobalSetting(
         settings: AppSettings,
@@ -202,6 +225,7 @@ fun PlayerSettingsSheet(
     videoSettings: PlayerVideoSettings = PlayerVideoSettings(),
     onVideoSettings: (PlayerVideoSettings) -> Unit = {},
     appliedMaxHeight: Int? = settings.maxHeight,
+    onOpenInBrowser: () -> Unit = {},
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,

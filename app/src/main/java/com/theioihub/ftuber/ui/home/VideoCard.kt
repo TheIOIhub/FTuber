@@ -54,6 +54,7 @@ internal fun VideoCard(
     video: Video,
     onClick: () -> Unit,
     positionMs: Long? = null,
+    showThumbnail: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -104,12 +105,14 @@ internal fun VideoCard(
                     .clip(RoundedCornerShape(8.dp))
                     .background(FTuberSurfaceMuted),
         ) {
-            AsyncImage(
-                model = thumbnailRequest,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-            )
+            if (showThumbnail) {
+                AsyncImage(
+                    model = thumbnailRequest,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
             if (positionMs != null) {
                 VideoProgress(
                     videoId = video.id,

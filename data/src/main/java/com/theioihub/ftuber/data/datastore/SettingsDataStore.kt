@@ -1,4 +1,4 @@
-package com.theioihub.ftuber.data.datastore
+﻿package com.theioihub.ftuber.data.datastore
 
 import android.content.Context
 import androidx.datastore.core.DataStore
@@ -82,6 +82,7 @@ class SettingsDataStore internal constructor(
             preferences[SHOW_HIGHER_RESOLUTIONS_KEY] = updated.showHigherResolutions
             preferences[TABLET_MODE_KEY] = updated.tabletMode
             preferences[SEARCH_SUGGESTIONS_KEY] = updated.searchSuggestions
+            preferences[SHOW_SEARCH_THUMBNAILS_KEY] = updated.showSearchThumbnails
         }
     }
 
@@ -128,6 +129,7 @@ class SettingsDataStore internal constructor(
         val SHOW_HIGHER_RESOLUTIONS_KEY = booleanPreferencesKey("show_higher_resolutions")
         val TABLET_MODE_KEY = stringPreferencesKey("tablet_mode")
         val SEARCH_SUGGESTIONS_KEY = booleanPreferencesKey("search_suggestions")
+        val SHOW_SEARCH_THUMBNAILS_KEY = booleanPreferencesKey("show_search_thumbnails")
         val SEARCH_HISTORY_QUERIES_KEY = stringSetPreferencesKey("search_history_queries")
         val SEARCH_HISTORY_ORDER_KEY = stringPreferencesKey("search_history_order")
 
@@ -170,6 +172,8 @@ class SettingsDataStore internal constructor(
                 tabletMode = preferences[TABLET_MODE_KEY] ?: defaults.tabletMode,
                 searchSuggestions =
                     preferences[SEARCH_SUGGESTIONS_KEY] ?: defaults.searchSuggestions,
+                showSearchThumbnails =
+                    preferences[SHOW_SEARCH_THUMBNAILS_KEY] ?: defaults.showSearchThumbnails,
             )
         }
 

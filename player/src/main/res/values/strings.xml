@@ -69,4 +69,10 @@
         <item>Польська</item>
         <item>Турецька</item>
     </string-array>
+    <string name="player_settings_speed_value">%1$sx</string>
+    <string name="player_settings_timer_off">Вимк.</string>
+    <string name="player_settings_timer_end">Кінець відео</string>
+    <string name="player_settings_timer_minutes">%1$d хв</string>
+    <string name="player_unlock">Розблокувати</string>
+    <string name="player_open_browser">Відкрити в браузері</string>
 </resources>

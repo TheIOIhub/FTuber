@@ -44,6 +44,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -132,6 +133,7 @@ internal fun WatchScreen(
     onRelatedClick: (String) -> Unit,
     onChannelClick: (String) -> Unit,
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     val viewModel: WatchViewModel = hiltViewModel()
     val state by viewModel.state.collectAsState()
     val startPositionMs by viewModel.startPositionMs.collectAsState()
@@ -207,6 +209,10 @@ internal fun WatchScreen(
                         maxHeight = effectiveMaxHeight,
                         settings = playerSettings,
                         onSetting = viewModel::onPlayerSetting,
+                        onOpenInBrowser = {
+                            val url = "https://www.youtube.com/watch?v=${details.video.id}"
+                            context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)))
+                        },
                     )
                 } else {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
