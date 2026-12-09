@@ -65,9 +65,13 @@ class PlayerSettingsSheetTest {
 
     @Test
     fun playerSettingsRows_unavailableRowsMarked() {
-        val required = listOf("lock_screen", "timer", "cast", "browser", "subtitles")
+        val required = listOf("cast", "subtitles", "sound", "content_language")
         assertTrue(required.all { it in PlayerSettingsRows.unavailableIds })
         assertTrue(PlayerSettingsRows.unavailableIds.all { it in PlayerSettingsRows.ids })
+        assertFalse("speed must be available", "speed" in PlayerSettingsRows.unavailableIds)
+        assertFalse("timer must be available", "timer" in PlayerSettingsRows.unavailableIds)
+        assertFalse("lock_screen must be available", "lock_screen" in PlayerSettingsRows.unavailableIds)
+        assertFalse("browser must be available", "browser" in PlayerSettingsRows.unavailableIds)
 
         val sheet = source("player/src/main/java/com/theioihub/ftuber/player/PlayerSettingsSheet.kt")
         assertTrue("unavailable rows need an explicit label", "R.string.player_settings_unavailable" in sheet)
