@@ -1289,11 +1289,32 @@ object RendererParser {
         // A single stable sort keeps original audio ahead of the MIME preference
         // when both are requested, and preserves the server order for ties.
         val prefix = audioFormat?.let { mimePrefix(it, "audio") }
-        return candidates
+        val ordered = candidates
             .sortedWith(
                 compareByDescending<AudioCandidate> { preferOriginalAudio && it.original }
                     .thenByDescending { prefix == null || it.track.mimeType.startsWith(prefix, ignoreCase = true) },
             ).map { it.track }
+
+        // Deduplicate equivalent tracks (same language+label) coming from different containers/bitrates.
+        val distinct = linkedMapOf<String, AudioTrack>()
+        for (track in ordered) {
+            val lang = track.languageCode?.trim()?.lowercase().orEmpty()
+            val label = track.label?.trim()?.lowercase().orEmpty()
+            val key = when {
+                lang.isNotBlank() || label.isNotBlank() -> "$lang|$label"
+                else -> "unknown|${track.url}"
+            }
+            if (key !in distinct) distinct[key] = track
+        }
+        var result = distinct.values.toList()
+        val labeled = result.filter { !it.languageCode.isNullOrBlank() || !it.label.isNullOrBlank() }
+        result = when {
+            result.size <= 1 -> result
+            labeled.isNotEmpty() -> labeled
+            else -> listOf(result.first()) // multiple unlabeled tracks -> show single default
+        }
+        if (result.isEmpty() && ordered.isNotEmpty()) result = listOf(ordered.first())
+        return result
     }
 
     private fun isOriginalAudio(

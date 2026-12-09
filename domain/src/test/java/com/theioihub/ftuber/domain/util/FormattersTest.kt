@@ -76,6 +76,32 @@ class FormattersTest {
         assertEquals("Німецька", Formatters.audioTrackLabel(track(languageCode = "de")))
     }
 
+    @Test
+    fun preferredAudioTrackIndex_selectsMatchingLanguage() {
+        val tracks = listOf(track(languageCode = "en"), track(languageCode = "uk"), track(languageCode = "de"))
+        assertEquals(1, Formatters.preferredAudioTrackIndex(tracks, "uk"))
+    }
+
+    @Test
+    fun preferredAudioTrackIndex_ignoresRegionAndCase() {
+        val tracks = listOf(track(languageCode = "en-US"), track(languageCode = "uk"))
+        assertEquals(1, Formatters.preferredAudioTrackIndex(tracks, "UK-ua"))
+    }
+
+    @Test
+    fun preferredAudioTrackIndex_fallsBackToFirstWhenMissing() {
+        val tracks = listOf(track(languageCode = "en"), track(languageCode = "de"))
+        assertEquals(0, Formatters.preferredAudioTrackIndex(tracks, "uk"))
+    }
+
+    @Test
+    fun preferredAudioTrackIndex_returnsZeroForBlankPreferenceOrNoTracks() {
+        val tracks = listOf(track(languageCode = "en"))
+        assertEquals(0, Formatters.preferredAudioTrackIndex(tracks, null))
+        assertEquals(0, Formatters.preferredAudioTrackIndex(tracks, ""))
+        assertEquals(0, Formatters.preferredAudioTrackIndex(emptyList(), "uk"))
+    }
+
     private fun track(
         languageCode: String? = null,
         label: String? = null,

@@ -62,11 +62,41 @@ object Formatters {
         val label = track.label?.takeIf { it.isNotBlank() }
         if (label != null) return label
 
-        val languageCode =
-            track.languageCode
-                ?.trim()
-                ?.lowercase(ukrainianLocale)
-                ?.substringBefore('-')
-        return languageNames[languageCode] ?: unknownLabel
+        val languageCode = normalizeLanguageCode(track.languageCode)
+        val fromMap = languageNames[languageCode]
+        if (fromMap != null) return fromMap
+        val localeName =
+            if (languageCode != null && languageNames === ukrainianLanguageNames) {
+                runCatching {
+                    val loc = java.util.Locale.forLanguageTag(languageCode)
+                    loc.getDisplayLanguage(ukrainianLocale)
+                        .replaceFirstChar { c -> if (c.isLowerCase()) c.titlecase(ukrainianLocale) else c.toString() }
+                        .takeIf { name -> name.isNotBlank() && !name.equals(languageCode, ignoreCase = true) }
+                }.getOrNull()
+            } else {
+                null
+            }
+        return localeName ?: unknownLabel
     }
+
+    /**
+     * Picks the audio track matching the user's preferred content language.
+     * Falls back to index 0 (the parser's default/original-first order) when no
+     * matching translation exists, so playback still starts with a standard track.
+     */
+    fun preferredAudioTrackIndex(
+        tracks: List<AudioTrack>,
+        preferredLanguageCode: String?,
+    ): Int {
+        val preferred = normalizeLanguageCode(preferredLanguageCode) ?: return 0
+        val exact = tracks.indexOfFirst { normalizeLanguageCode(it.languageCode) == preferred }
+        return if (exact >= 0) exact else 0
+    }
+
+    private fun normalizeLanguageCode(code: String?): String? =
+        code
+            ?.trim()
+            ?.lowercase(ukrainianLocale)
+            ?.substringBefore('-')
+            ?.takeIf { it.isNotBlank() }
 }
