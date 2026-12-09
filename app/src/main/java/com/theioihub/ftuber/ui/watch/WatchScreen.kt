@@ -144,7 +144,7 @@ internal fun WatchScreen(
     val isLandscape =
         configuration.orientation == Configuration.ORIENTATION_LANDSCAPE ||
             configuration.screenWidthDp > configuration.screenHeightDp
-    var isFullscreen by remember { mutableStateOf(true) }
+    var isFullscreen by remember { mutableStateOf(false) }
     val scrollState = rememberScrollState()
 
     WatchWindowEffect(isFullscreen = isFullscreen, isLandscape = isLandscape)
@@ -154,14 +154,14 @@ internal fun WatchScreen(
     // restores the normal scrolling page. A manual fullscreen choice in portrait
     // survives until the orientation changes.
     LaunchedEffect(isLandscape) {
-        isFullscreen = true
+        // Landscape → fullscreen, portrait → normal page.
+        isFullscreen = isLandscape
     }
 
     // Wait for the persisted cap to be seeded before fetching, so the highlighted
     // quality and the applied playback cap can never disagree after a cold start.
     LaunchedEffect(videoId, settingsReady) {
         if (!settingsReady) return@LaunchedEffect
-        isFullscreen = true
         viewModel.load(videoId, effectiveMaxHeight)
     }
 

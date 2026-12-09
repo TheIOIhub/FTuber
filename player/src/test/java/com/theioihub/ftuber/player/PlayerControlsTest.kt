@@ -51,7 +51,7 @@ class PlayerControlsTest {
     @Test
     fun progressControls_areThinAndKeepSeekAndTimeLabels() {
         val controls = source("player/src/main/java/com/theioihub/ftuber/player/PlayerControls.kt")
-        val bar = controls.substringAfter("PlayerControls(")
+        val bar = controls.substringAfter("PlayerBottomBar(")
 
         assertTrue("progress slider must be thinner than the default", "Modifier.height(20.dp)" in bar)
         assertTrue("slider thumb must be small", "Modifier.size(10.dp)" in bar)
