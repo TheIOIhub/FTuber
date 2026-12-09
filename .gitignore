@@ -11,3 +11,7 @@ docs/
 .idea/
 *.iml
 .DS_Store
+keystore/
+*.jks
+*.keystore
+key.properties
