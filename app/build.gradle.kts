@@ -38,6 +38,7 @@ android {
         targetSdk = libs.versions.targetSdk.get().toInt()
         versionCode = 3
         versionName = "0.3"
+        setProperty("archivesBaseName", "FTuber-v$versionName")
     }
 
     signingConfigs {
