@@ -36,8 +36,8 @@ android {
         applicationId = "com.theioihub.ftuber"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 3
-        versionName = "0.3"
+        versionCode = 4
+        versionName = "0.4"
         setProperty("archivesBaseName", "FTuber-v$versionName")
     }
 
