@@ -77,6 +77,10 @@ class ShortsViewModel
         private val _engagement = MutableStateFlow<Map<String, ShortEngagement>>(emptyMap())
         val engagement: StateFlow<Map<String, ShortEngagement>> = _engagement.asStateFlow()
 
+        /** Default audio language for Shorts (from content-language setting). */
+        private val _preferredAudioLanguage = MutableStateFlow("uk")
+        val preferredAudioLanguage: StateFlow<String> = _preferredAudioLanguage.asStateFlow()
+
         /** Clips already read with the account, plus their in-flight reads. */
         private val authenticatedEngagementIds = mutableSetOf<String>()
         private val pendingEngagementIds = mutableSetOf<String>()
@@ -84,6 +88,14 @@ class ShortsViewModel
         /** One-off action failure; the engagement map is left untouched. */
         private val _actionError = MutableStateFlow<ShortsActionError?>(null)
         val actionError: StateFlow<ShortsActionError?> = _actionError.asStateFlow()
+
+        init {
+            viewModelScope.launch {
+                settingsRepository.settings.collect { settings ->
+                    _preferredAudioLanguage.value = settings.contentLanguage
+                }
+            }
+        }
 
         private var continuation: String? = null
         private var loadJob: Job? = null

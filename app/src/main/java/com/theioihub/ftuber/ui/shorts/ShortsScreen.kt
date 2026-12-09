@@ -78,6 +78,7 @@ import com.theioihub.ftuber.domain.model.PlaybackSource
 import com.theioihub.ftuber.domain.model.ReactionKind
 import com.theioihub.ftuber.domain.model.Short
 import com.theioihub.ftuber.domain.model.VideoDetails
+import com.theioihub.ftuber.domain.util.Formatters
 import com.theioihub.ftuber.player.AudioTrackSelector
 import com.theioihub.ftuber.player.QualitySelector
 import com.theioihub.ftuber.player.ShortsPlayer
@@ -107,6 +108,7 @@ internal fun ShortsScreen(
     val state by viewModel.state.collectAsState()
     val streams by viewModel.streams.collectAsState()
     val engagement by viewModel.engagement.collectAsState()
+    val preferredAudioLanguage by viewModel.preferredAudioLanguage.collectAsState()
     val actionError by viewModel.actionError.collectAsState()
     val loadMoreError by viewModel.loadMoreError.collectAsState()
     val indexOffset by viewModel.indexOffset.collectAsState()
@@ -180,9 +182,11 @@ internal fun ShortsScreen(
     LaunchedEffect(activeId) {
         activeId?.let(viewModel::resolve)
     }
-    LaunchedEffect(current?.id) {
+    LaunchedEffect(current?.id, resolvedDetails, preferredAudioLanguage) {
         selectedHeight = null
-        selectedAudioIndex = 0
+        val tracks =
+            (resolvedDetails?.streams?.firstOrNull() as? PlaybackSource.Merged)?.audioTracks.orEmpty()
+        selectedAudioIndex = Formatters.preferredAudioTrackIndex(tracks, preferredAudioLanguage)
     }
     LaunchedEffect(activeIndex, items) {
         viewModel.prefetch((activeIndex - 1..activeIndex + 1).mapNotNull { items.getOrNull(it)?.id })

@@ -575,8 +575,9 @@ class RendererParserTest {
                 .playback(json, null, MediaFormat.MP4, MediaFormat.MP4, false)
                 .streams
                 .singleOrNull() as PlaybackSource.Merged
+        // Multiple unlabeled tracks collapse to one default to avoid "Unknown track" spam.
         assertEquals("https://googlevideo.test/audio-mp4", mp4.audioTracks.first().url)
-        assertEquals(2, mp4.audioTracks.size)
+        assertEquals(1, mp4.audioTracks.size)
 
         val webm =
             RendererParser
@@ -584,6 +585,7 @@ class RendererParserTest {
                 .streams
                 .singleOrNull() as PlaybackSource.Merged
         assertEquals("https://googlevideo.test/audio-webm", webm.audioTracks.first().url)
+        assertEquals(1, webm.audioTracks.size)
     }
 
     @Test
