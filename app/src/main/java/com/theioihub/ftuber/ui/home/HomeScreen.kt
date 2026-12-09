@@ -40,6 +40,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -81,6 +82,8 @@ internal fun HomeScreen(
     val selectedCategory by viewModel.category.collectAsStateWithLifecycle()
     val shorts by viewModel.shorts.collectAsStateWithLifecycle()
     val positionsState = viewModel.positions.collectAsStateWithLifecycle()
+    val quickSearchBar by viewModel.quickSearchBar.collectAsStateWithLifecycle()
+    val notificationsEnabled by viewModel.notificationsEnabled.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val loadFailedText = stringResource(R.string.error_load)
     val loadMoreFailedText = stringResource(R.string.error_load_more)
@@ -105,7 +108,12 @@ internal fun HomeScreen(
                 onNotifications = onNotifications,
                 onRefresh = viewModel::refresh,
                 onSearch = onSearch,
+                showNotifications = notificationsEnabled,
+                showSearch = quickSearchBar,
             )
+            if (quickSearchBar) {
+                QuickSearchBar(onSearch = onSearch)
+            }
             CategoryChips(selected = selectedCategory) { category -> viewModel.select(category) }
 
             val screenKey =
@@ -185,6 +193,8 @@ private fun HomeTopBar(
     onNotifications: () -> Unit,
     onRefresh: () -> Unit,
     onSearch: () -> Unit,
+    showNotifications: Boolean,
+    showSearch: Boolean,
 ) {
     Row(
         modifier =
@@ -206,17 +216,21 @@ private fun HomeTopBar(
                 contentDescription = stringResource(R.string.home_refresh),
             )
         }
-        IconButton(onClick = onNotifications) {
-            Icon(
-                imageVector = Icons.Filled.NotificationsNone,
-                contentDescription = stringResource(R.string.notifications),
-            )
+        if (showNotifications) {
+            IconButton(onClick = onNotifications) {
+                Icon(
+                    imageVector = Icons.Filled.NotificationsNone,
+                    contentDescription = stringResource(R.string.notifications),
+                )
+            }
         }
-        IconButton(onClick = onSearch, enabled = true) {
-            Icon(
-                imageVector = Icons.Filled.Search,
-                contentDescription = stringResource(R.string.search),
-            )
+        if (showSearch) {
+            IconButton(onClick = onSearch, enabled = true) {
+                Icon(
+                    imageVector = Icons.Filled.Search,
+                    contentDescription = stringResource(R.string.search),
+                )
+            }
         }
         Box(
             modifier =
@@ -253,6 +267,29 @@ private fun CategoryChips(
                     ),
             )
         }
+    }
+}
+
+@Composable
+private fun QuickSearchBar(onSearch: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .clip(RoundedCornerShape(24.dp))
+            .clickable(onClick = onSearch),
+    ) {
+        androidx.compose.material3.OutlinedTextField(
+            value = "",
+            onValueChange = {},
+            modifier = Modifier.fillMaxWidth(),
+            enabled = false,
+            readOnly = true,
+            singleLine = true,
+            placeholder = { Text(stringResource(R.string.search_hint)) },
+            leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+            shape = RoundedCornerShape(24.dp),
+        )
     }
 }
 

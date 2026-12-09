@@ -263,4 +263,5 @@
     <string name="data_safety_token">The access token is kept encrypted in the device’s secure store. Settings never show an account name, email address, codes or tokens.</string>
     <string name="data_safety_remote">Data is read directly from YouTube and is not sent to third parties.</string>
     <string name="data_safety_read_only">Account data is accessed read-only: the app never changes or deletes data on the server.</string>
+    <string name="settings_show_search_thumbnails">Search thumbnails</string>
 </resources>

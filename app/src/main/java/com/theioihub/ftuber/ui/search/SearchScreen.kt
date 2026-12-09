@@ -60,6 +60,7 @@ internal fun SearchScreen(
     val state by viewModel.state.collectAsState()
     val suggestions by viewModel.suggestions.collectAsState()
     val history by viewModel.history.collectAsState()
+    val showThumbnails by viewModel.showThumbnails.collectAsState()
 
     Scaffold(
         topBar = {
@@ -110,7 +111,12 @@ internal fun SearchScreen(
                     SuggestionList(entries = suggestions, onPick = viewModel::submit)
                 }
                 else -> {
-                    SearchResults(state = state, onRetry = viewModel::refresh, onLoadMore = viewModel::loadMore) {
+                    SearchResults(
+                        state = state,
+                        showThumbnails = showThumbnails,
+                        onRetry = viewModel::refresh,
+                        onLoadMore = viewModel::loadMore,
+                    ) {
                         onVideoClick(it)
                     }
                 }
@@ -207,6 +213,7 @@ private fun QueryRow(
 @Composable
 private fun SearchResults(
     state: UiState<FeedPage>,
+    showThumbnails: Boolean,
     onRetry: () -> Unit,
     onLoadMore: () -> Unit,
     onVideoClick: (String) -> Unit,
@@ -227,7 +234,7 @@ private fun SearchResults(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 items(state.data.items, key = { it.id }) { video ->
-                    VideoCard(video = video, onClick = { onVideoClick(video.id) })
+                    VideoCard(video = video, onClick = { onVideoClick(video.id) }, showThumbnail = showThumbnails)
                 }
                 if (state.data.continuation != null) {
                     item {

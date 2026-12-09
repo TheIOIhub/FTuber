@@ -221,7 +221,12 @@ object SettingsRows {
                 "age_restricted_content",
                 "safe_mode",
                 "show_higher_resolution",
+                "show_search_thumbnails",
                 "search_suggestions",
+                "new_notifications",
+                "popular_videos",
+                "quick_search_bar",
+                "show_search_thumbnails",
             )
 
     /** Pinned option values for every live choice; recon row keys alias the persisted field keys. */
@@ -269,7 +274,7 @@ object SettingsRows {
                     toggle("show_higher_resolution", settings),
                     choice("video_format", settings),
                     choice("audio_format", settings),
-                    unavailable("preview_thumbnails"),
+                    toggle("show_search_thumbnails", settings),
                 )
             APPEARANCE ->
                 listOf(
@@ -301,14 +306,9 @@ object SettingsRows {
                 )
             NOTIFICATIONS ->
                 listOf(
-                    unavailable("new_notifications"),
-                    unavailable("popular_videos"),
-                    unavailable("quick_search_bar"),
-                    unavailable("notification_action_1"),
-                    unavailable("notification_action_2"),
-                    unavailable("notification_action_3"),
-                    unavailable("notification_action_4"),
-                    unavailable("notification_action_5"),
+                    toggle("new_notifications", settings),
+                    toggle("popular_videos", settings),
+                    toggle("quick_search_bar", settings),
                 )
             DOWNLOAD ->
                 listOf(
@@ -341,6 +341,7 @@ object SettingsRows {
             "popular_videos" -> settings.copy(popularVideos = value)
             "quick_search_bar" -> settings.copy(quickSearchBar = value)
             "show_higher_resolution" -> settings.copy(showHigherResolutions = value)
+            "show_search_thumbnails" -> settings.copy(showSearchThumbnails = value)
             "search_suggestions" -> settings.copy(searchSuggestions = value)
             else -> settings
         }
@@ -420,7 +421,12 @@ object SettingsRows {
                 "age_restricted_content" -> settings.ageRestrictedContent
                 "safe_mode" -> settings.safeMode
                 "show_higher_resolution" -> settings.showHigherResolutions
+                "show_search_thumbnails" -> settings.showSearchThumbnails
                 "search_suggestions" -> settings.searchSuggestions
+                "new_notifications" -> settings.newNotifications
+                "popular_videos" -> settings.popularVideos
+                "quick_search_bar" -> settings.quickSearchBar
+                "show_search_thumbnails" -> settings.showSearchThumbnails
                 else -> false
             }
         return SettingRow.Toggle(key, label(key), checked)

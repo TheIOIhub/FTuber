@@ -169,7 +169,7 @@
     <string name="settings_hold_hint">Показати підказку «Утримуй…»</string>
     <string name="settings_hold_hint_detail">Підказка під час натискання фону або кнопки у відео</string>
     <string name="settings_subtitles">Підписи</string>
-    <string name="settings_subtitles_detail">Потрібен перезапуск застосунку, щоб зміни набули чинності</string>
+    <string name="settings_subtitles_detail">???????? ???????? ???????????? ????????? Android</string>
     <string name="settings_caption_unavailable">Не вдалося відкрити налаштування підписів</string>
     <string name="settings_tablet_mode">Режим планшета</string>
 
@@ -204,12 +204,12 @@
     <string name="settings_search_suggestions">Пропозиції пошуку</string>
     <string name="settings_search_suggestions_detail">Показувати пропозиції під час пошуку</string>
 
-    <string name="settings_new_notifications">Нове повідомлення</string>
-    <string name="settings_popular_videos">Популярні відео</string>
-    <string name="settings_quick_search_bar">Панель швидкого пошуку</string>
+    <string name="settings_new_notifications">???? ????????????</string>
+    <string name="settings_popular_videos">????????? ?????</string>
+    <string name="settings_quick_search_bar">?????? ???????? ??????</string>
     <string name="settings_notification_actions_hint">Відредагуйте кожну дію сповіщення нижче, натиснувши її. Виберіть до трьох дій.</string>
     <string name="settings_notification_action_1">Перша кнопка дії</string>
-    <string name="settings_notification_action_1_detail">Перемотати назад • Назад</string>
+    <string name="settings_notification_action_1_detail">?????????? ????? ? ?????</string>
     <string name="settings_notification_action_2">Друга кнопка дії</string>
     <string name="settings_notification_action_2_detail">Відтворити • Призупинити</string>
     <string name="settings_notification_action_3">Третя кнопка дії</string>
@@ -263,4 +263,5 @@
     <string name="data_safety_token">Токен доступу зберігається у зашифрованому сховищі пристрою. Налаштування не показують ім\'я акаунта, адресу пошти, коди чи токени.</string>
     <string name="data_safety_remote">Дані читаються безпосередньо з YouTube. Застосунок не надсилає їх третім сторонам.</string>
     <string name="data_safety_read_only">Доступ до даних акаунта лише для читання: застосунок не змінює й не видаляє дані на сервері.</string>
+    <string name="settings_show_search_thumbnails">????????? ? ??????</string>
 </resources>

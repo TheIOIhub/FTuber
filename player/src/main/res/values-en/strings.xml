@@ -68,4 +68,10 @@
         <item>Polish</item>
         <item>Turkish</item>
     </string-array>
+    <string name="player_settings_speed_value">%1$sx</string>
+    <string name="player_settings_timer_off">Off</string>
+    <string name="player_settings_timer_end">End of video</string>
+    <string name="player_settings_timer_minutes">%1$d min</string>
+    <string name="player_unlock">Unlock</string>
+    <string name="player_open_browser">Open in browser</string>
 </resources>

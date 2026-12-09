@@ -37,9 +37,12 @@ class SearchViewModel
         private val _suggestions = MutableStateFlow<List<String>>(emptyList())
         val suggestions: StateFlow<List<String>> = _suggestions.asStateFlow()
 
-        /** Past queries, emptied as soon as «Історія пошуку» is turned OFF. */
+        /** Past queries, emptied when search history is turned OFF. */
         private val _history = MutableStateFlow<List<String>>(emptyList())
         val history: StateFlow<List<String>> = _history.asStateFlow()
+
+        private val _showThumbnails = MutableStateFlow(true)
+        val showThumbnails: StateFlow<Boolean> = _showThumbnails.asStateFlow()
 
         private var continuation: String? = null
         private var searchJob: Job? = null
@@ -51,6 +54,7 @@ class SearchViewModel
         init {
             viewModelScope.launch {
                 settingsRepository.settings.collect { settings ->
+                    _showThumbnails.value = settings.showSearchThumbnails
                     if (!settings.searchHistory) historyWriteJob?.cancel()
                 }
             }
